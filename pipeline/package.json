@@ -1,0 +1,14 @@
+{
+  "name": "champion-blender-three-pipeline",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "build": "blender -b -t 4 --python build_scene.py",
+    "serve": "python3 -m http.server 8765 --bind 127.0.0.1"
+  },
+  "type": "commonjs",
+  "dependencies": {
+    "three": "0.187.0"
+  },
+  "private": true
+}
