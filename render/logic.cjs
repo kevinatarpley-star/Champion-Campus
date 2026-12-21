@@ -147,6 +147,8 @@ for(const d of [-1,1]){
 action();tick(1);assert(spawn.y===2.52&&walkable(spawn.x,spawn.z),'on stage');
 action();tick(1);assert(spawn.z===14.3,'pool return');
 console.log('Office levels, glass, helipad, deck, stairs and stage passed');
+openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&&!parked&&!target,'V8 visitor and plinth');
+assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');
 recoverGraphics();openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection');
 console.log('Lap, pause, resume, endpoint passed');console.log('elapsed',performance.now());process.exit(0)

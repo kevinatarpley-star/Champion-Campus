@@ -10,6 +10,7 @@ import {buildTrack} from './track.js';
 import {buildLandscape} from './landscape.js';
 import {buildCommons} from './commons.js?v=6';
 import {buildGarages} from './garages.js?v=9';
+import {buildEngine} from './engine.js';
 import {buildHQ} from './headquarters.js';
 import {buildPavilion,lightWater} from './pavilion.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -39,6 +40,7 @@ const {curve}=buildTrack(api),length=curve.getLength();
 await step(.3,'Opening the Commons…');
 const {hero,exhibits}=buildCommons(api);hangout(api);
 await step(.48,'Setting up the training bays…');
+const engine=buildEngine(api,progress);
 const lifts=buildGarages(api);
 const hq=buildHQ(api);
 let level=0;
@@ -203,6 +205,7 @@ function toFloor(i){
  spawn.set(x,height(x,z),z);yaw=a;pitch=t
 }
 function toGarage(i){if(i===2)return go(11.68,25.12,pi,.133);let a=i*pi/2;go(-Math.sin(a)*25,-Math.cos(a)*25,-a,.133)}
+function v8(){go(3.18,-9.02,0,-.247)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.16;elevation=1.26;zoom=1}
 function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='chase';paceCar.visible=true}
@@ -214,6 +217,12 @@ function location(){
    setAction(levelNames[next],()=>toFloor(next));return
  }
  let x=spawn.x,z=spawn.z,r=Math.hypot(x,z),g=Math.abs(z)>Math.abs(x)?(z<0?0:2):(x<0?1:3),axis=Math.max(Math.abs(x),Math.abs(z)),cross=Math.min(Math.abs(x),Math.abs(z));
+ if(engine.distance(x,z)<2.28){
+   target=parked=null;$('walk').hidden=true;place('The Commons','V8 exhibit');
+   if(engine.failed)setAction('Reload engine',()=>{engine.ensure();changed=true});
+   else setAction('Rotate engine',engine.turn);
+   return
+ }
  let nearest=null,distance=4.35;
  for(let l of lifts){const d=Math.hypot(l.x-x,l.z-z);if(d<distance){nearest=l;distance=d}}
  target=nearest;
@@ -276,6 +285,7 @@ function project(){
    place('Champion Circuit',remaining===0?'Lap complete':Math.round((1-remaining)*length)+' / '+Math.round(length)+' m');
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
+ engine.update(camera.position);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
 }
@@ -308,7 +318,7 @@ function drawMap(){
 function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
 for(const [code,title,fn] of [['','The Commons',commons],['','Ride a lap',drive],
- ['','Pool terrace',pool],['','Stage',stage],
+ ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],
  ['01','Headquarters',front],['02','Leadership',()=>toFloor(1)],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
  ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
@@ -393,6 +403,7 @@ await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
 if(requestLight)recoverGraphics();
 export const firstStop=$('entry').dataset?.view || 'commons';
 openStop(firstStop);
+if(firstStop==='v8')await Promise.race([engine.ensure(),new Promise(r=>setTimeout(r,4500))]);
 const drawStarted=performance.now();
 progress();project();renderer.render(scene,camera);changed=false;
 // Wait for the first complete frame before revealing the canvas.
@@ -420,6 +431,7 @@ requestAnimationFrame(frame);
 
 export function openStop(key){
  switch(key){
+   case 'v8':v8();break;
    case 'headquarters':front();break;
    case 'pool':pool();break;
    case 'office':toFloor(2);break;

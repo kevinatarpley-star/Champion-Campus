@@ -1,6 +1,6 @@
 # Campus renders
 
-With the exception of the driver’s seat, the still tour is a Cycles render of the same JavaScript models used by the WebGL walkthrough. Studio lights, denoising and reflections differ from the interactive view. The scene is authored in metres. No browser loads the GLB or the build tools.
+With the exception of the driver’s seat and V8 exhibit, the still tour is a Cycles render of the same JavaScript models used by the WebGL walkthrough. Studio lights, denoising and reflections differ from the interactive view. The scene is authored in metres. No browser loads the GLB or the build tools.
 
 ## Rebuilding
 
@@ -17,3 +17,7 @@ From the repository root, use Node 22 or newer with @napi-rs/canvas, Blender 4.3
 All four shop maps are derived from CC0 scans. Shop floor uses [Garage Floor by Jenelle van Heerden](https://polyhaven.com/a/garage_floor). The painted blocks use [Concrete Block Wall by Charlotte Baglioni](https://polyhaven.com/a/concrete_block_wall). The sky used to light offline renders is from the CC0 set bundled with Blender by Greg Zaal at [Poly Haven](https://polyhaven.com). The cars and building models are original procedural geometry.
 
 The driver’s seat is captured from WebGL in Bay 01. The headquarters, office, roof and pool poses use the same eye positions as their Walk in 3D destinations, with a wider lens for architecture. Rebuild campus and commons after changing the skyline. Keep the waterfront walk, both stage stairs, all four ground-floor garage stops and the upper floors in the navigation tests.
+
+## V8 exhibit
+
+The red small-block is a visual display generated for this project with Runway, then optimized for the web. Treat it as a sculpture, not a mechanical reference. It is mounted on the north side of the Commons at (3.18, −10.32) in XZ. Its fixed web geometry is in exhibits/v8.bin, with three local material maps. Running `node render/pack-v8.cjs <source.glb>` requires the original single-mesh file and ImageMagick. No credentials or remote model access are required for the campus. The static export omits this on-demand exhibit. To refresh its still, open #v8 in WebGL at 1240 × 804, wait for the model to draw, hide the overlay, and capture the canvas before rotating the engine.

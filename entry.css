@@ -66,3 +66,6 @@
 @media(max-aspect-ratio:3/4){
  #entry:not(.fit)[data-view=roof] #photograph{height:min(52%,89vw);top:calc(37% - min(26%,44.5vw));object-position:71% 50%;mask-image:linear-gradient(transparent,black 21%,black 78%,transparent)}
 }
+@media(max-aspect-ratio:3/4){
+ #entry:not(.fit)[data-view=v8] #photograph{height:min(66%,123vw);top:6%;mask-image:linear-gradient(transparent,black 15%,black 84%,transparent)}
+}

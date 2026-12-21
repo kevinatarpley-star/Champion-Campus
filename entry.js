@@ -1,6 +1,6 @@
 // The pre-rendered stops use the same models as the interactive walkthrough.
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
-const stops=[['headquarters','Headquarters'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['cockpit','Driver’s seat'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const stops=[['headquarters','Headquarters'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['v8','V8 exhibit'],['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['cockpit','Driver’s seat'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
 let page=0,touchStart,app,busy=false,failed=false;
 const buttons=stops.map(([key,title],i)=>{
@@ -69,7 +69,7 @@ async function launch(){
      for(const file of ['three.module.js','cars.js?v=6','vehicle-surfaces.js?v=6','studio.js?v=8','garages.js?v=9','headquarters.js','pavilion.js']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=9');
+     app=await import('./campus.js?v=10');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;
