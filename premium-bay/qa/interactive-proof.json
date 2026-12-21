@@ -1,22 +1,22 @@
 {
-  "capturedAt": "2026-12-21T19:26:45.213Z",
+  "capturedAt": "2026-12-21T20:46:38.091Z",
   "legacy": {
     "metrics": {
       "lod": "full",
       "probe": "legacy-hall",
       "presentation": "front-practical",
       "heroMeshes": 18,
-      "triangles": 224730,
-      "meshes": 82,
-      "textureMs": 16,
+      "triangles": 241110,
+      "meshes": 90,
+      "textureMs": 19,
       "probeMs": 39,
-      "assetLoadMs": 108,
-      "initMs": 170,
-      "firstFrameMs": 5491,
+      "assetLoadMs": 160,
+      "initMs": 424,
+      "firstFrameMs": 5992,
       "position": [
-        -19.879114710337102,
+        -19.722389338792137,
         1.54,
-        8.384956376226366
+        9.316869547028295
       ]
     },
     "dataset": {
@@ -29,7 +29,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&probe=legacy",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 97715
+    "screenshotBytes": 97720
   },
   "full": {
     "metrics": {
@@ -37,17 +37,17 @@
       "probe": "bay-01",
       "presentation": "front-practical",
       "heroMeshes": 18,
-      "triangles": 224730,
-      "meshes": 82,
-      "textureMs": 11,
-      "probeMs": 99,
-      "assetLoadMs": 117,
-      "initMs": 242,
-      "firstFrameMs": 4093,
+      "triangles": 241110,
+      "meshes": 90,
+      "textureMs": 19,
+      "probeMs": 122,
+      "assetLoadMs": 186,
+      "initMs": 356,
+      "firstFrameMs": 5568,
       "position": [
-        -19.879114710337102,
+        -19.722389338792137,
         1.54,
-        8.384956376226366
+        9.316869547028295
       ]
     },
     "dataset": {
@@ -60,7 +60,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 86468
+    "screenshotBytes": 86554
   },
   "mobile": {
     "metrics": {
@@ -68,17 +68,17 @@
       "probe": "bay-01",
       "presentation": "front-practical",
       "heroMeshes": 18,
-      "triangles": 181002,
-      "meshes": 82,
-      "textureMs": 7,
-      "probeMs": 22,
-      "assetLoadMs": 89,
-      "initMs": 129,
-      "firstFrameMs": 3883,
+      "triangles": 197058,
+      "meshes": 90,
+      "textureMs": 10,
+      "probeMs": 30,
+      "assetLoadMs": 135,
+      "initMs": 196,
+      "firstFrameMs": 5070,
       "position": [
         -21,
         1.54,
-        10.070000000000002
+        11.015
       ]
     },
     "dataset": {
@@ -91,8 +91,8 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=mobile",
     "keyboardDelta": 0.1349999999999998,
     "consoleMessages": [],
-    "screenshotBytes": 79943
+    "screenshotBytes": 80068
   },
-  "legacyToBaySsim": 0.871699,
+  "legacyToBaySsim": 0.872459,
   "visualGatePassed": false
 }
