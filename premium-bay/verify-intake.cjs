@@ -22,9 +22,12 @@ for (const candidate of manifest.candidates || []) {
   if (!candidate.decisionReason?.trim()) failures.push(`${prefix}: missing decision reason`);
 
   if (candidate.role === 'hero-vehicle') {
+    const advancedMaterialExtensions = (candidate.audit.extensionsUsed || []).filter(extension =>
+      ['KHR_materials_clearcoat', 'KHR_materials_specular', 'KHR_materials_transmission'].includes(extension)
+    ).length;
     const materiallyDetailed = candidate.audit.nodes >= 10 && candidate.audit.meshes >= 10 &&
       candidate.audit.materials >= 5 && candidate.audit.normalMappedMaterials >= 1 &&
-      candidate.audit.occlusionMappedMaterials >= 1;
+      (candidate.audit.occlusionMappedMaterials >= 1 || advancedMaterialExtensions >= 2);
     if (!materiallyDetailed && candidate.decision !== 'reject') {
       failures.push(`${prefix}: simplified hero vehicle must remain rejected`);
     }

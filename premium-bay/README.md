@@ -9,7 +9,8 @@ The source `Champion-Garage-A.glb` was audited before use. It is a 12,238,364-by
 ## Build and verify
 
 ```sh
-blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage-A.glb
+gltf-transform copy premium-bay/assets/chevrolet-65-malibu.source.glb /tmp/chevrolet-65-malibu.decoded.glb
+blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage-A.glb /tmp/chevrolet-65-malibu.decoded.glb
 npm --prefix premium-bay ci
 npm --prefix premium-bay run optimize
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
@@ -38,3 +39,5 @@ Compare the same eye-level camera against `views/garage.jpg` and Kev's cinematic
 `qa/asset-intake.json` records the exact source, license, SHA-256 audit and eye-level decision for every candidate considered for the hero bay. `verify-intake.cjs` blocks simplified single-mesh hero vehicles from being promoted and deliberately cannot mark any asset visually approved. A candidate still has to survive the identical interactive camera comparison.
 
 The first CC0 1950s sedan candidate was rejected after download and audit: 19,420 triangles, one node, one mesh, one material, no AO-mapped material and no modeled cabin visible in its public preview. The Khronos CarConcept is a legitimate professional benchmark with 213,347 triangles, 97 meshes, 29 materials, 14 normal-mapped and 25 AO-mapped materials, but is not integrated because it is futuristic rather than classic and its raw 10.3 MB GLB misses the mobile budget. This measured gap confirms that the replacement needs the construction quality of the benchmark in an appropriate licensed classic-car asset.
+
+The current isolated replacement candidate is Joko_P's CC BY 4.0 1965 Chevrolet Malibu, sourced through the attribution-preserving `pedrosoandre/carros` web library. It is authored at believable full scale with a 4.817 × 1.831 × 1.31 m measured envelope, 61 meshes, 18 materials, separated wheels, modeled cabin, clearcoat, specular, transmission and normal-map extensions. See `ATTRIBUTIONS.md`. Passing numeric intake does not constitute visual approval.

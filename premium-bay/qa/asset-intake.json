@@ -42,6 +42,32 @@
       "eyeLevelReview": "Professional layered paint, glass, tire detail, modeled interior and separated components establish the minimum construction quality expected from the replacement car.",
       "decision": "benchmark-only",
       "decisionReason": "Useful as a measured PBR construction benchmark, but it is a futuristic concept rather than a classic car and its unoptimized GLB exceeds the mobile hero-asset budget. It is not integrated."
+    },
+    {
+      "id": "joko-p-1965-chevrolet-malibu",
+      "role": "hero-vehicle",
+      "sourceUrl": "https://sketchfab.com/3d-models/none-170df9c498a84dcea040985871ee4e67",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+      "audit": {
+        "sha256": "ec88b4379506d4529d3dd06b0d3ede5532bfed65a3e600091c13099c87f74c69",
+        "bytes": 2181352,
+        "nodes": 112,
+        "meshes": 61,
+        "triangles": 111900,
+        "materials": 18,
+        "normalMappedMaterials": 4,
+        "occlusionMappedMaterials": 0,
+        "extensionsUsed": [
+          "KHR_materials_clearcoat",
+          "KHR_materials_specular",
+          "KHR_materials_transmission"
+        ]
+      },
+      "eyeLevelReview": "Measured 4.817 by 1.831 by 1.31 meters in Blender. The visitor-height render shows a materially more accurate 1960s silhouette, modeled cabin, separated wheels, chrome, clearcoat and transmission glass. The identical bay camera still exposes the procedural lift, wall, toolbox and lighting limitations around it.",
+      "decision": "eligible-for-visual-review",
+      "visualGatePassed": false,
+      "decisionReason": "Authorized CC BY classic-car candidate integrated only into the isolated Bay 01 viewer for interactive comparison. It is not approved for production until the full eye-level bay clears the visual gate."
     }
   ]
 }

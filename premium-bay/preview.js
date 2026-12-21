@@ -40,6 +40,10 @@ gltf.scene.traverse(object=>{
     if(material.name.startsWith('Shop floor')){material.roughnessMap=floorRough;material.roughness=.62;material.metalness=.04}
     if(material.name.startsWith('Car paint')){material.roughness=.16;material.metalness=.54;material.envMapIntensity=1.3}
     if(material.name.startsWith('Car glass')){material.transparent=true;material.opacity=.34;material.roughness=.07;material.metalness=.18;material.depthWrite=false}
+    if(material.name==='Car_Paint'){material.roughness=.17;material.metalness=.46;material.envMapIntensity=1.55}
+    if(material.name.includes('Chrome')){material.roughness=.13;material.metalness=.96;material.envMapIntensity=1.7}
+    if(material.name.startsWith('Tires')){material.roughness=.88;material.metalness=0;material.envMapIntensity=.35}
+    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=.38;material.roughness=.045;material.metalness=.04;material.envMapIntensity=1.15;material.depthWrite=false}
     if(material.name.includes('alloy')){material.metalness=.92;material.roughness=.17}
     if(material.name.startsWith('Finish d91b2a')){material.metalness=.48;material.roughness=.22}
     material.needsUpdate=true;
@@ -47,7 +51,7 @@ gltf.scene.traverse(object=>{
 });
 scene.add(gltf.scene);
 
-status.textContent='Interactive prototype ready';
+status.textContent='Licensed 1965 Malibu prototype ready';
 readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${Math.round(performance.now()-started)} ms load`;
 document.body.dataset.ready='true';window.previewMetrics={triangles:Math.round(triangles),meshes,loadMs:Math.round(performance.now()-started),position:()=>camera.position.toArray()};
 
