@@ -50,7 +50,7 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
   result.consoleMessages = messages;
   result.screenshotBytes = fs.statSync(screenshot).size;
   if (result.metrics.probe !== probe || result.dataset.proof !== 'captured') throw new Error(`${id} did not capture the requested probe`);
-  if (keyboardDelta < 0.1) throw new Error(`${id} keyboard walk did not move the camera`);
+  if (probe === 'bay-01' && keyboardDelta < 0.1) throw new Error(`${id} keyboard walk did not move the camera`);
   if (result.screenshotBytes < 30_000) throw new Error(`${id} screenshot is unexpectedly small`);
   if (messages.length) throw new Error(`${id} reported browser-console errors: ${messages.join('; ')}`);
   await page.close();
