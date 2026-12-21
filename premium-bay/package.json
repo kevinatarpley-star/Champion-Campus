@@ -6,10 +6,12 @@
     "hero": "blender -b --factory-startup -P finish-hero.py -- assets/garage-a-bay-01.fixtures.raw.glb assets/garage-a-bay-01.hero.raw.glb",
     "architecture": "blender -b --factory-startup -P rebuild-architecture.py -- assets/garage-a-bay-01.hero.raw.glb assets/garage-a-bay-01.architecture.raw.glb",
     "lighting": "blender -b --factory-startup -P upgrade-lighting.py -- assets/garage-a-bay-01.architecture.raw.glb assets/garage-a-bay-01.lighting.raw.glb",
+    "bake:gi": "blender -b --factory-startup -P bake-indirect.py -- assets/garage-a-bay-01.lighting.raw.glb materials 512 && convert materials/bay-01-floor-lightmap.png -statistic Median 5x5 -blur 0x1.1 -define webp:method=6 -quality 84 materials/bay-01-floor-lightmap.webp && convert materials/bay-01-wall-lightmap.png -statistic Median 5x5 -blur 0x1.1 -gamma 1.6 -define webp:method=6 -quality 84 materials/bay-01-wall-lightmap.webp && convert materials/bay-01-floor-lightmap.webp -resize 256x256 materials/bay-01-floor-lightmap-mobile.webp && convert materials/bay-01-wall-lightmap.webp -resize 256x256 materials/bay-01-wall-lightmap-mobile.webp",
     "optimize": "gltf-transform optimize assets/garage-a-bay-01.lighting.raw.glb assets/garage-a-bay-01.glb --compress meshopt --simplify false --palette false --texture-compress false --join true --join-meshes true --join-named true --flatten true --instance false --weld true",
     "optimize:mobile": "gltf-transform optimize assets/garage-a-bay-01.lighting.raw.glb assets/garage-a-bay-01.mobile.geometry.raw.glb --compress false --simplify true --simplify-ratio 0.32 --simplify-error 0.0004 --simplify-lock-border true --palette false --texture-compress false --join true --join-meshes true --join-named true --flatten true --instance false --weld true && gltf-transform resize assets/garage-a-bay-01.mobile.geometry.raw.glb assets/garage-a-bay-01.mobile.floor.raw.glb --width 256 --height 256 --filter lanczos3 --pattern 'shop-floor*' && gltf-transform resize assets/garage-a-bay-01.mobile.floor.raw.glb assets/garage-a-bay-01.mobile.textures.raw.glb --width 256 --height 256 --filter lanczos3 --pattern 'navy-block*' && gltf-transform meshopt assets/garage-a-bay-01.mobile.textures.raw.glb assets/garage-a-bay-01.mobile.glb --level high",
     "verify:intake": "node verify-intake.cjs",
     "verify:lod": "node verify-lod.cjs",
+    "verify:lightmaps": "python3 verify-lightmaps.py",
     "verify:reflection": "node verify-reflection.cjs",
     "update:proof": "node update-proof-manifest.cjs"
   },

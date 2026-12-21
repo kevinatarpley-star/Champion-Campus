@@ -18,13 +18,16 @@ camera.lookAt(legacyPresentation?-20.9:-21,legacyPresentation?1.75:1.42,legacyPr
 
 const textureLoader=new T.TextureLoader();
 const textureStarted=performance.now();
-const [blockHeight,floorRough,environmentSource]=await Promise.all([
+const [blockHeight,floorRough,environmentSource,floorLightMap,wallLightMap]=await Promise.all([
   textureLoader.loadAsync('../mats/block-height.jpg'),
   textureLoader.loadAsync('../mats/floor-rough.jpg'),
   textureLoader.loadAsync(legacyProbe?'../mats/hall-probe.jpg':`./materials/bay-01-reflection${mobileLod?'-mobile':''}.jpg`),
+  textureLoader.loadAsync(`./materials/bay-01-floor-lightmap${mobileLod?'-mobile':''}.webp`),
+  textureLoader.loadAsync(`./materials/bay-01-wall-lightmap${mobileLod?'-mobile':''}.webp`),
 ]);
 const textureMs=Math.round(performance.now()-textureStarted);
 for(const texture of [blockHeight,floorRough]){texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.NoColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}
+for(const texture of [floorLightMap,wallLightMap]){texture.colorSpace=T.NoColorSpace;texture.flipY=false;texture.channel=1;texture.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy())}
 blockHeight.repeat.set(4,2);floorRough.repeat.set(6,6);
 environmentSource.mapping=T.EquirectangularReflectionMapping;environmentSource.colorSpace=T.SRGBColorSpace;
 const probeStarted=performance.now(),pmrem=new T.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
@@ -49,6 +52,7 @@ const assetStarted=performance.now();
 const gltf=await loader.loadAsync(`./assets/garage-a-bay-01${mobileLod?'.mobile':''}.glb`);
 const assetLoadMs=Math.round(performance.now()-assetStarted);
 const HERO_MATERIALS=new Set(['Chrome','Black_PlasticMetal','White_PlasticMetal','Red_PlasticMetal','Car_Paint','Glass_Red_Distorted','Bolt_Chrome','Mirrors','Undercarriage','Reflector','Headlights','Chrome_Darker','Glass_Orange_Distorted','Headlights_Glass_Distorted_Rear','Bolt_Chrome_Darker','Tires','Tires_Yellow','Window_Glass_Clear']);
+const installPlanarUv1=(geometry,projection)=>{if(geometry.attributes.uv1)return;const position=geometry.attributes.position,array=new Float32Array(position.count*2);let aMin=Infinity,aMax=-Infinity,bMin=Infinity,bMax=-Infinity;for(let i=0;i<position.count;i++){const a=projection==='floor'?position.getX(i):-position.getZ(i),b=projection==='floor'?-position.getZ(i):position.getY(i);aMin=Math.min(aMin,a);aMax=Math.max(aMax,a);bMin=Math.min(bMin,b);bMax=Math.max(bMax,b)}for(let i=0;i<position.count;i++){const a=projection==='floor'?position.getX(i):-position.getZ(i),b=projection==='floor'?-position.getZ(i):position.getY(i);array[i*2]=(a-aMin)/Math.max(aMax-aMin,1e-6);array[i*2+1]=(b-bMin)/Math.max(bMax-bMin,1e-6)}geometry.setAttribute('uv1',new T.BufferAttribute(array,2))};
 let meshes=0,triangles=0;const heroMeshes=[];
 gltf.scene.traverse(object=>{
   if(!object.isMesh)return;
@@ -60,8 +64,8 @@ gltf.scene.traverse(object=>{
     if(!material?.isMeshStandardMaterial)continue;
     if(material.name.startsWith('Champion cinderblock')){material.bumpMap=blockHeight;material.bumpScale=.035;material.roughness=.78}
     if(material.name.startsWith('Shop floor')){material.roughnessMap=floorRough;material.roughness=.62;material.metalness=.04}
-    if(material.name==='Premium navy CMU PBR'){material.envMapIntensity=legacyPresentation?.28:.18;material.roughness=.84}
-    if(material.name==='Premium shop floor PBR'){material.envMapIntensity=legacyPresentation?.42:.16;material.roughness=legacyPresentation?.73:.86;material.metalness=0}
+    if(material.name==='Premium navy CMU PBR'){material.envMapIntensity=legacyPresentation?.28:.18;material.roughness=.84;if(!legacyPresentation){installPlanarUv1(geometry,'wall');material.lightMap=wallLightMap;material.lightMapIntensity=1.32}}
+    if(material.name==='Premium shop floor PBR'){material.envMapIntensity=legacyPresentation?.42:.16;material.roughness=legacyPresentation?.73:.86;material.metalness=0;if(!legacyPresentation){installPlanarUv1(geometry,'floor');material.lightMap=floorLightMap;material.lightMapIntensity=1.18}}
     if(material.name.startsWith('Car paint')){material.roughness=.16;material.metalness=.54;material.envMapIntensity=1.3}
     if(material.name.startsWith('Car glass')){material.transparent=true;material.opacity=.34;material.roughness=.07;material.metalness=.18;material.depthWrite=false}
     if(material.name==='Car_Paint'){material.roughness=legacyPresentation?.17:.2;material.metalness=.46;material.envMapIntensity=legacyPresentation?1.82:1.62;if('clearcoat' in material){material.clearcoat=1;material.clearcoatRoughness=.11}}

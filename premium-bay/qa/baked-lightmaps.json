@@ -1,0 +1,52 @@
+{
+  "sourceAssetSha256": "aa61ee71651c7df86eaf4eb4b9f59ef7429e5feada578912a4868d871de5986d",
+  "samples": 16,
+  "fixtureCount": 10,
+  "bakePasses": ["DIRECT", "INDIRECT"],
+  "maps": {
+    "floorRaw": {
+      "path": "materials/bay-01-floor-lightmap.png",
+      "sha256": "661fe3dfa4fc7e99c27bcd1bf13dac5b5986ba5c9feeed4d3d5969a87b1c9cc9",
+      "bytes": 489558,
+      "width": 512,
+      "height": 512
+    },
+    "wallRaw": {
+      "path": "materials/bay-01-wall-lightmap.png",
+      "sha256": "fc0dc26c0a29cbb3ef71657f003cba1b5d0c061bf920a06d907c18a70331c139",
+      "bytes": 184235,
+      "width": 512,
+      "height": 512
+    },
+    "floorFull": {
+      "path": "materials/bay-01-floor-lightmap.webp",
+      "sha256": "0c71f72c41213df508c41d85e8cd16c87645e3bfb1898739977b65bd65394f51",
+      "bytes": 16142,
+      "width": 512,
+      "height": 512
+    },
+    "wallFull": {
+      "path": "materials/bay-01-wall-lightmap.webp",
+      "sha256": "3edfb1224b500683c20835f1681f4827b90eb2930a813173e3c061b9d618275a",
+      "bytes": 4230,
+      "width": 512,
+      "height": 512
+    },
+    "floorMobile": {
+      "path": "materials/bay-01-floor-lightmap-mobile.webp",
+      "sha256": "ef09b2488bfbd75238e875b539ac66421b3ddf5518e6272eca475a0f9791cf02",
+      "bytes": 5034,
+      "width": 256,
+      "height": 256
+    },
+    "wallMobile": {
+      "path": "materials/bay-01-wall-lightmap-mobile.webp",
+      "sha256": "833604b7474ac2075fc7008bd86dec29d089bbadb2b5f3f762cffb039fc03e13",
+      "bytes": 1270,
+      "width": 256,
+      "height": 256
+    }
+  },
+  "interactiveProofCaptured": false,
+  "visualGatePassed": false
+}
