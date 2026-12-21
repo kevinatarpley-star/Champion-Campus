@@ -44,6 +44,7 @@ for (const [id, expectedLod, expectedProbe] of [
   if (result?.keyboardDelta < .1) failures.push(`${id} did not verify keyboard movement`);
   if (result?.consoleMessages.length) failures.push(`${id} contains browser console errors`);
   if (result?.metrics.firstFrameMs > 8000) failures.push(`${id} first frame exceeded the CI proof ceiling`);
+  if (result?.metrics.firstFrameMs !== manifest[`${id}FirstFrameMs`]) failures.push(`${id} first-frame metric changed without review`);
 }
 if (proof.visualGatePassed !== false) failures.push('interactive proof cannot approve the full visual gate');
 if (Math.abs(manifest.legacyToBaySsim - .843015) > .000001) failures.push('legacy-to-bay SSIM changed without review');

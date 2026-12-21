@@ -5,8 +5,12 @@ on:
     branches:
       - visual/premium-bay-pbr
     paths:
-      - premium-bay/**
-      - .github/workflows/premium-bay-proof.yml
+      - premium-bay/index.html
+      - premium-bay/preview.js
+      - premium-bay/capture-interactive-proof.mjs
+      - premium-bay/assets/**
+      - premium-bay/materials/**
+      - premium-bay/vendor/**
 
 permissions:
   contents: write
