@@ -1,9 +1,9 @@
 {
-  "fullAssetSha256": "ae5e1d973710a36cc185d4a5a18126116fc4dc90989827bda53deb440c17e592",
-  "mobileAssetSha256": "0a399d487f83c373e08f8afda99d946cffca68dd3d924a39580f5b39b6656410",
-  "fullRenderSha256": "983ad7945a91660f2d1eb99c5d77d689dc47e97c3fdfdb4eded71713d004cac8",
-  "mobileRenderSha256": "e301d68db49c0458cfa86a9f2308d5865d2be97c9cc0e7624c2e56d6450a01da",
-  "identicalCameraSsim": 0.979116,
-  "visualReview": "The mobile hero build preserves the front-facing Malibu, deep-red paint, baked contact AO, trench drain, compressed-air service, detailed lift, toolbox and oil drain at the identical visitor camera. Its 40-percent simplification reduces 204,844 triangles to 162,470. The view is visibly stronger than the previous rear-facing green iteration but the complete bay still does not match the cinematic reference.",
+  "fullAssetSha256": "81ca180f41854ac767a4fc6dd64656166c66fe7ab1dcf25b43fdd9cf29a0b88d",
+  "mobileAssetSha256": "7a79393095a7916463dd3ad7a1cd5406d1b04c18d2e9a99f362b0fcecbfb93a2",
+  "fullRenderSha256": "394b832a25ccd4e14d9d0a9e0db4e6e57277092229e132d0feb68d4766dbbaab",
+  "mobileRenderSha256": "b97e133feedca3b3ca60bb0824f28b47d6adfbeb939e24c5dc36756d6a6d7fc4",
+  "identicalCameraSsim": 0.962469,
+  "visualReview": "The mobile architecture build preserves the full-scale Malibu, deep-red paint, lift and service equipment, baked contact AO, modeled 400 x 200 mm CMU relief, clearstory framing, cove/reveal details and the complete reviewed PBR material set at the identical visitor camera. Geometry simplification plus 256-pixel mobile wall/floor maps reduce 212,854 triangles to 170,216 and 2,389,796 bytes to 2,052,232. The authored shell is cleaner and more credible than the inherited flat wall and slab, but the complete bay still does not match the cinematic reference.",
   "visualGatePassed": false
 }

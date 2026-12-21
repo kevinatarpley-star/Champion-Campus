@@ -14,6 +14,7 @@ blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage
 npm --prefix premium-bay ci
 npm --prefix premium-bay run fixtures
 npm --prefix premium-bay run hero
+npm --prefix premium-bay run architecture
 npm --prefix premium-bay run optimize
 npm --prefix premium-bay run optimize:mobile
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
@@ -23,8 +24,8 @@ npm --prefix premium-bay run verify:lod
 blender -b --factory-startup -t 7 -P premium-bay/render-check.py
 gltf-transform copy premium-bay/assets/garage-a-bay-01.glb /tmp/garage-a-bay-01.raw.glb
 gltf-transform copy premium-bay/assets/garage-a-bay-01.mobile.glb /tmp/garage-a-bay-01.mobile.raw.glb
-blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.raw.glb premium-bay/qa/bay-01-hero.jpg
-blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-hero-mobile.jpg
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.raw.glb premium-bay/qa/bay-01-architecture.jpg
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-architecture-mobile.jpg
 python3 -m http.server 8765
 ```
 
@@ -52,7 +53,7 @@ The current isolated replacement candidate is Joko_P's CC BY 4.0 1965 Chevrolet 
 
 ### Mobile LOD
 
-Touch devices and viewports below 700 pixels load `garage-a-bay-01.mobile.glb`; `?lod=full` and `?lod=mobile` provide deterministic QA overrides. The safe mobile build preserves the complete reviewed material set while simplifying geometry and joining compatible meshes. After the hero-finish pass, it is 1,882,424 bytes and 162,470 triangles versus 2,071,660 bytes and 204,844 triangles for the full build. Both stay at 33 mesh objects and 72 draw primitives after compatible-material joins. The repeatable identical-camera render scored SSIM 0.979116 against the full build and retained the front-facing Malibu, baked contact shading, trench drain, lift hardware, rolling toolbox and oil drain. `verify-lod.cjs` locks the accepted asset and render hashes and cannot mark the full visual gate passed.
+Touch devices and viewports below 700 pixels load `garage-a-bay-01.mobile.glb`; `?lod=full` and `?lod=mobile` provide deterministic QA overrides. The safe mobile build preserves all 77 reviewed materials and 34 embedded images while simplifying geometry and resizing only the new wall/floor map set to 256 pixels. It is 2,052,232 bytes and 170,216 triangles versus 2,389,796 bytes and 212,854 triangles for the full build, reductions of 14.1% and 20.0%. Both stay at 38 mesh objects and 77 draw primitives after compatible-material joins. The repeatable identical-camera render scored SSIM 0.962469 and retained the front-facing Malibu, baked contact shading, service equipment, modeled masonry relief and architectural trim. `verify-lod.cjs` locks the accepted asset and render hashes and cannot mark the full visual gate passed.
 
 ### Original hero-bay fixtures
 
@@ -65,3 +66,9 @@ The new identical-camera panel confirms a visible improvement over the prior pla
 `finish-hero.py` turns the licensed Malibu toward the visitor without changing its authored scale, replaces the bright-green finish with deep Champion red clearcoat, adds a modeled compressed-air main, isolation valve, retractable hose reel and service hose, and fabricates a grated trench drain across the bay entrance. It then performs a real 512 × 512 Cycles AO bake against the complete scene and converts the result into a transparent floor contact decal embedded in the GLB. This adds tire, lift-anchor and equipment contact without a runtime AO pass or another external texture request.
 
 The identical camera is visibly stronger than the rear-facing green iteration and closer to the cinematic composition. It still fails the complete visual gate because the inherited shell and broad wall/floor materials lack the reference's architectural precision and reflection depth. Interactive-canvas output and physical-phone performance remain unverified.
+
+### Authored PBR architecture
+
+`rebuild-architecture.py` replaces the most visible flat shell surfaces with an authored Blender pass. The west wall is one indexed running-bond mesh built at real 400 × 200 mm CMU dimensions, with recessed 12 mm mortar joints and chamfered block faces. A black cove, red aluminum reveal, clearstory sill and mullions establish architectural scale. The slab is a separate PBR surface under the existing baked contact layer and trench drain, with clean epoxy bay markings.
+
+The wall and floor each use a complete local albedo, normal, roughness and ambient-occlusion map set derived from the repository's already documented CC0 Poly Haven masonry and concrete scans. The optimized GLB exposes six normal-mapped materials and two AO/PBR-mapped materials. No external request, paid asset or generation credit is used. The sixth identical-camera panel shows a visible improvement in joint depth, wall finish, slab response and trim precision over the hero composition. It still fails the complete visual gate because convincing local reflections and the interactive-canvas proof remain unfinished, and the current CPU diagnostic is visibly noisy. Keep the architecture pass isolated until those deficiencies are resolved.
