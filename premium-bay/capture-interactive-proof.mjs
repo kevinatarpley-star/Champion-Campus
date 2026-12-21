@@ -24,11 +24,22 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
   await page.setViewport(viewport);
   const messages = [];
   page.on('console', message => {
-    if (message.type() === 'error' || message.type() === 'warn') messages.push(`${message.type()}: ${message.text()}`);
+    if (message.type() === 'error' || message.type() === 'warn') {
+      const entry = `${message.type()}: ${message.text()}`;
+      messages.push(entry);
+      console.error(`${id} ${entry}`);
+    }
   });
+  page.on('pageerror', error => {const entry=`pageerror: ${error.stack || error.message}`;messages.push(entry);console.error(`${id} ${entry}`)});
+  page.on('requestfailed', request => {const entry=`requestfailed: ${request.url()} ${request.failure()?.errorText || ''}`;messages.push(entry);console.error(`${id} ${entry}`)});
   const url = `http://127.0.0.1:8765/premium-bay/?proof&lod=${lod}${probe === 'legacy-hall' ? '&probe=legacy' : ''}`;
   await page.goto(url, {waitUntil: 'networkidle0', timeout: 60_000});
-  await page.waitForFunction(() => document.body.dataset.proof === 'captured', {timeout: 180_000});
+  try {
+    await page.waitForFunction(() => document.body.dataset.proof === 'captured', {timeout: 75_000});
+  } catch (error) {
+    const state = await page.evaluate(() => ({dataset: {...document.body.dataset}, status: document.querySelector('#status')?.textContent, readout: document.querySelector('#readout')?.textContent}));
+    throw new Error(`${id} proof timeout: ${JSON.stringify(state)}; ${messages.join('; ') || error.message}`);
+  }
 
   const before = await page.evaluate(() => window.previewMetrics.position());
   await page.keyboard.down('KeyW');
