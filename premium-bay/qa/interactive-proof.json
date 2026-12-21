@@ -1,18 +1,18 @@
 {
-  "capturedAt": "2026-12-21T18:03:17.042Z",
+  "capturedAt": "2026-12-21T18:25:03.050Z",
   "legacy": {
     "metrics": {
       "lod": "full",
       "probe": "legacy-hall",
       "presentation": "front-practical",
       "heroMeshes": 18,
-      "triangles": 222968,
+      "triangles": 224730,
       "meshes": 82,
-      "textureMs": 13,
-      "probeMs": 62,
-      "assetLoadMs": 215,
-      "initMs": 294,
-      "firstFrameMs": 5462,
+      "textureMs": 20,
+      "probeMs": 114,
+      "assetLoadMs": 214,
+      "initMs": 479,
+      "firstFrameMs": 6196,
       "position": [
         -19.879114710337102,
         1.54,
@@ -29,7 +29,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&probe=legacy",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 96036
+    "screenshotBytes": 97617
   },
   "full": {
     "metrics": {
@@ -37,13 +37,13 @@
       "probe": "bay-01",
       "presentation": "front-practical",
       "heroMeshes": 18,
-      "triangles": 222968,
+      "triangles": 224730,
       "meshes": 82,
-      "textureMs": 8,
-      "probeMs": 84,
-      "assetLoadMs": 107,
-      "initMs": 202,
-      "firstFrameMs": 3706,
+      "textureMs": 17,
+      "probeMs": 131,
+      "assetLoadMs": 178,
+      "initMs": 338,
+      "firstFrameMs": 5673,
       "position": [
         -19.879114710337102,
         1.54,
@@ -60,7 +60,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 82965
+    "screenshotBytes": 86609
   },
   "mobile": {
     "metrics": {
@@ -68,13 +68,13 @@
       "probe": "bay-01",
       "presentation": "front-practical",
       "heroMeshes": 18,
-      "triangles": 179240,
+      "triangles": 181002,
       "meshes": 82,
-      "textureMs": 3,
-      "probeMs": 41,
-      "assetLoadMs": 83,
-      "initMs": 134,
-      "firstFrameMs": 3306,
+      "textureMs": 9,
+      "probeMs": 65,
+      "assetLoadMs": 131,
+      "initMs": 213,
+      "firstFrameMs": 5199,
       "position": [
         -21,
         1.54,
@@ -91,8 +91,8 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=mobile",
     "keyboardDelta": 0.1349999999999998,
     "consoleMessages": [],
-    "screenshotBytes": 76643
+    "screenshotBytes": 79922
   },
-  "legacyToBaySsim": 0.836574,
+  "legacyToBaySsim": 0.863605,
   "visualGatePassed": false
 }
