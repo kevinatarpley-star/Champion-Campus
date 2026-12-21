@@ -47,6 +47,13 @@
       "height": 256
     }
   },
-  "interactiveProofCaptured": false,
+  "interactiveProofCaptured": true,
+  "proofRunId": 50880066896,
+  "proofCommit": "1875376428da8ed48b5c9fff8c1327ac1889b0f1",
+  "fullFirstFrameMs": 4093,
+  "mobileFirstFrameMs": 3883,
+  "fullScreenshotSha256": "3d38b2faeff2385acaf00d0045c8fbdc256840fcaf5ef953fd1ff93108cd3ae7",
+  "mobileScreenshotSha256": "7b54cddc89130389dce68d6f07875b7834a24e31e796b0086d7324a5583bfb7e",
+  "priorToBakedSsim": 0.988092,
   "visualGatePassed": false
 }

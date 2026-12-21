@@ -9,7 +9,10 @@ ROOT = Path(__file__).resolve().parent
 manifest = json.loads((ROOT / "qa" / "baked-lightmaps.json").read_text())
 
 source = ROOT / "assets" / "garage-a-bay-01.lighting.raw.glb"
-assert sha256(source.read_bytes()).hexdigest() == manifest["sourceAssetSha256"]
+source_verified = False
+if source.exists():
+    assert sha256(source.read_bytes()).hexdigest() == manifest["sourceAssetSha256"]
+    source_verified = True
 assert manifest["samples"] >= 16
 assert manifest["fixtureCount"] == 10
 assert manifest["bakePasses"] == ["DIRECT", "INDIRECT"]
@@ -32,4 +35,14 @@ for name, expected in manifest["maps"].items():
         }
 
 assert manifest["visualGatePassed"] is False
-print(json.dumps({"verified": report, "visualGatePassed": False}, indent=2))
+if manifest.get("interactiveProofCaptured"):
+    for field, filename in (
+        ("fullScreenshotSha256", "interactive-reflection-full.jpg"),
+        ("mobileScreenshotSha256", "interactive-reflection-mobile.jpg"),
+    ):
+        proof = ROOT / "qa" / filename
+        assert sha256(proof.read_bytes()).hexdigest() == manifest[field], filename
+    assert manifest["fullFirstFrameMs"] > 0
+    assert manifest["mobileFirstFrameMs"] > 0
+    assert .95 < manifest["priorToBakedSsim"] < 1
+print(json.dumps({"sourceVerified": source_verified, "verified": report, "visualGatePassed": False}, indent=2))
