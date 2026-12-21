@@ -1,0 +1,10 @@
+*.jpg
+*.png
+*.exr
+*.json
+*.glb
+/aux/
+/exported/
+/clean/
+/verify.mjs
+__pycache__/

@@ -43,3 +43,17 @@
  #entry[data-view="campus"]{background:#10212c}
 }
 @media(max-height:560px){#entry .tape{display:none}#entry .introfoot{display:flex;margin-bottom:14px;align-items:center}#entry .lead{margin:0}#entry .browse button{height:36px;width:36px;min-height:36px}#entry .introline{margin-top:12px}#entry h1{font-size:25px}#walk3d{min-height:42px}}
+#entry .lead{flex-direction:column;align-items:flex-start;gap:7px}
+#entry .eyebrow{font-size:10px;font-weight:700;letter-spacing:.21em;text-transform:uppercase;display:flex;gap:9px;align-items:center;color:white;text-shadow:0 1px 8px #0009}
+#entry .eyebrow:before{content:"";width:32px;height:3px;background:#e32b40}
+#entry .lead h1:before{display:none}
+#fit[aria-pressed="true"]{background:#fff;color:#0c1923}
+#entry.fit #photograph{object-fit:contain}
+#entry.fit .introline,#entry.fit .introfoot{pointer-events:none}
+#entry.fit button,#entry.fit a{pointer-events:auto}
+@media(max-aspect-ratio:3/4) {
+ #entry:not(.fit)[data-view="commons"] #photograph {height:min(100%,174vw);top:0;mask-image:linear-gradient(black 79%,transparent 100%)}
+ #entry.fit #photograph,#entry[data-view="campus"] #photograph{height:78%;top:1%}
+ #entry:not(.fit)[data-view="garage"] #photograph{object-position:42% 50%}
+}
+@media(max-height:560px){#entry .eyebrow{display:none}}

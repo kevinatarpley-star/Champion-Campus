@@ -45,9 +45,25 @@ export function studio(renderer) {
    if(!textures.has(key))textures.set(key,new T.SpriteMaterial({map:radial,color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}));
    let o=new T.Sprite(textures.get(key));o.position.set(x,y,z);o.scale.set(w,h,1);parent.add(o);return o
  }
+ // A car has a broad, flat underbody and four separate tire contact patches.
+ // Keep the penumbra on the deck even on devices without real-time shadows.
+ const footprint=texture(192,320,(c,w,h)=>{
+   const buf=c.createImageData(w,h);
+   for(let j=0;j<h;j++) for(let i=0;i<w;i++){
+     const x=Math.abs((i+.5)/w-.5)*3.62,z=Math.abs((j+.5)/h-.5)*6.35;
+     const falloff=(a,b)=>Math.exp(-a*a-b*b);
+     const pan=falloff(Math.max(0,x-.64)/.61,Math.max(0,z-1.74)/.77);
+     const patch=falloff((x-.813)/.252,(z-1.38)/.364);
+     const k=4*(j*w+i);
+     buf.data[k]=buf.data[k+1]=buf.data[k+2]=255;
+     buf.data[k+3]=Math.round(255*Math.min(1,.885*pan+.32*patch));
+   }
+   c.putImageData(buf,0,0);
+ });
  function shadow(parent,x,z,w,d,opacity=.55,y=.016){
-   const key='s'+opacity;
-   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x080605,map:radial,opacity,transparent:true,depthWrite:false}));
+   const vehicle=d>=6.2&&d<7&&w<4;
+   const key=(vehicle?'car':'s')+opacity;
+   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x040608,map:vehicle?footprint:radial,opacity:vehicle?Math.min(.98,opacity+.18):opacity,transparent:true,depthWrite:false}));
    const o=mesh(parent,plane,textures.get(key),x,y,z);o.rotation.x=-Math.PI/2;o.scale.set(w,d,1);return o
  }
  function batch(root=scene){

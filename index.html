@@ -32,18 +32,19 @@
 </dialog>
 <div id="load"><div class="brand"><i></i><div>CHAMPION<span>UNIVERSITY</span></div></div><progress></progress><small>Opening the Commons…</small></div>
 <div id="error" hidden><h2>3D view unavailable</h2><p>This browser couldn’t open the campus. Try a browser with WebGL enabled, or use the original workshop.</p><a href="./workshop.html">Open the workshop →</a></div>
-<div id="entry" aria-label="Campus photo tour">
+<div id="entry" aria-label="Rendered campus tour">
  <img id="photograph" src="./views/commons.jpg" alt="The Commons" fetchpriority="high" draggable="false">
  <div class="introline">
   <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
   <div class="browse">
+   <button id="fit" title="Show entire image" aria-pressed="false" aria-label="Show entire image"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><path d="M7 9h10v6H7z"/></svg></button>
    <button id="prev" aria-label="Previous view"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
    <button id="next" aria-label="Next view"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
  </div>
  <div class="tourbar">
   <div class="introfoot">
-   <div class="lead"><h1 id="stopName" aria-live="polite">The Commons</h1></div>
+   <div class="lead"><span class="eyebrow">Rendered tour</span><h1 id="stopName" aria-live="polite">The Commons</h1></div>
    <div class="fallback">
     <button id="walk3d"><span>Walk in 3D</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
     <div id="status" role="status"></div>

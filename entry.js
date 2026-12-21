@@ -1,11 +1,11 @@
-// Rendered stops remain accessible even when WebGL isn't available.
+// The pre-rendered stops use the same models as the interactive walkthrough.
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
-const stops=[['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['gallery','Classic car gallery'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const stops=[['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
 let page=0,touchStart,app,busy=false,failed=false;
 const buttons=stops.map(([key,title],i)=>{
  const button=document.createElement('button'),image=new Image();
- image.src=source(key);image.alt='';image.draggable=false;button.append(image);
+ image.src='./thumbs/'+key+'.jpg';image.decoding='async';image.fetchPriority='low';image.alt='';image.draggable=false;button.append(image);
  button.title=title;button.setAttribute('aria-label',title);button.onclick=()=>show(i);
  get('tape').append(button);return button
 });
@@ -17,7 +17,16 @@ function show(i){
  const row=get('tape'),b=buttons[page];
  row.scrollTo({left:b.offsetLeft-row.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:'instant'})
 }
-show(0);
+const direct=stops.findIndex(([k])=>k===location.hash.slice(1));
+show(Math.max(0,direct));
+const fit=get('fit');
+function framePhoto(value){
+  entry.classList.toggle('fit',value);
+  fit.setAttribute('aria-pressed',String(value));
+  fit.setAttribute('aria-label',value?'Fill screen':'Show entire image');
+  fit.title=fit.getAttribute('aria-label');
+}
+fit.onclick=()=>framePhoto(!entry.classList.contains('fit'));
 get('prev').onclick=()=>show(page-1);get('next').onclick=()=>show(page+1);
 entry.addEventListener('touchstart',e=>{touchStart=e.target.closest('#tape')?null:e.touches[0].clientX},{passive:true});
 entry.addEventListener('touchend',e=>{if(touchStart==null)return;let d=e.changedTouches[0].clientX-touchStart;if(Math.abs(d)>48)show(page+(d<0?1:-1));touchStart=null},{passive:true});

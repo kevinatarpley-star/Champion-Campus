@@ -1,3 +1,5 @@
+import {reflections} from './reflections.js';
+import {shopFinish} from './shop-finish.js';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js';
 import {studio} from './studio.js';
@@ -14,7 +16,7 @@ const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
 const api=studio(renderer),{scene,solids}=api;
-const pi=Math.PI,tau=pi*2,camera=new T.PerspectiveCamera(63,1,.055,535);
+const pi=Math.PI,tau=pi*2,camera=new T.PerspectiveCamera(63,1,.095,535);
 const keys=new Set(),stick={x:0,y:0},look={id:null};
 let mode='walk',yaw=0,pitch=.074,spawn=new T.Vector3(0,1.64,9.68),zoom=1,orbit=.31,elevation=.96,dir=$('directory'),action=null,target=null,playing=!reduced,changed=true;
 let lap=0,speed=17,lapPaused=false,remaining=0,rideView='chase';
@@ -37,6 +39,9 @@ await step(.65,'Finishing the circuit…');
 buildLandscape(api);
 const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);
 api.car(paceCar,0,0,0,0,2,0xae1123);api.shadow(paceCar,0,0,3.5,6.35,.85,.015);paceCar.visible=false;
+// Separate halls are culled independently, including their distant small hardware.
+for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
+const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true})]);
 api.batch();
 // Reduce the GPU load on devices where geometry assembly itself is slow.
 if(performance.now()-bootTime>2700){
@@ -226,6 +231,11 @@ function frame(now){
 }
 
 
+// Open the requested stop on the first GPU draw, including direct garage links.
+// Allow the local textures to arrive without blocking indefinitely on slow networks.
+await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
+const firstStop=$('entry').dataset?.view || 'commons';
+if(firstStop!=='commons')openStop(firstStop);
 progress();project();renderer.render(scene,camera);changed=false;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
@@ -239,11 +249,12 @@ requestAnimationFrame(frame);
 export function openStop(key){
  switch(key){
    case 'campus':sky();break;
-   case 'garage':go(-19.69,-34.17,-.215,.023);break;
+   case 'garage':go(-18.92,-34.05,-.298,.016);break;
    case 'track':drive();break;
    case 'cafe':go(-9.68,2.28,-1.882,-.075);break;
-   case 'billiards':go(9.8,-4.42,1.31,-.15);break;
-   case 'gallery':go(7.82,3.42,2.92,-.083);break;
+   case 'billiards':go(9.71,-4.89,1.988,-.16);break;
+   case 'detail':go(2.9,3.8,-.652,-.11);break;
+   case 'gallery':go(10.56,4.08,-2.866,-.106);break;
    default:commons();break
  }
  $('hint').style.opacity=key==='commons'?1:0;

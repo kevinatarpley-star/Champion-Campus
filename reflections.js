@@ -1,0 +1,72 @@
+// Two 360-degree reflection captures from the actual campus geometry. The probes are
+// static. The reflected direction and Fresnel response follow the visitor and the car.
+export function reflections({T,scene}, onUpdate) {
+  if (!document.createElementNS) return;
+  const dark=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
+  dark.needsUpdate=true;
+  const hall={value:dark},salon={value:dark};
+  const loader=new T.TextureLoader(), pending=[];
+  for(const [name,channel] of [['hall',hall],['salon',salon]]){
+    pending.push(new Promise(resolve=>{
+      loader.load('./mats/'+name+'-probe.jpg',map=>{
+        map.colorSpace=T.SRGBColorSpace;map.wrapS=T.RepeatWrapping;
+        map.needsUpdate=true;channel.value=map;onUpdate();resolve();
+      },undefined,()=>resolve());
+    }));
+  }
+  const seen=new Set();
+  scene.traverse(o=>{
+    const m=o.material;
+    if(!m?.isMeshStandardMaterial||seen.has(m))return;
+    seen.add(m);
+    const shiny=m.roughness<=.49 || m.name==='Shop floor'||m.metalness>.47;
+    // Standard shading and the physical clearcoat lobe remain intact. Reintroduce
+    // local highlights even when a small GPU cannot afford a prefiltered sky map.
+    m.customProgramCacheKey=()=>shiny?'campus-finish-2':'campus-matte-2';
+    m.onBeforeCompile=shader=>{
+      if(shiny)Object.assign(shader.uniforms,{cuHall:hall,cuSalon:salon});
+      shader.fragmentShader=(shiny?'uniform sampler2D cuHall;uniform sampler2D cuSalon;\n':'')+
+        shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 roomP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
+        vec3 roomN = inverseTransformDirection(normal, viewMatrix);
+        vec2 extent = abs(roomP.xz);
+        float along = max(extent.x, extent.y);
+        float across = min(extent.x, extent.y);
+        float roof = smoothstep(32.45,34.9,along) * (1.0-smoothstep(52.5,53.1,along))
+                   * (1.0-smoothstep(23.5,24.3,across)) * (1.0-smoothstep(5.78,6.42,roomP.y));
+        float atrium = 1.0-smoothstep(16.2,18.4,length(roomP.xz));
+        // Cool overhead rows in each teaching bay and a warm halo in the sunken seating area.
+        float bayX = abs(mod(across,6.0)-3.0);
+        float row = .5+.5*cos((along-40.5)*.877);
+        float wash = (.46+.54*row)*(.55+.45*cos((bayX-1.45)*1.6));
+        float dome = exp(-.12*abs(length(roomP.xz)-4.7))*atrium;
+        float up = clamp(.66+.46*roomN.y,0.0,1.0);
+        outgoingLight *= 1.0-.28*roof-.095*atrium;
+        outgoingLight += diffuseColor.rgb*(1.0-metalnessFactor)*up*(
+            vec3(.56,.66,.79)*roof*(wash+.15) + vec3(.53,.32,.17)*dome);
+        ${shiny?`
+        vec3 eye=normalize(vViewPosition);
+        vec3 R=inverseTransformDirection(reflect(-eye,normal),viewMatrix);
+        vec3 garageR=R;
+        if (extent.x>extent.y) garageR.xz=vec2(R.z,-R.x)*(-sign(roomP.x));
+        else if (roomP.z>0.) garageR.xz=-R.xz;
+        float nv = clamp(dot(normal,eye),0.0,1.0);
+        float edge = pow(1.0-nv, 5.0);
+        float surface = 1.0-smoothstep(.13,.76,roughnessFactor);
+        float bias = clamp((roughnessFactor-.15)*5.0,0.,3.);
+        vec3 localEnv=texture2D(cuHall,equirectUv(vec3(-garageR.z,garageR.y,garageR.x)),bias).rgb;
+        vec3 domeEnv=texture2D(cuSalon,equirectUv(vec3(-R.z,R.y,R.x)),bias).rgb;
+        vec3 env=mix(domeEnv*(.26+.74*atrium),localEnv,roof);
+        vec3 spec=mix(vec3(.046),diffuseColor.rgb,metalnessFactor);
+        spec=mix(spec,vec3(1.),edge);
+        #ifdef USE_CLEARCOAT
+          spec+=vec3(.058+.12*edge);
+        #endif
+        outgoingLight+=surface*spec*env*(1.08+2.35*env*env);
+        `:''}
+        #include <opaque_fragment>`);
+    };
+    m.needsUpdate=true;
+  });
+  return Promise.all(pending);
+}
