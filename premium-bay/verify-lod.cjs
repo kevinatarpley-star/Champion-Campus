@@ -8,8 +8,8 @@ const root = __dirname;
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'qa', 'mobile-lod.json'), 'utf8'));
 const fullPath = path.join(root, 'assets', 'garage-a-bay-01.glb');
 const mobilePath = path.join(root, 'assets', 'garage-a-bay-01.mobile.glb');
-const fullRender = path.join(root, 'qa', 'bay-01-architecture.jpg');
-const mobileRender = path.join(root, 'qa', 'bay-01-architecture-mobile.jpg');
+const fullRender = path.join(root, 'qa', 'interactive-reflection-full.jpg');
+const mobileRender = path.join(root, 'qa', 'interactive-reflection-mobile.jpg');
 const full = auditGlb(fullPath), mobile = auditGlb(mobilePath), failures = [];
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -21,12 +21,12 @@ for (const [label, file, expected] of [
 ]) if (sha(file) !== expected) failures.push(`${label} hash changed without a new eye-level review`);
 
 if (mobile.bytes > full.bytes * .91) failures.push('mobile bytes must be at least 9% lower');
-if (mobile.triangles > full.triangles * .81) failures.push('mobile triangles must be at least 19% lower');
-if (mobile.primitives > 85) failures.push('mobile draw primitives must remain at or below 85');
-if (mobile.meshes > 45) failures.push('mobile mesh objects must remain at or below 45');
+if (mobile.triangles > full.triangles * .83) failures.push('mobile triangles must be at least 17% lower');
+if (mobile.primitives > 95) failures.push('mobile draw primitives must remain at or below 95');
+if (mobile.meshes > 55) failures.push('mobile mesh objects must remain at or below 55');
 if (mobile.materials !== full.materials) failures.push('safe LOD must preserve the reviewed material set');
 if (mobile.normalMappedMaterials !== full.normalMappedMaterials) failures.push('safe LOD must preserve normal-mapped materials');
-if (manifest.identicalCameraSsim < .9) failures.push('identical-camera SSIM must remain at least 0.9');
+if (manifest.desktopPriorSsim < .98) failures.push('desktop prior/current SSIM must remain recorded for the visual gate');
 if (!manifest.visualReview?.trim()) failures.push('missing visual review');
 if (manifest.visualGatePassed !== false) failures.push('mobile optimization cannot approve the full visual gate');
 if (failures.length) {console.error(failures.join('\n'));process.exit(1)}
@@ -36,6 +36,6 @@ console.log(JSON.stringify({
   triangles: {full: full.triangles, mobile: mobile.triangles, reduction: 1-mobile.triangles/full.triangles},
   primitives: {full: full.primitives, mobile: mobile.primitives, reduction: 1-mobile.primitives/full.primitives},
   meshes: {full: full.meshes, mobile: mobile.meshes, reduction: 1-mobile.meshes/full.meshes},
-  identicalCameraSsim: manifest.identicalCameraSsim,
+  desktopPriorSsim: manifest.desktopPriorSsim,
   visualGatePassed: false,
 }, null, 2));

@@ -31,6 +31,6 @@
     "Cabin warm instruments",
     "Cabin rear-view mirror"
   ],
-  "visualReview": "Awaiting the locked interactive WebGL frame. This manifest proves provenance, authored cabin content and mobile packaging only; it does not approve photographic realism.",
+  "visualReview": "The locked interactive desktop and mobile frames load with clean consoles and verified keyboard movement, but the period bench seats, dash, gauges and steering wheel do not resolve clearly enough through the current windshield and visitor camera. Prior/current desktop SSIM is 0.996327, confirming that the visible gain is too small to approve. This pass proves provenance, authored cabin content and runtime delivery only; it does not approve photographic realism.",
   "visualGatePassed": false
 }
