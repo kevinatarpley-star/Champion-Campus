@@ -94,7 +94,7 @@ window.previewMetrics={lod:mobileLod?'mobile':'full',probe:legacyProbe?'legacy-h
 
 const keys=new Set(),direction=new T.Vector3(),verticalAxis=new T.Vector3(0,1,0);let pointer=null,lastX=0,lastY=0,last=performance.now();
 const keyOf=event=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[event.key]||event.key.toLowerCase());
-addEventListener('keydown',event=>{const key=keyOf(event);if('wasd'.includes(key)){keys.add(key);event.preventDefault()}});addEventListener('keyup',event=>keys.delete(key));addEventListener('blur',()=>keys.clear());
+addEventListener('keydown',event=>{const key=keyOf(event);if('wasd'.includes(key)){keys.add(key);event.preventDefault()}});addEventListener('keyup',event=>keys.delete(keyOf(event)));addEventListener('blur',()=>keys.clear());
 canvas.addEventListener('pointerdown',event=>{pointer=event.pointerId;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(pointer)});
 canvas.addEventListener('pointermove',event=>{if(event.pointerId!==pointer)return;camera.rotation.y-=(event.clientX-lastX)*.0035;camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-(event.clientY-lastY)*.0035,-1.2,1.2);lastX=event.clientX;lastY=event.clientY});
 for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,event=>{if(event.pointerId===pointer)pointer=null});
