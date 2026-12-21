@@ -9,6 +9,10 @@ const preview = fs.readFileSync(path.join(root, 'preview.js'), 'utf8');
 const files = {
   full: path.join(root, 'materials', 'bay-01-reflection.jpg'),
   mobile: path.join(root, 'materials', 'bay-01-reflection-mobile.jpg'),
+  proof: path.join(root, 'qa', 'interactive-proof.json'),
+  legacyScreenshot: path.join(root, 'qa', 'interactive-reflection-legacy.jpg'),
+  fullScreenshot: path.join(root, 'qa', 'interactive-reflection-full.jpg'),
+  mobileScreenshot: path.join(root, 'qa', 'interactive-reflection-mobile.jpg'),
 };
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const failures = [];
@@ -18,6 +22,31 @@ if (sha(files.mobile) !== manifest.mobileProbeSha256) failures.push('mobile prob
 if (fs.statSync(files.full).size !== manifest.fullProbeBytes) failures.push('full probe byte count changed');
 if (fs.statSync(files.mobile).size !== manifest.mobileProbeBytes) failures.push('mobile probe byte count changed');
 if (manifest.mobileProbeBytes > manifest.fullProbeBytes * .4) failures.push('mobile probe must remain at least 60% smaller');
+if (!manifest.interactiveProofCaptured) failures.push('interactive proof is not recorded');
+if (sha(files.proof) !== manifest.interactiveProofSha256) failures.push('interactive proof changed without review');
+for (const [id, hashKey, bytesKey] of [
+  ['legacyScreenshot', 'legacyScreenshotSha256', 'legacyScreenshotBytes'],
+  ['fullScreenshot', 'fullScreenshotSha256', 'fullScreenshotBytes'],
+  ['mobileScreenshot', 'mobileScreenshotSha256', 'mobileScreenshotBytes'],
+]) {
+  if (sha(files[id]) !== manifest[hashKey]) failures.push(`${id} changed without review`);
+  if (fs.statSync(files[id]).size !== manifest[bytesKey]) failures.push(`${id} byte count changed`);
+}
+const proof = JSON.parse(fs.readFileSync(files.proof, 'utf8'));
+for (const [id, expectedLod, expectedProbe] of [
+  ['legacy', 'full', 'legacy-hall'],
+  ['full', 'full', 'bay-01'],
+  ['mobile', 'mobile', 'bay-01'],
+]) {
+  const result = proof[id];
+  if (!result || result.dataset.proof !== 'captured') failures.push(`${id} proof is missing`);
+  if (result?.metrics.lod !== expectedLod || result?.metrics.probe !== expectedProbe) failures.push(`${id} selected the wrong build`);
+  if (result?.keyboardDelta < .1) failures.push(`${id} did not verify keyboard movement`);
+  if (result?.consoleMessages.length) failures.push(`${id} contains browser console errors`);
+  if (result?.metrics.firstFrameMs > 8000) failures.push(`${id} first frame exceeded the CI proof ceiling`);
+}
+if (proof.visualGatePassed !== false) failures.push('interactive proof cannot approve the full visual gate');
+if (Math.abs(manifest.legacyToBaySsim - .843015) > .000001) failures.push('legacy-to-bay SSIM changed without review');
 for (const requirement of [
   "bay-01-reflection${mobileLod?'-mobile':''}.jpg",
   "params.get('probe')==='legacy'",
@@ -33,5 +62,9 @@ console.log(JSON.stringify({
   reduction: 1 - manifest.mobileProbeBytes / manifest.fullProbeBytes,
   hiddenVehicleMeshes: manifest.hiddenVehicleMeshes,
   interactiveProofCaptured: manifest.interactiveProofCaptured,
+  legacyFirstFrameMs: proof.legacy.metrics.firstFrameMs,
+  fullFirstFrameMs: proof.full.metrics.firstFrameMs,
+  mobileFirstFrameMs: proof.mobile.metrics.firstFrameMs,
+  legacyToBaySsim: manifest.legacyToBaySsim,
   visualGatePassed: false,
 }, null, 2));

@@ -6,6 +6,17 @@
   "probePositionBlender": [-20.9, -4.24, 1.35],
   "hiddenVehicleMeshes": 61,
   "source": "garage-a-bay-01.architecture.raw.glb",
-  "interactiveProofCaptured": false,
+  "interactiveProofCaptured": true,
+  "interactiveProofSha256": "289c5c1c18b96fd74ca648db6567afb931122ef7fc1d8142b8e39e643c69c5a6",
+  "legacyScreenshotSha256": "1a260639d6febfeca246e687c4e31a225d4373cd7cec8982a2a83bcdcfc96d03",
+  "fullScreenshotSha256": "57ae2789c4bb262b6bacb72831163ae7762705cac26776d9e10599d3895e5e97",
+  "mobileScreenshotSha256": "09e65117af1aebdcf1859f78e5c9cb6b007b27d20c06de50c268f6f68fedf9fc",
+  "legacyScreenshotBytes": 82587,
+  "fullScreenshotBytes": 78650,
+  "mobileScreenshotBytes": 88224,
+  "legacyFirstFrameMs": 4901,
+  "fullFirstFrameMs": 4894,
+  "mobileFirstFrameMs": 4425,
+  "legacyToBaySsim": 0.843015,
   "visualGatePassed": false
 }
