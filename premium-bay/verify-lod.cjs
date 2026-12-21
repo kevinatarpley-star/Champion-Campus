@@ -26,7 +26,7 @@ if (mobile.primitives > 95) failures.push('mobile draw primitives must remain at
 if (mobile.meshes > 55) failures.push('mobile mesh objects must remain at or below 55');
 if (mobile.materials !== full.materials) failures.push('safe LOD must preserve the reviewed material set');
 if (mobile.normalMappedMaterials !== full.normalMappedMaterials) failures.push('safe LOD must preserve normal-mapped materials');
-if (manifest.desktopPriorSsim < .98) failures.push('desktop prior/current SSIM must remain recorded for the visual gate');
+if (Math.abs(manifest.desktopPriorSsim - .41965) > .000001) failures.push('desktop prior/close SSIM must remain recorded for the visual gate');
 if (!manifest.visualReview?.trim()) failures.push('missing visual review');
 if (manifest.visualGatePassed !== false) failures.push('mobile optimization cannot approve the full visual gate');
 if (failures.length) {console.error(failures.join('\n'));process.exit(1)}

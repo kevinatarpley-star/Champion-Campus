@@ -1,9 +1,9 @@
 {
   "fullAssetSha256": "9c836eae27540bf217f8eab0898f46224950fbc4e07691ce38740455ca9cf2cc",
   "mobileAssetSha256": "6200b7be1cc4fa16dd1db2c9cd7ce3accf2277265a6870fc4959a83b0e2629e6",
-  "fullRenderSha256": "27a600f4aa4c796624ba97fee100499eb67ffd66f91d2def3de3e2196cb24377",
-  "mobileRenderSha256": "1d8e1c159103d8bbcd4f907730b312f5ebcc41596f2b34c3270e149c8634ab67",
-  "desktopPriorSsim": 0.996327,
-  "visualReview": "The actual Chrome/SwiftShader capture preserves the licensed full-scale Malibu, new authored cabin, lift, red service equipment, baked contact AO, modeled masonry and ten suspended practical fixtures. Decoder-safe quantized payloads lower 241,110 desktop triangles to 197,058 on mobile and 6,223,872 bytes to 5,414,392 while retaining all 90 reviewed materials and 36 images. The mobile first frame was 5,070 ms in software rendering. The locked desktop frame differs from the prior actual frame at only SSIM 0.996327; the new cabin is not sufficiently legible through the current windshield and camera, so the complete bay remains below the cinematic reference.",
+  "fullRenderSha256": "193f8ab48cadedcc4cd9fa525d58423fa07c2325324db740b9b26d54b5360f6e",
+  "mobileRenderSha256": "3a8f4b828516ade4484fb5bf8699316d3506fc5d3089857365e40ba94687cf53",
+  "desktopPriorSsim": 0.41965,
+  "visualReview": "The actual Chrome/SwiftShader capture preserves the licensed full-scale Malibu, authored cabin, lift, red service equipment, baked contact AO, modeled masonry and ten suspended practical fixtures. Decoder-safe quantized payloads lower 241,110 desktop triangles to 197,058 on mobile and 6,223,872 bytes to 5,414,392 while retaining all 90 reviewed materials and 36 images. The closer mobile frame arrived in 3,541 ms in software rendering. Prior/close desktop SSIM is 0.419650, and the oxblood benches, dash and steering wheel now read clearly through the windshield. The complete bay still remains below the cinematic reference's softer indirect light, vehicle surfacing and photographic material response.",
   "visualGatePassed": false
 }

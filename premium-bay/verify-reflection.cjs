@@ -51,6 +51,7 @@ for (const [id, expectedLod, expectedProbe, expectedPresentation] of [
 }
 if (proof.visualGatePassed !== false) failures.push('interactive proof cannot approve the full visual gate');
 if (manifest.presentation !== 'front-practical-close') failures.push('reviewed presentation is not the close hero composition');
+if (Math.abs(manifest.priorToCloseSsim - .41965) > .000001) failures.push('prior-to-close SSIM changed without review');
 if (Math.abs(manifest.legacyToBaySsim - (proof.legacyToBaySsim ?? .843015)) > .000001) failures.push('legacy-to-bay SSIM changed without review');
 if (sha(files.qualityGate) !== manifest.qualityGateSha256 || fs.statSync(files.qualityGate).size !== manifest.qualityGateBytes) failures.push('interactive quality-gate comparison changed without review');
 for (const requirement of [
