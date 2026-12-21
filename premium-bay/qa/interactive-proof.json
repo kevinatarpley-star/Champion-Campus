@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-21T18:25:03.050Z",
+  "capturedAt": "2026-12-21T18:28:26.455Z",
   "legacy": {
     "metrics": {
       "lod": "full",
@@ -8,11 +8,11 @@
       "heroMeshes": 18,
       "triangles": 224730,
       "meshes": 82,
-      "textureMs": 20,
-      "probeMs": 114,
-      "assetLoadMs": 214,
-      "initMs": 479,
-      "firstFrameMs": 6196,
+      "textureMs": 22,
+      "probeMs": 111,
+      "assetLoadMs": 152,
+      "initMs": 414,
+      "firstFrameMs": 5015,
       "position": [
         -19.879114710337102,
         1.54,
@@ -29,7 +29,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&probe=legacy",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 97617
+    "screenshotBytes": 97490
   },
   "full": {
     "metrics": {
@@ -39,11 +39,11 @@
       "heroMeshes": 18,
       "triangles": 224730,
       "meshes": 82,
-      "textureMs": 17,
-      "probeMs": 131,
-      "assetLoadMs": 178,
-      "initMs": 338,
-      "firstFrameMs": 5673,
+      "textureMs": 11,
+      "probeMs": 95,
+      "assetLoadMs": 168,
+      "initMs": 282,
+      "firstFrameMs": 4409,
       "position": [
         -19.879114710337102,
         1.54,
@@ -60,7 +60,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 86609
+    "screenshotBytes": 86098
   },
   "mobile": {
     "metrics": {
@@ -70,11 +70,11 @@
       "heroMeshes": 18,
       "triangles": 181002,
       "meshes": 82,
-      "textureMs": 9,
-      "probeMs": 65,
-      "assetLoadMs": 131,
-      "initMs": 213,
-      "firstFrameMs": 5199,
+      "textureMs": 6,
+      "probeMs": 26,
+      "assetLoadMs": 124,
+      "initMs": 160,
+      "firstFrameMs": 4211,
       "position": [
         -21,
         1.54,
@@ -91,8 +91,8 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=mobile",
     "keyboardDelta": 0.1349999999999998,
     "consoleMessages": [],
-    "screenshotBytes": 79922
+    "screenshotBytes": 79565
   },
-  "legacyToBaySsim": 0.863605,
+  "legacyToBaySsim": 0.859631,
   "visualGatePassed": false
 }
