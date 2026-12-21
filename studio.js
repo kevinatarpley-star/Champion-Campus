@@ -115,7 +115,7 @@ export function cameraBatches(scene,camera) {
     batches.push({mesh,src,bounds,order:new Int32Array(mesh.count).fill(-1)});
   });
   const point=sphere.center;
-  return function prepare(){
+  return function prepare(lean=false){
     camera.updateMatrixWorld();
     clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
     let parent=null;
@@ -130,6 +130,12 @@ export function cameraBatches(scene,camera) {
       for(let j=0;j<bounds.length;j+=4){
         point.fromArray(bounds,j);sphere.radius=bounds[j+3];
         if(!frustum.intersectsSphere(sphere))continue;
+        if(lean&&sphere.radius<.8){
+          // Test in world space, including the rotated east and west halls.
+          point.applyMatrix4(parent.matrixWorld);
+          const dist2=point.distanceToSquared(camera.position);
+          if(dist2>196&&sphere.radius*sphere.radius<dist2*.000036)continue;
+        }
         const i=j/4;
         if(order[used]!==i){
           order[used]=i;dirty=true;

@@ -58,3 +58,10 @@ The eight rendered stops in index.html and campus.html use the actual geometry a
 - Added a Resume 3D action after the browser restores graphics and a lighter rendering path for recovery. A first draw longer than 3.5 seconds also lowers resolution on the next draw. This trades sharpness for less work on stalled devices. The original fallback remains for unavailable WebGL.
 - Reran node render/logic.cjs and the WebGL-disabled navigation check successfully. In a 390 × 740 touch-emulated Chromium session with real WebGL, forced loss and restoration via WEBGL_lose_context. Confirmed fallback, tapped Resume 3D, verified the 370 × 702 drawing buffer, and visually checked the restored car, garage and controls in Bay 01.
 - Next keep reducing first-load cost and overdraw from the cockpit. Check limits on phone hardware, cabin material shading and the remaining work above.
+
+### 2026-12-21 · Lightweight graphics option
+
+- Dynamic Pages run 12 for fb1675a succeeded. Public Chrome offered Resume 3D but lost the context again when facing the campus in the cockpit. The still tour stayed available.
+- Added ?graphics=light#cockpit for an explicit lower-load entry. It keeps the walkable campus geometry, maps, seats and controls, substitutes simpler vertex lighting, reduces resolution, omits multisampling at launch and culls small distant instances. Recovery also selects the lighter materials. Normal first visits retain the detailed finishes.
+- node render/logic.cjs passed, including seat, exit and inspection after switching render paths. Captured the explicit light cockpit in software WebGL at 870 × 548 (642 × 404 buffer). The dashboard, wheel and exterior were visible. The light path looked less glossy and still took about 98 s to enter on this software-only run. No hardware speedup is claimed.
+- Continue profiling low-end first load, shader stalls and distant geometry. Improve cabin lighting, textures and mirrors in the primary renderer.

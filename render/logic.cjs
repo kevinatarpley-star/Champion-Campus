@@ -4,7 +4,7 @@ let ids=new Map(),update;
 function element(id){if(!ids.has(id))ids.set(id,{style:{},addEventListener(){},append(){},add(){},setAttribute(){},querySelector(){return element('label')},focus(){},close(){this.open=false},showModal(){this.open=true}});return ids.get(id)}
 globalThis.document={getElementById:element,createElement:(n)=>n==='canvas'?createCanvas(100,100):element(n),querySelector:element};
 globalThis.requestAnimationFrame=fn=>{if(fn.name==='frame')update=fn;else setTimeout(fn,1)};
-const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../").replace('new T.WebGLRenderer({canvas,antialias:true,powerPreference:\'high-performance\',alpha:false})','{shadowMap:{},capabilities:{getMaxAnisotropy(){return 4}},setPixelRatio(){},setSize(){},render(){},getContext(){return {readPixels(){},isContextLost(){return false}}}}').replace("document.querySelector('progress').value=p","console.log(t,performance.now().toFixed(0));document.querySelector('progress').value=p");
+const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../").replace('new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:\'high-performance\',alpha:false})','{shadowMap:{},capabilities:{getMaxAnisotropy(){return 4}},setPixelRatio(){},setSize(){},render(){},getContext(){return {readPixels(){},isContextLost(){return false}}}}').replace("document.querySelector('progress').value=p","console.log(t,performance.now().toFixed(0));document.querySelector('progress').value=p");
 fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
 let time=performance.now();function tick(n){for(let j=0;j<n;j++)frame(time+=50)}
@@ -128,6 +128,7 @@ for(let [x,z] of [[-9.83,3.35],[10.1,-3.44],[0,9.68]])assert(walkable(x,z),'comm
 commons();tick(1);keys.add('w');tick(75);assert(spawn.z>3.5&&spawn.z<3.9,'stopped at plinth');keys.clear();
 console.log('Four hall orientations, new lounge stops and plinth collision passed');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');
+recoverGraphics();openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection');
 console.log('Lap, pause, resume, endpoint passed');console.log('elapsed',performance.now());process.exit(0)
 `);
 import('./verify.mjs').catch(e=>{console.error(e);process.exit(1)})

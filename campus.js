@@ -1,8 +1,9 @@
+import {recoveryMaterials} from './recovery.js';
 import {reflections} from './reflections.js';
 import {shopFinish} from './shop-finish.js';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js';
-import {studio,cameraBatches} from './studio.js?v=6';
+import {studio,cameraBatches} from './studio.js?v=8';
 import {environment} from './atmosphere.js';
 import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
@@ -12,7 +13,8 @@ import {buildGarages} from './garages.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
 const bootTime=performance.now();
-const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
+const requestLight=typeof window.location?.search==='string'&&new URLSearchParams(window.location.search).get('graphics')==='light';
+const renderer=new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:'high-performance',alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
 const api=studio(renderer),{scene,solids}=api;
@@ -61,7 +63,9 @@ function lightGraphics(){
 if(compact)lightGraphics();
 // A restored WebGL context has no usable frame. Redraw the existing scene
 // at a smaller resolution, preserving the lift and turntable state.
-export function recoverGraphics(){
+let simpleMaterials=false;
+export function recoverGraphics(simplify=true){
+ if(simplify&&!simpleMaterials){recoveryMaterials(api,workLight);simpleMaterials=true}
  lightGraphics();
  pixelBudget=Math.min(pixelBudget,260000);
  playing=false;size();progress();
@@ -212,7 +216,7 @@ function location(){
 }
 let reduceNextDraw=false;
 function project(){
- if(reduceNextDraw){reduceNextDraw=false;recoverGraphics()}
+ if(reduceNextDraw){reduceNextDraw=false;recoverGraphics(false)}
  const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61);
  if(fov!==camera.fov){camera.fov=fov;camera.updateProjectionMatrix()}
  scene.fog.density=mode==='aerial'?.00132:.00455;
@@ -234,7 +238,7 @@ function project(){
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
  selectDetail(camera.position);
- prepareBatches?.();
+ prepareBatches?.(simpleMaterials);
 }
 function scaleOverview(f){zoom=T.MathUtils.clamp(zoom*f,.21,1);changed=true}
 $('near').onclick=()=>scaleOverview(.74);$('far').onclick=()=>scaleOverview(1/.74);
@@ -338,6 +342,7 @@ function frame(now){
 // Open the requested stop on the first GPU draw, including direct garage links.
 // Allow the local textures to arrive without blocking indefinitely on slow networks.
 await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
+if(requestLight)recoverGraphics();
 export const firstStop=$('entry').dataset?.view || 'commons';
 openStop(firstStop);
 const drawStarted=performance.now();
