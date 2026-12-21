@@ -34,10 +34,10 @@ for (const [id, hashKey, bytesKey] of [
   if (fs.statSync(files[id]).size !== manifest[bytesKey]) failures.push(`${id} byte count changed`);
 }
 const proof = JSON.parse(fs.readFileSync(files.proof, 'utf8'));
-for (const [id, expectedLod, expectedProbe] of [
-  ['legacy', 'full', 'legacy-hall'],
-  ['full', 'full', 'bay-01'],
-  ['mobile', 'mobile', 'bay-01'],
+for (const [id, expectedLod, expectedProbe, expectedPresentation] of [
+  ['legacy', 'full', 'legacy-hall', 'front-practical-visitor'],
+  ['full', 'full', 'bay-01', 'front-practical-close'],
+  ['mobile', 'mobile', 'bay-01', 'front-practical-close'],
 ]) {
   const result = proof[id];
   if (!result || result.dataset.proof !== 'captured') failures.push(`${id} proof is missing`);
@@ -46,10 +46,11 @@ for (const [id, expectedLod, expectedProbe] of [
   if (result?.consoleMessages.length) failures.push(`${id} contains browser console errors`);
   if (result?.metrics.firstFrameMs > 8000) failures.push(`${id} first frame exceeded the CI proof ceiling`);
   if (result?.metrics.firstFrameMs !== manifest[`${id}FirstFrameMs`]) failures.push(`${id} first-frame metric changed without review`);
-  if (result?.metrics.presentation && result.metrics.presentation !== 'front-practical') failures.push(`${id} captured the wrong presentation`);
+  if (result?.metrics.presentation !== expectedPresentation || result?.dataset.presentation !== expectedPresentation) failures.push(`${id} captured the wrong presentation`);
   if (result?.metrics.heroMeshes && result.metrics.heroMeshes !== 18) failures.push(`${id} captured the wrong licensed hero set`);
 }
 if (proof.visualGatePassed !== false) failures.push('interactive proof cannot approve the full visual gate');
+if (manifest.presentation !== 'front-practical-close') failures.push('reviewed presentation is not the close hero composition');
 if (Math.abs(manifest.legacyToBaySsim - (proof.legacyToBaySsim ?? .843015)) > .000001) failures.push('legacy-to-bay SSIM changed without review');
 if (sha(files.qualityGate) !== manifest.qualityGateSha256 || fs.statSync(files.qualityGate).size !== manifest.qualityGateBytes) failures.push('interactive quality-gate comparison changed without review');
 for (const requirement of [
@@ -57,7 +58,7 @@ for (const requirement of [
   "params.get('probe')==='legacy'",
   'new T.PMREMGenerator(renderer)',
   "document.body.dataset.probe=legacyProbe?'legacy-hall':'bay-01'",
-  "document.body.dataset.presentation=legacyPresentation?'legacy':'front-practical'",
+  "document.body.dataset.presentation=legacyPresentation?'legacy':`front-practical-${composition}`",
 ]) if (!preview.includes(requirement)) failures.push(`missing preview integration: ${requirement}`);
 if (manifest.visualGatePassed !== false) failures.push('reflection input cannot approve the full visual gate');
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
