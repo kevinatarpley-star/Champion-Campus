@@ -3042,7 +3042,21 @@ class GLTFParser {
 
 				if ( ! ib ) {
 
-					array = new TypedArray( bufferView, ibSlice * byteStride, accessorDef.count * byteStride / elementBytes );
+						const interleavedOffset = ibSlice * byteStride;
+						const interleavedLength = accessorDef.count * byteStride;
+						if ( interleavedOffset + interleavedLength <= bufferView.byteLength ) {
+
+							array = new TypedArray( bufferView, interleavedOffset, interleavedLength / elementBytes );
+
+						} else {
+
+							// Optimizers may omit unused tail bytes after the final item in an
+							// interleaved view. Pad that final stride for older loader releases.
+							const padded = new Uint8Array( interleavedLength );
+							padded.set( new Uint8Array( bufferView, interleavedOffset ) );
+							array = new TypedArray( padded.buffer );
+
+						}
 
 					// Integer parameters to IB/IBA are in array elements, not bytes.
 					ib = new InterleavedBuffer( array, byteStride / elementBytes );
