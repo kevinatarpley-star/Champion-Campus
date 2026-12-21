@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-21T17:26:27.316Z",
+  "capturedAt": "2026-12-21T17:32:21.990Z",
   "legacy": {
     "metrics": {
       "lod": "full",
@@ -8,11 +8,11 @@
       "heroMeshes": 18,
       "triangles": 212854,
       "meshes": 77,
-      "textureMs": 32,
-      "probeMs": 84,
-      "assetLoadMs": 220,
-      "initMs": 472,
-      "firstFrameMs": 5699,
+      "textureMs": 34,
+      "probeMs": 157,
+      "assetLoadMs": 204,
+      "initMs": 497,
+      "firstFrameMs": 5142,
       "position": [
         -19.879114710337102,
         1.54,
@@ -29,7 +29,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&probe=legacy",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 94534
+    "screenshotBytes": 96703
   },
   "full": {
     "metrics": {
@@ -40,10 +40,10 @@
       "triangles": 212854,
       "meshes": 77,
       "textureMs": 14,
-      "probeMs": 125,
-      "assetLoadMs": 203,
-      "initMs": 350,
-      "firstFrameMs": 5542,
+      "probeMs": 97,
+      "assetLoadMs": 121,
+      "initMs": 235,
+      "firstFrameMs": 4548,
       "position": [
         -19.879114710337102,
         1.54,
@@ -60,7 +60,7 @@
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 81560
+    "screenshotBytes": 84632
   },
   "mobile": {
     "metrics": {
@@ -70,15 +70,15 @@
       "heroMeshes": 18,
       "triangles": 170216,
       "meshes": 77,
-      "textureMs": 8,
-      "probeMs": 65,
-      "assetLoadMs": 128,
-      "initMs": 233,
-      "firstFrameMs": 5072,
+      "textureMs": 6,
+      "probeMs": 30,
+      "assetLoadMs": 112,
+      "initMs": 165,
+      "firstFrameMs": 4642,
       "position": [
         -21,
         1.54,
-        13.020000000000001
+        9.935000000000002
       ]
     },
     "dataset": {
@@ -89,10 +89,10 @@
       "proof": "captured"
     },
     "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=mobile",
-    "keyboardDelta": 0.1349999999999998,
+    "keyboardDelta": 0.2699999999999996,
     "consoleMessages": [],
-    "screenshotBytes": 59895
+    "screenshotBytes": 78402
   },
-  "legacyToBaySsim": 0.847323,
+  "legacyToBaySsim": 0.858429,
   "visualGatePassed": false
 }
