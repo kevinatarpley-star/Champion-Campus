@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-21",
+  "sourceVehicle": {
+    "id": "joko-p-1965-chevrolet-malibu",
+    "license": "CC-BY-4.0",
+    "sourceSha256": "ec88b4379506d4529d3dd06b0d3ede5532bfed65a3e600091c13099c87f74c69"
+  },
+  "authoredDetails": [
+    "front and rear upholstered bench seats",
+    "stitched channels and piping",
+    "padded dashboard and walnut fascia",
+    "three analog gauges and radio controls",
+    "thin-rim steering wheel and three spokes",
+    "console, floor shifter, pedals and rear-view mirror"
+  ],
+  "authoredTextureSha256": {
+    "cabin-oxblood-albedo.webp": "3d52b74a781b7299b714cc17c24ee9d8497af2222fccce9e243d529343695502",
+    "cabin-oxblood-normal.webp": "615c32f681c739b61d75581ce598ec0d0aa066555316e5478a12e07cf75c5997",
+    "cabin-oxblood-roughness.webp": "02c7750f0a3ec0b71841ed409dc07c2b5aefb43e957999fa7f3deae8e2f7ffec"
+  },
+  "fullAssetSha256": "c079a3d0b42dd3f46e98f9e941914f4634d374d640e16fa186874bf1e1fcdc31",
+  "mobileAssetSha256": "8ba9b73b0ae222e596fea6dc0a4a588f8a87473b85111e4c3360a0434f33246e",
+  "requiredMaterials": [
+    "Cabin oxblood leather",
+    "Cabin stitched piping",
+    "Cabin matte dashboard",
+    "Cabin brushed aluminum",
+    "Cabin walnut trim",
+    "Cabin gauge face",
+    "Cabin warm instruments",
+    "Cabin rear-view mirror"
+  ],
+  "visualReview": "Awaiting the locked interactive WebGL frame. This manifest proves provenance, authored cabin content and mobile packaging only; it does not approve photographic realism.",
+  "visualGatePassed": false
+}

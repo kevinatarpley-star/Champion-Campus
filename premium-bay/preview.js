@@ -52,14 +52,16 @@ const assetStarted=performance.now();
 const gltf=await loader.loadAsync(`./assets/garage-a-bay-01${mobileLod?'.mobile':''}.glb`);
 const assetLoadMs=Math.round(performance.now()-assetStarted);
 const HERO_MATERIALS=new Set(['Chrome','Black_PlasticMetal','White_PlasticMetal','Red_PlasticMetal','Car_Paint','Glass_Red_Distorted','Bolt_Chrome','Mirrors','Undercarriage','Reflector','Headlights','Chrome_Darker','Glass_Orange_Distorted','Headlights_Glass_Distorted_Rear','Bolt_Chrome_Darker','Tires','Tires_Yellow','Window_Glass_Clear']);
+const CABIN_MATERIALS=new Set(['Cabin oxblood leather','Cabin stitched piping','Cabin matte dashboard','Cabin brushed aluminum','Cabin walnut trim','Cabin gauge face','Cabin warm instruments','Cabin rear-view mirror']);
 const installPlanarUv1=(geometry,projection)=>{if(geometry.attributes.uv1)return;const position=geometry.attributes.position,array=new Float32Array(position.count*2);let aMin=Infinity,aMax=-Infinity,bMin=Infinity,bMax=-Infinity;for(let i=0;i<position.count;i++){const a=projection==='floor'?position.getX(i):-position.getZ(i),b=projection==='floor'?-position.getZ(i):position.getY(i);aMin=Math.min(aMin,a);aMax=Math.max(aMax,a);bMin=Math.min(bMin,b);bMax=Math.max(bMax,b)}for(let i=0;i<position.count;i++){const a=projection==='floor'?position.getX(i):-position.getZ(i),b=projection==='floor'?-position.getZ(i):position.getY(i);array[i*2]=(a-aMin)/Math.max(aMax-aMin,1e-6);array[i*2+1]=(b-bMin)/Math.max(bMax-bMin,1e-6)}geometry.setAttribute('uv1',new T.BufferAttribute(array,2))};
-let meshes=0,triangles=0;const heroMeshes=[];
+let meshes=0,triangles=0;const heroMeshes=[],heroPresentationMeshes=[];
 gltf.scene.traverse(object=>{
   if(!object.isMesh)return;
   meshes++;object.castShadow=true;object.receiveShadow=true;
   const geometry=object.geometry;triangles+=(geometry.index?geometry.index.count:geometry.attributes.position.count)/3;
   const materials=Array.isArray(object.material)?object.material:[object.material];
   if(materials.some(material=>HERO_MATERIALS.has(material?.name)))heroMeshes.push(object);
+  if(materials.some(material=>HERO_MATERIALS.has(material?.name)||CABIN_MATERIALS.has(material?.name)))heroPresentationMeshes.push(object);
   for(const material of materials){
     if(!material?.isMeshStandardMaterial)continue;
     if(material.name.startsWith('Champion cinderblock')){material.bumpMap=blockHeight;material.bumpScale=.035;material.roughness=.78}
@@ -72,7 +74,8 @@ gltf.scene.traverse(object=>{
     if(material.name.includes('Chrome')){material.roughness=legacyPresentation?.13:.18;material.metalness=.96;material.envMapIntensity=legacyPresentation?1.95:1.72}
     if(material.name.startsWith('Tires')){material.roughness=.88;material.metalness=0;material.envMapIntensity=.35}
     if(material.name==='Baked Bay 01 contact AO'){object.castShadow=false;object.receiveShadow=false;material.transparent=true;material.depthWrite=false;material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1}
-    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=legacyPresentation?.38:.17;material.roughness=legacyPresentation?.045:.055;material.metalness=0;material.envMapIntensity=legacyPresentation?1.15:1.3;material.depthWrite=false;material.side=T.DoubleSide;if('transmission' in material)material.transmission=mobileLod?.52:.72;if('ior' in material)material.ior=1.52;if('thickness' in material)material.thickness=.022}
+    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=legacyPresentation?.38:.22;material.color.setHex(0xa9bdc5);material.roughness=legacyPresentation?.045:.075;material.metalness=0;material.envMapIntensity=legacyPresentation?1.15:.92;material.depthWrite=false;material.side=T.DoubleSide;if('transmission' in material)material.transmission=mobileLod?.48:.62;if('ior' in material)material.ior=1.48;if('thickness' in material)material.thickness=.012}
+    if(material.name.startsWith('Cabin ')){material.envMapIntensity=material.name.includes('mirror')?1.15:.36;if(material.name.includes('leather'))material.roughness=.78}
     if(['Black_PlasticMetal','White_PlasticMetal','Red_PlasticMetal','Mirrors'].includes(material.name)){material.roughness=Math.max(material.roughness,.42);material.envMapIntensity=.72}
     if(material.name.startsWith('LED ')){material.emissiveIntensity=legacyPresentation?1:.62}
     if(material.name==='Bay 01 opal practical diffuser'){material.emissiveIntensity=legacyPresentation?1:3.6;material.roughness=.38;material.envMapIntensity=.5}
@@ -81,7 +84,7 @@ gltf.scene.traverse(object=>{
     material.needsUpdate=true;
   }
 });
-if(!legacyPresentation){gltf.scene.updateMatrixWorld(true);const heroPivot=new T.Group();heroPivot.name='Front-facing licensed Malibu presentation';heroPivot.position.set(-21,0,1.94);gltf.scene.add(heroPivot);heroPivot.updateMatrixWorld(true);heroMeshes.forEach(mesh=>heroPivot.attach(mesh));heroPivot.rotation.y=Math.PI;heroPivot.updateMatrixWorld(true)}
+if(!legacyPresentation){gltf.scene.updateMatrixWorld(true);const heroPivot=new T.Group();heroPivot.name='Front-facing licensed Malibu presentation';heroPivot.position.set(-21,0,1.94);gltf.scene.add(heroPivot);heroPivot.updateMatrixWorld(true);heroPresentationMeshes.forEach(mesh=>heroPivot.attach(mesh));heroPivot.rotation.y=Math.PI;heroPivot.updateMatrixWorld(true);const cabinFill=new T.PointLight(0xffc48f,mobileLod?4:6,2.2,2);cabinFill.position.set(0,.98,.15);heroPivot.add(cabinFill)}
 scene.add(gltf.scene);
 
 const initMs=Math.round(performance.now()-started);
