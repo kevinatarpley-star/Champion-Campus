@@ -1,0 +1,33 @@
+# Premium Bay visual pipeline
+
+This directory is an isolated development prototype. It is intentionally outside the production entrypoints and must not be linked from `index.html` or `campus.html` until an eye-level comparison meets Kev's standard.
+
+The source `Champion-Garage-A.glb` was audited before use. It is a 12,238,364-byte static export with 203,428 triangles, 86 materials and 34 embedded color/decal textures. None of its materials contains a normal or occlusion texture. The geometry is useful for measured scale and interchange, but it is still derived from the rejected procedural campus and is not a new professionally modeled workshop.
+
+`build.py` produces a Bay 01 on-demand LOD that retains the architectural shell, one lift and one classic fastback while dropping the office floors, helicopter, forecourt, seven other lifts and three other cars. The pinned optimization step applies lossless Meshopt transmission compression. `preview.js` adds local height/roughness maps, image-based reflections, capped mobile resolution, practical shop lights and the identical visitor camera used by the current garage still.
+
+## Build and verify
+
+```sh
+blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage-A.glb
+npm --prefix premium-bay ci
+npm --prefix premium-bay run optimize
+node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
+node premium-bay/audit-glb.cjs premium-bay/assets/garage-a-bay-01.glb
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py
+python3 -m http.server 8765
+```
+
+Open `http://127.0.0.1:8765/premium-bay/`. Desktop and touch controls are intentionally small and independent from the production campus.
+
+## Quality gate
+
+Compare the same eye-level camera against `views/garage.jpg` and Kev's cinematic workshop reference. Geometry silhouette, tool proportions, glass, vehicle cabin, tire contact, localized occlusion and believable reflections must all improve before merging. Lighting alone is insufficient. The Runway V8 remains a decorative 33,824-triangle exhibit with three maps and should stay optional and on-demand. Do not use it as evidence that the bay itself is realistic.
+
+### 2026-12-21 result
+
+- Source audit: 12,238,364 bytes and 203,428 triangles. The Meshopt Bay 01 LOD is 1,002,120 bytes and 76,190 triangles, reductions of 91.8% and 62.5% respectively. The uncompressed intermediate was 4,392,316 bytes.
+- Blender 4.3.2 successfully rebuilt and re-imported the LOD. The repeatable 720 × 467 CPU Cycles diagnostic rendered at the identical visitor camera. `qa/eye-level-comparison.jpg` records the comparison.
+- The comparison failed the visual gate. Material response and mortar depth improved, but the source silhouette, car cabin, lift, tool proportions and occlusion remain the same procedural geometry Kev rejected.
+- The headless software-WebGL browser downloaded the uncompressed LOD and every local dependency, then failed to deliver a frame within 180 seconds. It also downloaded the 1 MB Meshopt build and decoder but did not complete a frame within a separate 60-second limit. This environment does not establish interactive performance. No physical phone test was available.
+- Result: keep this work on the isolated branch. Do not merge it, publish a review link, replace production stills or represent it as a visual milestone. The next visual prototype needs genuinely professional licensed vehicle, lift, tool and architectural assets in Blender or a higher-capability architectural authoring workflow before web optimization.

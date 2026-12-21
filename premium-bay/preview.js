@@ -1,0 +1,62 @@
+import * as T from 'three';
+import {GLTFLoader} from './vendor/GLTFLoader.js';
+import {MeshoptDecoder} from './vendor/MeshoptDecoder.js';
+
+const mobile=matchMedia('(pointer: coarse)').matches||innerWidth<700;
+const canvas=document.querySelector('#scene'),status=document.querySelector('#status'),readout=document.querySelector('#readout');
+const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance'});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.15:1.55));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.outputColorSpace=T.SRGBColorSpace;
+const scene=new T.Scene();scene.background=new T.Color(0x111c25);scene.fog=new T.Fog(0x111c25,32,68);
+const camera=new T.PerspectiveCamera(mobile?72:58,innerWidth/innerHeight,.08,90);camera.position.set(-18.92,1.44,10.95);camera.rotation.order='YXZ';
+camera.lookAt(-20.9,1.75,4.24);
+
+const textureLoader=new T.TextureLoader();
+const [blockHeight,floorRough,environment]=await Promise.all([
+  textureLoader.loadAsync('../mats/block-height.jpg'),
+  textureLoader.loadAsync('../mats/floor-rough.jpg'),
+  textureLoader.loadAsync('../mats/hall-probe.jpg'),
+]);
+for(const texture of [blockHeight,floorRough]){texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.colorSpace=T.NoColorSpace;texture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy())}
+blockHeight.repeat.set(4,2);floorRough.repeat.set(6,6);
+environment.mapping=T.EquirectangularReflectionMapping;environment.colorSpace=T.SRGBColorSpace;scene.environment=environment;
+
+scene.add(new T.HemisphereLight(0xc7def1,0x4d4036,1.35));
+const sun=new T.DirectionalLight(0xffd8a8,2.7);sun.position.set(-30,14,12);sun.target.position.set(-20,0,-2);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:75});sun.shadow.normalBias=.035;
+for(const [x,z,power] of [[-21,-1.2,65],[-15,-1.2,42],[-21,5.2,32]]){const light=new T.PointLight(0xffe7c5,power,14,2);light.position.set(x,5.7,z);scene.add(light)}
+
+const started=performance.now();
+const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
+const gltf=await loader.loadAsync('./assets/garage-a-bay-01.glb');
+let meshes=0,triangles=0;
+gltf.scene.traverse(object=>{
+  if(!object.isMesh)return;
+  meshes++;object.castShadow=true;object.receiveShadow=true;
+  const geometry=object.geometry;triangles+=(geometry.index?geometry.index.count:geometry.attributes.position.count)/3;
+  const materials=Array.isArray(object.material)?object.material:[object.material];
+  for(const material of materials){
+    if(!material?.isMeshStandardMaterial)continue;
+    if(material.name.startsWith('Champion cinderblock')){material.bumpMap=blockHeight;material.bumpScale=.035;material.roughness=.78}
+    if(material.name.startsWith('Shop floor')){material.roughnessMap=floorRough;material.roughness=.62;material.metalness=.04}
+    if(material.name.startsWith('Car paint')){material.roughness=.16;material.metalness=.54;material.envMapIntensity=1.3}
+    if(material.name.startsWith('Car glass')){material.transparent=true;material.opacity=.34;material.roughness=.07;material.metalness=.18;material.depthWrite=false}
+    if(material.name.includes('alloy')){material.metalness=.92;material.roughness=.17}
+    if(material.name.startsWith('Finish d91b2a')){material.metalness=.48;material.roughness=.22}
+    material.needsUpdate=true;
+  }
+});
+scene.add(gltf.scene);
+
+status.textContent='Interactive prototype ready';
+readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${Math.round(performance.now()-started)} ms load`;
+document.body.dataset.ready='true';window.previewMetrics={triangles:Math.round(triangles),meshes,loadMs:Math.round(performance.now()-started),position:()=>camera.position.toArray()};
+
+const keys=new Set(),direction=new T.Vector3();let pointer=null,lastX=0,lastY=0,last=performance.now();
+const keyOf=event=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[event.key]||event.key.toLowerCase());
+addEventListener('keydown',event=>{const key=keyOf(event);if('wasd'.includes(key)){keys.add(key);event.preventDefault()}});addEventListener('keyup',event=>keys.delete(key));addEventListener('blur',()=>keys.clear());
+canvas.addEventListener('pointerdown',event=>{pointer=event.pointerId;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(pointer)});
+canvas.addEventListener('pointermove',event=>{if(event.pointerId!==pointer)return;camera.rotation.y-=(event.clientX-lastX)*.0035;camera.rotation.x=T.MathUtils.clamp(camera.rotation.x-(event.clientY-lastY)*.0035,-1.2,1.2);lastX=event.clientX;lastY=event.clientY});
+for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,event=>{if(event.pointerId===pointer)pointer=null});
+document.querySelectorAll('[data-key]').forEach(button=>{button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);keys.add(button.dataset.key)});for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>keys.delete(button.dataset.key))});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,10.8)}renderer.render(scene,camera);requestAnimationFrame(frame)}requestAnimationFrame(frame);
