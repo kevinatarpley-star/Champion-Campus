@@ -1601,11 +1601,7 @@ class GLTFMeshoptCompression {
 				const count = extensionDef.count;
 				const stride = extensionDef.byteStride;
 
-				// Decode from an isolated slice. Some browsers detach a shared GLB body
-				// while compressed buffer views and embedded images resolve in parallel.
-				// Keeping each meshopt source independent prevents later views from
-				// observing a zero-length backing buffer during the same model load.
-				const source = new Uint8Array( res.slice( byteOffset, byteOffset + byteLength ) );
+				const source = new Uint8Array( res, byteOffset, byteLength );
 
 				if ( decoder.decodeGltfBufferAsync ) {
 

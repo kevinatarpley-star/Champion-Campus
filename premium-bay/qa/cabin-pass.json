@@ -19,8 +19,8 @@
     "cabin-oxblood-normal.webp": "615c32f681c739b61d75581ce598ec0d0aa066555316e5478a12e07cf75c5997",
     "cabin-oxblood-roughness.webp": "02c7750f0a3ec0b71841ed409dc07c2b5aefb43e957999fa7f3deae8e2f7ffec"
   },
-  "fullAssetSha256": "c079a3d0b42dd3f46e98f9e941914f4634d374d640e16fa186874bf1e1fcdc31",
-  "mobileAssetSha256": "8ba9b73b0ae222e596fea6dc0a4a588f8a87473b85111e4c3360a0434f33246e",
+  "fullAssetSha256": "9c836eae27540bf217f8eab0898f46224950fbc4e07691ce38740455ca9cf2cc",
+  "mobileAssetSha256": "6200b7be1cc4fa16dd1db2c9cd7ce3accf2277265a6870fc4959a83b0e2629e6",
   "requiredMaterials": [
     "Cabin oxblood leather",
     "Cabin stitched piping",
