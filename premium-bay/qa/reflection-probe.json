@@ -22,8 +22,8 @@
   "fullFirstFrameMs": 3706,
   "mobileFirstFrameMs": 3306,
   "legacyToBaySsim": 0.836574,
-  "qualityGateSha256": "b296cb3105b9c78fcfaa57ce1be1b61045df2584811542af59138907d3e9b543",
-  "qualityGateBytes": 284001,
+  "qualityGateSha256": "6ce36affe506fc8f6c560e671685c8ee835c40abafcfc95ad4529da9d7fcf753",
+  "qualityGateBytes": 290690,
   "visualGatePassed": false,
   "presentation": "front-practical",
   "heroMeshes": 18

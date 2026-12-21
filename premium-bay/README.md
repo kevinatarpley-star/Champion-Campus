@@ -15,6 +15,7 @@ npm --prefix premium-bay ci
 npm --prefix premium-bay run fixtures
 npm --prefix premium-bay run hero
 npm --prefix premium-bay run architecture
+npm --prefix premium-bay run lighting
 npm --prefix premium-bay run optimize
 npm --prefix premium-bay run optimize:mobile
 blender -b --factory-startup -t 7 -P premium-bay/render-reflection-probe.py
@@ -94,3 +95,11 @@ The desktop visitor now stands at 1.54 m with an offset three-quarter view. The 
 The final Chrome/SwiftShader proof rendered 212,854 desktop and 170,216 mobile triangles. Desktop first frame was 4,548 ms and mobile was 4,642 ms; both captures had clean consoles and verified keyboard movement. The local Bay 01 probe differs from the generic probe at measured SSIM 0.858429 in the new composition. `qa/interactive-quality-gate.jpg` now places the cinematic target, previous real interactive frame and current real interactive frame side by side.
 
 The current frame is a substantial composition and lighting improvement: the licensed car faces the visitor, fits the lift at believable scale, the floor remains modeled on phone, and practical light pools produce stronger depth. It still fails the complete visual gate. The cinematic reference remains brighter and more resolved; ceiling strips are still stark, the windshield/cabin separation is shallow and several background surfaces still read as real-time game assets. Keep the branch isolated and do not publish a review link yet.
+
+### Modeled suspended practicals and refreshed room reflections
+
+`upgrade-lighting.py` removes only the inherited luminous ceiling faces inside Bay 01 and builds six full-scale suspended linear fixtures. Each fixture has a beveled black powder-coated housing, metal reflector, opal emissive diffuser, fabricated end caps, suspension cables and ceiling roses. The repeatable room probe is now rendered from that exact lighting source at eight CPU Cycles samples, then median-cleaned and softly filtered for stable real-time reflections. No paid asset, service or generation credit is used.
+
+The optimized desktop build is 2,494,104 bytes and 222,968 triangles. The mobile build is 2,151,856 bytes and 179,240 triangles, reductions of 13.7% and 19.6%, while preserving all 82 materials and 34 images. Identical-camera CPU diagnostics score SSIM 0.963002. The actual Chrome/SwiftShader proof delivered clean consoles and verified movement for generic-probe desktop, new Bay 01 desktop and new Bay 01 mobile at 5,462 ms, 3,706 ms and 3,306 ms respectively.
+
+The modeled housings and reflectors add visible ceiling depth and the revised glass exposes more of the Malibu cabin, but the improvement is incremental. In the locked target/prior/current interactive comparison, several neighboring inherited ceiling strips remain visible and the complete image still has real-time game-render contrast rather than the cinematic reference's soft indirect light and material resolution. `visualGatePassed` remains false; keep this branch isolated and do not publish it as a review milestone.
