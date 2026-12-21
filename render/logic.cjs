@@ -1,5 +1,5 @@
 const fs=require('fs'),{createCanvas}=require('@napi-rs/canvas');
-globalThis.window=globalThis;globalThis.innerWidth=450;globalThis.innerHeight=900;globalThis.devicePixelRatio=2;globalThis.matchMedia=()=>({matches:true});globalThis.addEventListener=()=>{};globalThis.Option=class{constructor(name,value){Object.assign(this,{name,value})}};
+globalThis.window=globalThis;globalThis.innerWidth=450;globalThis.innerHeight=900;globalThis.devicePixelRatio=2;globalThis.matchMedia=q=>({matches:q.includes('pointer:coarse')});globalThis.addEventListener=()=>{};globalThis.Option=class{constructor(name,value){Object.assign(this,{name,value})}};
 let ids=new Map(),update;
 function element(id){if(!ids.has(id))ids.set(id,{style:{},addEventListener(){},append(){},add(){},setAttribute(){},querySelector(){return element('label')},focus(){},close(){this.open=false},showModal(){this.open=true}});return ids.get(id)}
 globalThis.document={getElementById:element,createElement:(n)=>n==='canvas'?createCanvas(100,100):element(n),querySelector:element};
@@ -76,6 +76,11 @@ for(let n=1;n<=32;n++){
  action();tick(40);assert(!lifts[n-1].group.position.y,'lower '+n)
 }
 console.log('32 destination, raise and lower checks passed');
+toBay(1);tick(1);action();frame(time+=600);assert(Math.abs(target.group.position.y-.552)<.001&&$('walk').hidden,'elapsed lift motion');
+action();frame(time+=1800);assert(target.group.position.y===0,'reverse lift on slow graphics');
+action();frame(time+=2500);assert(canInspect(target)&&!$('walk').hidden,'slow frame completes full stroke');
+action();frame(time+=2500);assert(target.group.position.y===0,'full stroke down');
+console.log('Slow frame and mid-stroke reversal checks passed');
 for(let i=0;i<4;i++){
  toGarage(i);tick(1);assert(walkable(spawn.x,spawn.z),'garage '+i);let f=new T.Vector3();camera.getWorldDirection(f);
  assert(f.dot(spawn.clone().normalize())>.89,'garage look '+i)

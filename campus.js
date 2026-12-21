@@ -250,9 +250,12 @@ function walk(dt){
  if(walkable(spawn.x,spawn.z+dz))spawn.z+=dz;
  spawn.y=height(spawn.x,spawn.z);changed=true
 }
-let last=performance.now(),lastRender=0,wasMoving=false;
+let last=performance.now(),lastRender=0;
 function frame(now){
- let dt=Math.min(.08,(now-last)/1000);last=now;
+ // Cap walking to avoid stepping through walls. A lift can safely travel
+ // its full remaining stroke between draws on a slow graphics device.
+ const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.08,elapsed);
+ last=now;
  if(!dir.open&&!document.hidden&&($('entry')?.hidden??true)){
   if(mode==='walk')walk(dt);
   if(mode==='inspect'){
@@ -263,12 +266,16 @@ function frame(now){
   if(mode==='lap'&&!lapPaused&&remaining>0){
    let d=Math.min(remaining,dt*speed/length);remaining-=d;lap=(lap+d)%1;changed=true
   }
-  let lifting=false;
+  const travel=reduced?1.55:.92*elapsed;
   for(const l of lifts){
-   const y=l.up?1.55:0;let g=l.group;
-   if(Math.abs(g.position.y-y)>.0001){lifting=true;g.position.y+=T.MathUtils.clamp(y-g.position.y,-dt*.92,dt*.92);l.shade?.(g.position.y);changed=true}
+   const y=l.up?1.55:0,g=l.group,remainingY=y-g.position.y;
+   if(remainingY===0)continue;
+   if(Math.abs(remainingY)<=travel+.00001){
+    g.position.y=y;
+    renderer.shadowMap.needsUpdate=true
+   }else g.position.y+=Math.sign(remainingY)*travel;
+   l.shade?.(g.position.y);changed=true
   }
-  if(wasMoving&&!lifting)progress();wasMoving=lifting;
   if(playing&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
  }
