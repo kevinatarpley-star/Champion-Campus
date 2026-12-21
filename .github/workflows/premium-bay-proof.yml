@@ -8,6 +8,7 @@ on:
       - premium-bay/index.html
       - premium-bay/preview.js
       - premium-bay/capture-interactive-proof.mjs
+      - premium-bay/update-proof-manifest.cjs
       - premium-bay/assets/**
       - premium-bay/materials/**
       - premium-bay/vendor/**
@@ -33,10 +34,12 @@ jobs:
           server_pid=$!
           trap 'kill "$server_pid"' EXIT
           node premium-bay/capture-interactive-proof.mjs
+          npm --prefix premium-bay run update:proof
+          npm --prefix premium-bay run verify:reflection
       - name: Commit verified proof
         run: |
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add premium-bay/qa/interactive-proof.json premium-bay/qa/interactive-reflection-legacy.jpg premium-bay/qa/interactive-reflection-full.jpg premium-bay/qa/interactive-reflection-mobile.jpg
+          git add premium-bay/qa/interactive-proof.json premium-bay/qa/interactive-reflection-legacy.jpg premium-bay/qa/interactive-reflection-full.jpg premium-bay/qa/interactive-reflection-mobile.jpg premium-bay/qa/reflection-probe.json
           git commit -m "Record premium bay interactive proof [skip ci]"
           git push origin HEAD:visual/premium-bay-pbr

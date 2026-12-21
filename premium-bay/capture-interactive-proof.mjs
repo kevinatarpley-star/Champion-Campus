@@ -54,6 +54,8 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
   result.consoleMessages = messages;
   result.screenshotBytes = fs.statSync(screenshot).size;
   if (result.metrics.probe !== probe || result.dataset.proof !== 'captured') throw new Error(`${id} did not capture the requested probe`);
+  if (result.metrics.presentation !== 'front-practical' || result.dataset.presentation !== 'front-practical') throw new Error(`${id} did not capture the practical-light presentation`);
+  if (result.metrics.heroMeshes !== 18) throw new Error(`${id} expected 18 licensed Malibu meshes, received ${result.metrics.heroMeshes}`);
   if (probe === 'bay-01' && keyboardDelta < 0.1) throw new Error(`${id} keyboard walk did not move the camera`);
   if (result.screenshotBytes < 30_000) throw new Error(`${id} screenshot is unexpectedly small`);
   if (messages.length) throw new Error(`${id} reported browser-console errors: ${messages.join('; ')}`);
@@ -61,18 +63,50 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
   return result;
 }
 
+async function compareSsim(leftPath, rightPath) {
+  const page = await browser.newPage();
+  const source = file => `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}`;
+  await page.setContent(`<img id="left" src="${source(leftPath)}"><img id="right" src="${source(rightPath)}">`);
+  const score = await page.evaluate(async () => {
+    const images = [document.querySelector('#left'), document.querySelector('#right')];
+    await Promise.all(images.map(image => image.decode()));
+    const width = 180, height = 117, canvas = document.createElement('canvas');
+    canvas.width = width;canvas.height = height;
+    const context = canvas.getContext('2d', {willReadFrequently: true});
+    const samples = images.map(image => {
+      context.clearRect(0, 0, width, height);context.drawImage(image, 0, 0, width, height);
+      const pixels = context.getImageData(0, 0, width, height).data, luminance = new Float64Array(width * height);
+      for (let pixel = 0, sample = 0; pixel < pixels.length; pixel += 4, sample++) luminance[sample] = .2126 * pixels[pixel] + .7152 * pixels[pixel + 1] + .0722 * pixels[pixel + 2];
+      return luminance;
+    });
+    const count = samples[0].length;
+    let leftMean = 0, rightMean = 0;
+    for (let index = 0; index < count; index++) {leftMean += samples[0][index];rightMean += samples[1][index]}
+    leftMean /= count;rightMean /= count;
+    let leftVariance = 0, rightVariance = 0, covariance = 0;
+    for (let index = 0; index < count; index++) {const left = samples[0][index] - leftMean, right = samples[1][index] - rightMean;leftVariance += left * left;rightVariance += right * right;covariance += left * right}
+    leftVariance /= count - 1;rightVariance /= count - 1;covariance /= count - 1;
+    const c1 = (2.55 ** 2), c2 = (7.65 ** 2);
+    return ((2 * leftMean * rightMean + c1) * (2 * covariance + c2)) / ((leftMean ** 2 + rightMean ** 2 + c1) * (leftVariance + rightVariance + c2));
+  });
+  await page.close();
+  return Number(score.toFixed(6));
+}
+
 try {
   const legacy = await capture('legacy', 'full', {width: 720, height: 467, deviceScaleFactor: 1}, 'legacy-hall');
   const full = await capture('full', 'full', {width: 720, height: 467, deviceScaleFactor: 1});
   const mobile = await capture('mobile', 'mobile', {width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
+  const legacyToBaySsim = await compareSsim(path.join(qa, 'interactive-reflection-legacy.jpg'), path.join(qa, 'interactive-reflection-full.jpg'));
   fs.writeFileSync(path.join(qa, 'interactive-proof.json'), `${JSON.stringify({
     capturedAt: new Date().toISOString(),
     legacy,
     full,
     mobile,
+    legacyToBaySsim,
     visualGatePassed: false,
   }, null, 2)}\n`);
-  console.log(JSON.stringify({legacy, full, mobile}, null, 2));
+  console.log(JSON.stringify({legacy, full, mobile, legacyToBaySsim}, null, 2));
 } finally {
   await browser.close();
 }

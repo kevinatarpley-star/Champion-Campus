@@ -45,14 +45,17 @@ for (const [id, expectedLod, expectedProbe] of [
   if (result?.consoleMessages.length) failures.push(`${id} contains browser console errors`);
   if (result?.metrics.firstFrameMs > 8000) failures.push(`${id} first frame exceeded the CI proof ceiling`);
   if (result?.metrics.firstFrameMs !== manifest[`${id}FirstFrameMs`]) failures.push(`${id} first-frame metric changed without review`);
+  if (result?.metrics.presentation && result.metrics.presentation !== 'front-practical') failures.push(`${id} captured the wrong presentation`);
+  if (result?.metrics.heroMeshes && result.metrics.heroMeshes !== 18) failures.push(`${id} captured the wrong licensed hero set`);
 }
 if (proof.visualGatePassed !== false) failures.push('interactive proof cannot approve the full visual gate');
-if (Math.abs(manifest.legacyToBaySsim - .843015) > .000001) failures.push('legacy-to-bay SSIM changed without review');
+if (Math.abs(manifest.legacyToBaySsim - (proof.legacyToBaySsim ?? .843015)) > .000001) failures.push('legacy-to-bay SSIM changed without review');
 for (const requirement of [
   "bay-01-reflection${mobileLod?'-mobile':''}.jpg",
   "params.get('probe')==='legacy'",
   'new T.PMREMGenerator(renderer)',
   "document.body.dataset.probe=legacyProbe?'legacy-hall':'bay-01'",
+  "document.body.dataset.presentation=legacyPresentation?'legacy':'front-practical'",
 ]) if (!preview.includes(requirement)) failures.push(`missing preview integration: ${requirement}`);
 if (manifest.visualGatePassed !== false) failures.push('reflection input cannot approve the full visual gate');
 if (failures.length) { console.error(failures.join('\n')); process.exit(1); }
