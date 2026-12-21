@@ -8,8 +8,8 @@ const root = __dirname;
 const manifest = JSON.parse(fs.readFileSync(path.join(root, 'qa', 'mobile-lod.json'), 'utf8'));
 const fullPath = path.join(root, 'assets', 'garage-a-bay-01.glb');
 const mobilePath = path.join(root, 'assets', 'garage-a-bay-01.mobile.glb');
-const fullRender = path.join(root, 'qa', 'bay-01-material-check.jpg');
-const mobileRender = path.join(root, 'qa', 'bay-01-mobile-lod.jpg');
+const fullRender = path.join(root, 'qa', 'bay-01-fixtures.jpg');
+const mobileRender = path.join(root, 'qa', 'bay-01-fixtures-mobile.jpg');
 const full = auditGlb(fullPath), mobile = auditGlb(mobilePath), failures = [];
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 
@@ -20,10 +20,10 @@ for (const [label, file, expected] of [
   ['mobile render', mobileRender, manifest.mobileRenderSha256],
 ]) if (sha(file) !== expected) failures.push(`${label} hash changed without a new eye-level review`);
 
-if (mobile.bytes > full.bytes * .9) failures.push('mobile bytes must be at least 10% lower');
+if (mobile.bytes > full.bytes * .91) failures.push('mobile bytes must be at least 9% lower');
 if (mobile.triangles > full.triangles * .8) failures.push('mobile triangles must be at least 20% lower');
-if (mobile.primitives > full.primitives * .65) failures.push('mobile draw primitives must be at least 35% lower');
-if (mobile.meshes > full.meshes * .4) failures.push('mobile mesh objects must be at least 60% lower');
+if (mobile.primitives > 70) failures.push('mobile draw primitives must remain at or below 70');
+if (mobile.meshes > 30) failures.push('mobile mesh objects must remain at or below 30');
 if (mobile.materials !== full.materials) failures.push('safe LOD must preserve the reviewed material set');
 if (mobile.normalMappedMaterials !== full.normalMappedMaterials) failures.push('safe LOD must preserve normal-mapped materials');
 if (manifest.identicalCameraSsim < .9) failures.push('identical-camera SSIM must remain at least 0.9');

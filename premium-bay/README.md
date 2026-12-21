@@ -12,6 +12,7 @@ The source `Champion-Garage-A.glb` was audited before use. It is a 12,238,364-by
 gltf-transform copy premium-bay/assets/chevrolet-65-malibu.source.glb /tmp/chevrolet-65-malibu.decoded.glb
 blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage-A.glb /tmp/chevrolet-65-malibu.decoded.glb
 npm --prefix premium-bay ci
+npm --prefix premium-bay run fixtures
 npm --prefix premium-bay run optimize
 npm --prefix premium-bay run optimize:mobile
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
@@ -19,8 +20,10 @@ node premium-bay/audit-glb.cjs premium-bay/assets/garage-a-bay-01.glb
 npm --prefix premium-bay run verify:intake
 npm --prefix premium-bay run verify:lod
 blender -b --factory-startup -t 7 -P premium-bay/render-check.py
+gltf-transform copy premium-bay/assets/garage-a-bay-01.glb /tmp/garage-a-bay-01.raw.glb
 gltf-transform copy premium-bay/assets/garage-a-bay-01.mobile.glb /tmp/garage-a-bay-01.mobile.raw.glb
-blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-mobile-lod.jpg
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.raw.glb premium-bay/qa/bay-01-fixtures.jpg
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-fixtures-mobile.jpg
 python3 -m http.server 8765
 ```
 
@@ -48,4 +51,10 @@ The current isolated replacement candidate is Joko_P's CC BY 4.0 1965 Chevrolet 
 
 ### Mobile LOD
 
-Touch devices and viewports below 700 pixels load `garage-a-bay-01.mobile.glb`; `?lod=full` and `?lod=mobile` provide deterministic QA overrides. The safe mobile build preserves the complete reviewed material set while simplifying geometry and joining compatible meshes. Compared with the full isolated bay it reduces bytes by 16.1%, triangles by 23.0%, draw primitives by 41.7% and mesh objects by 68.3%. The repeatable identical-camera render scored SSIM 0.928382 against the full build and retained the Malibu roofline, cabin opening, glass, chrome, wheels and tire contact. An experimental palette build reached 36 draw primitives but changed visible finish response at SSIM 0.655539 and was rejected. `verify-lod.cjs` locks the accepted asset and render hashes and cannot mark the full visual gate passed.
+Touch devices and viewports below 700 pixels load `garage-a-bay-01.mobile.glb`; `?lod=full` and `?lod=mobile` provide deterministic QA overrides. The safe mobile build preserves the complete reviewed material set while simplifying geometry and joining compatible meshes. After the fixture rebuild, it is 1,704,624 bytes and 152,636 triangles versus 1,891,452 bytes and 194,066 triangles for the full build. Both stay at 27 mesh objects and 66 draw primitives after compatible-material joins. The repeatable identical-camera render scored SSIM 0.983657 against the full build and retained the Malibu roofline, cabin opening, lift hardware, rolling toolbox and oil drain. `verify-lod.cjs` locks the accepted asset and render hashes and cannot mark the full visual gate passed.
+
+### Original hero-bay fixtures
+
+`upgrade-fixtures.py` rebuilds the visible two-post lift, 54-inch rolling toolbox and 65 L rolling oil drain at measured shop scale. The lift includes beveled powder-coated posts, base plates and anchors, carriages, lock teeth, telescoping arms and rubber pads, hydraulic rams, pulleys, equalization cable, hose, power unit, reservoir and overhead limit bar. The toolbox adds inset drawers, pulls, casters and a rubber top. The drain adds a tank, chrome tube, funnel, hose, handle and rolling base. All geometry and marks in this fixture pass are original Champion University work; no paid asset or generation credit was used.
+
+The new identical-camera panel confirms a visible improvement over the prior placeholder equipment, but it is only a partial pass. The architecture still lacks baked AO, material microdetail and convincing localized reflections, and the complete bay remains below the cinematic reference. Keep it on the isolated branch.
