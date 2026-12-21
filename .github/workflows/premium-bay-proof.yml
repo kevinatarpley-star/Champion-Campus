@@ -1,0 +1,38 @@
+name: Premium Bay interactive proof
+
+on:
+  push:
+    branches:
+      - visual/premium-bay-pbr
+    paths:
+      - premium-bay/**
+      - .github/workflows/premium-bay-proof.yml
+
+permissions:
+  contents: write
+
+jobs:
+  capture:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: visual/premium-bay-pbr
+      - name: Install capture driver
+        working-directory: premium-bay
+        run: npm install --no-save --package-lock=false --ignore-scripts puppeteer-core@24.33.0
+      - name: Capture full and mobile WebGL frames
+        run: |
+          python3 -m http.server 8765 >/tmp/premium-bay-http.log 2>&1 &
+          server_pid=$!
+          trap 'kill "$server_pid"' EXIT
+          node premium-bay/capture-interactive-proof.mjs
+      - name: Commit verified proof
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add premium-bay/qa/interactive-proof.json premium-bay/qa/interactive-reflection-full.jpg premium-bay/qa/interactive-reflection-mobile.jpg
+          git commit -m "Record premium bay interactive proof [skip ci]"
+          git push origin HEAD:visual/premium-bay-pbr
