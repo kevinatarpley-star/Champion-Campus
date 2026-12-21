@@ -13,6 +13,7 @@ const files = {
   legacyScreenshot: path.join(root, 'qa', 'interactive-reflection-legacy.jpg'),
   fullScreenshot: path.join(root, 'qa', 'interactive-reflection-full.jpg'),
   mobileScreenshot: path.join(root, 'qa', 'interactive-reflection-mobile.jpg'),
+  qualityGate: path.join(root, 'qa', 'interactive-quality-gate.jpg'),
 };
 const sha = file => crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const failures = [];
@@ -50,6 +51,7 @@ for (const [id, expectedLod, expectedProbe] of [
 }
 if (proof.visualGatePassed !== false) failures.push('interactive proof cannot approve the full visual gate');
 if (Math.abs(manifest.legacyToBaySsim - (proof.legacyToBaySsim ?? .843015)) > .000001) failures.push('legacy-to-bay SSIM changed without review');
+if (sha(files.qualityGate) !== manifest.qualityGateSha256 || fs.statSync(files.qualityGate).size !== manifest.qualityGateBytes) failures.push('interactive quality-gate comparison changed without review');
 for (const requirement of [
   "bay-01-reflection${mobileLod?'-mobile':''}.jpg",
   "params.get('probe')==='legacy'",
