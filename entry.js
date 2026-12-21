@@ -1,6 +1,6 @@
 // The pre-rendered stops use the same models as the interactive walkthrough.
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
-const stops=[['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const stops=[['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['cockpit','Driver’s seat'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
 let page=0,touchStart,app,busy=false,failed=false;
 const buttons=stops.map(([key,title],i)=>{
@@ -49,9 +49,18 @@ async function launch(){
  const observer=new MutationObserver(()=>{if(!failed)status.textContent=message.textContent});
  observer.observe(message,{subtree:true,childList:true,characterData:true});
  try{
-   app=app||await import('./campus.js');
+   const loaded=!!app;
+   if(!loaded){
+     // Keep the lightweight still tour independent. Only fetch the engine and
+     // model code once the visitor actually asks to walk.
+     for(const file of ['three.module.js','cars.js?v=6','vehicle-surfaces.js?v=6','studio.js?v=6','garages.js']){
+       const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
+     }
+     app=await import('./campus.js?v=6');
+   }
    if(failed)return;
-   app.openStop(stops[page][0]);entry.hidden=true;get('world').focus({preventScroll:true});status.textContent='';
+   if(loaded||app.firstStop!==stops[page][0])app.openStop(stops[page][0]);
+   entry.hidden=true;get('world').focus({preventScroll:true});status.textContent='';
  }catch(e){console.error(e);fallback()}
  finally{observer.disconnect();busy=false;walk.disabled=false;walk.querySelector('span').textContent='Walk in 3D'}
 }

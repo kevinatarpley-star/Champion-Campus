@@ -79,6 +79,42 @@ export function vehicleSurfaces(T) {
     for(const u of [25,231])for(const v of [795,879])circle(x+u,v,4,'#899198')
     c.fillStyle='#be202e';c.fillRect(x+60,879,136,4);
   });
+  // Five instrument faces fit below the number plates. The white patch at
+  // (512,967) is reserved for untextured parts using the same material.
+  for(const [i,legend] of ['MPH','RPM ×100','FUEL','OIL','TEMP'].entries()){
+    c.save();c.translate([62,182,302,422,600][i],962);
+    circle(0,0,59,'#090e11');circle(0,0,53,'#29343a',2);
+    const steps=i===0?8:i===1?7:4;
+    for(let j=0;j<=steps*5;j++){
+      const a=-2.23+4.46*j/(steps*5);
+      c.save();c.rotate(a);
+      c.fillStyle=i===1&&j>=29?'#fd4e38':'#fff5d6';
+      c.fillRect(j%5?-0.62:-1.35,-52,j%5?1.24:2.7,j%5?4:9);
+      c.restore();
+      if(j%5===0){
+        c.fillStyle='#fff6e1';c.font='bold 11px sans-serif';
+        const label=i===2?['E','¼','½','¾','F'][j/5]:i===4?['C','','','','H'][j/5]:j/5*(i===1?10:20);
+        c.fillText(String(label),Math.sin(a)*35,-Math.cos(a)*35);
+      }
+    }
+    c.fillStyle='#fff';c.font='bold 10px sans-serif';c.fillText(legend,0,28);
+    c.rotate([-2.22,-2.21,.88,-2.2,-2.14][i]);
+    c.fillStyle='#ff4c25';c.fillRect(-1.4,-44,2.8,54);
+    circle(0,0,6,'#d5cebd');circle(0,0,4,'#403837');c.restore()
+  }
+  // Quarter-sawn dash veneer and the horizontal tuning scale.
+  c.fillStyle='#774027';c.fillRect(665,910,359,114);
+  for(let i=0;i<240;i++){
+    const y=912+(i*17.37)%109;
+    c.beginPath();c.moveTo(666,y);c.bezierCurveTo(750,y+6*Math.sin(i),902,y-5,1024,y+1);
+    c.strokeStyle=i%3?'#30150758':'#e5ad7555';c.lineWidth=.3+i%5*.19;c.stroke()
+  }
+  c.fillStyle='#101617';c.fillRect(672,977,348,44);
+  for(let i=0;i<=50;i++){
+    c.fillStyle='#ffe4ae';c.fillRect(686+6.4*i,981,1.5,i%10?7:13);
+    if(i%10===0){c.font='bold 17px sans-serif';c.fillText(String(88+i*.4),686+6.4*i,1005)}
+  }
+  c.fillStyle='#f13225';c.fillRect(827,980,4,37);
   const map=new T.CanvasTexture(tile);
   map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
   return map;

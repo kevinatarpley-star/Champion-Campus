@@ -23,7 +23,7 @@ export function studio(renderer) {
    solids.push([p.x-a,p.z-b,p.x+a,p.z+b])
  }
  function texture(w,h,draw){
-   let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+   let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d',{willReadFrequently:true}),w,h);
    let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
  }
  const plane=new T.PlaneGeometry(1,1);
@@ -90,4 +90,55 @@ export function studio(renderer) {
    for(let i=root.children.length-1;i>=0;i--){let e=root.children[i];if(e.isGroup&&!e.children.length&&!e.userData.dynamic)e.removeFromParent()}
  }
  return {T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch}
+}
+
+// A batch may span the whole site. For a single camera without shadow passes,
+// submit only the copies that intersect the frustum. Never change a shared
+// geometry or its original transform list. Moving lifts stay in local space.
+export function cameraBatches(scene,camera) {
+  const batches=[],clip=new T.Matrix4(),local=new T.Matrix4(),frustum=new T.Frustum();
+  const matrix=new T.Matrix4(),sphere=new T.Sphere();
+  scene.traverse(mesh=>{
+    if(!mesh.isInstancedMesh||mesh.count<5||!mesh.visible||mesh.instanceColor)return;
+    const g=mesh.geometry;
+    if(!g.boundingSphere)g.computeBoundingSphere();
+    const bounds=new Float32Array(4*mesh.count);
+    for(let i=0;i<mesh.count;i++){
+      mesh.getMatrixAt(i,matrix);
+      sphere.copy(g.boundingSphere).applyMatrix4(matrix);
+      sphere.center.toArray(bounds,4*i);bounds[i*4+3]=sphere.radius;
+    }
+    // Keep the original full bound. It must remain valid after turning around.
+    mesh.computeBoundingSphere();
+    const src=mesh.instanceMatrix.array.slice();
+    mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
+    batches.push({mesh,src,bounds,order:new Int32Array(mesh.count).fill(-1)});
+  });
+  const point=sphere.center;
+  return function prepare(){
+    camera.updateMatrixWorld();
+    clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    let parent=null;
+    for(const {mesh,src,bounds,order} of batches){
+      // batch() emits identity-transform instances under each local root.
+      if(parent!==mesh.parent){
+        parent=mesh.parent;
+        parent.updateWorldMatrix(true,false);
+        frustum.setFromProjectionMatrix(local.multiplyMatrices(clip,parent.matrixWorld));
+      }
+      let used=0,dirty=false;
+      for(let j=0;j<bounds.length;j+=4){
+        point.fromArray(bounds,j);sphere.radius=bounds[j+3];
+        if(!frustum.intersectsSphere(sphere))continue;
+        const i=j/4;
+        if(order[used]!==i){
+          order[used]=i;dirty=true;
+          for(let k=0;k<16;k++)mesh.instanceMatrix.array[used*16+k]=src[i*16+k];
+        }
+        used++;
+      }
+      mesh.count=used;mesh.visible=used>0;
+      if(dirty)mesh.instanceMatrix.needsUpdate=true;
+    }
+  }
 }

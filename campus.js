@@ -2,12 +2,12 @@ import {reflections} from './reflections.js';
 import {shopFinish} from './shop-finish.js';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js';
-import {studio} from './studio.js';
+import {studio,cameraBatches} from './studio.js?v=6';
 import {environment} from './atmosphere.js';
-import {createCarFactory,carDetail} from './cars.js';
+import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
 import {buildLandscape} from './landscape.js';
-import {buildCommons} from './commons.js';
+import {buildCommons} from './commons.js?v=6';
 import {buildGarages} from './garages.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
@@ -21,9 +21,10 @@ const keys=new Set(),stick={x:0,y:0},look={id:null};
 let mode='walk',yaw=0,pitch=.074,spawn=new T.Vector3(0,1.64,9.68),zoom=1,orbit=.31,elevation=.96,dir=$('directory'),action=null,target=null,playing=!reduced,changed=true;
 let lap=0,speed=17,lapPaused=false,remaining=0,rideView='chase';
 const garageNames=['Service & Repair','Diagnostics','Performance','Restoration'];
+let pixelBudget=coarse?1200000:2500000;
 const progress=()=>{changed=true;renderer.shadowMap.needsUpdate=true};
 function size(){
- let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.47:1.65,Math.sqrt((coarse?1200000:2500000)/(w*h))));renderer.setSize(w,h,false);
+ let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.47:1.65,Math.sqrt(pixelBudget/(w*h))));renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.fov=w<h?77:61;camera.updateProjectionMatrix();changed=true
 }
 addEventListener('resize',size);size();
@@ -46,12 +47,14 @@ const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
-if(performance.now()-bootTime>2700){
+const compact=coarse||performance.now()-bootTime>2700;
+const prepareBatches=compact?cameraBatches(scene,camera):null;
+if(compact){
  renderer.shadowMap.enabled=false;
- renderer.setPixelRatio(Math.min(1,Math.sqrt(650000/(innerWidth*innerHeight))));
+ if(performance.now()-bootTime>2700){pixelBudget=650000;size()}
  scene.environment=null;
  const fill=new T.HemisphereLight(0xd4e3ff,0xffe2c6,1.12);
- scene.add(fill);sunlight.intensity=1.58;playing=false;
+ scene.add(fill);sunlight.intensity=1.58;if(performance.now()-bootTime>2700)playing=false;
 }
 await step(.84,'Lighting the campus…');
 const centerline=curve.getSpacedPoints(360),ends=[];
@@ -116,14 +119,39 @@ function leaveInspection(){
  const saved=inspection;
  go(saved.position.x,saved.position.z,saved.yaw,saved.pitch)
 }
+// Parked classics have two fixed eye positions. Coordinates are relative to
+// the floor of the same car that is visible outside, including plinth height.
+let parked=null,cockpit=null;
+function seatAvailable(l){
+ return !!(l?.occupied&&!l.up&&l.group.position.y===0)
+}
+function sit(){
+ if(mode!=='walk'||!parked||(parked.lift&&!seatAvailable(parked.lift)))return;
+ const saved={position:spawn.clone(),yaw,pitch,car:parked};
+ enter('seat');cockpit=saved;chooseSeat(false)
+}
+function chooseSeat(passenger){
+ const {car}=cockpit,a=car.angle,x=passenger?-.338:.338,z=-.341;
+ spawn.set(car.x+x*Math.cos(a)+z*Math.sin(a),car.y+[1.151,1.222,1.067,1.362][car.variant],
+   car.z-x*Math.sin(a)+z*Math.cos(a));
+ yaw=pi-a+(passenger?-.53:.108);pitch=passenger?-.34:-.393;
+ place(car.title,passenger?'Passenger seat':'Driver’s seat');
+ setAction(passenger?'Driver’s seat':'Passenger seat',()=>chooseSeat(!passenger));
+ changed=true
+}
+function stepOut(){
+ const c=cockpit;
+ if(c)go(c.position.x,c.position.z,c.yaw,c.pitch)
+}
 function enter(m){
+ cockpit=null;parked=null;
  workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
  $('stick').hidden=m!=='walk';$('walk').hidden=m==='walk';
  paceCar.visible=m==='lap'&&rideView==='chase';
  $('aerial').querySelector('span').textContent=m==='aerial'?'Return to ground':'Aerial view';
  $('aerial').setAttribute('aria-label',$('aerial').querySelector('span').textContent);
- $('walk').textContent=m==='inspect'?'Back to bay':m==='lap'?'Exit lap':'Return to the Commons';
+ $('walk').textContent=m==='seat'?'Step out':m==='inspect'?'Back to bay':m==='lap'?'Exit lap':'Return to the Commons';
  setAction('',null);canvas.focus({preventScroll:true});changed=true
 }
 function go(x,z,angle=0,tilt=.04){
@@ -142,8 +170,17 @@ function location(){
  let nearest=null,distance=4.35;
  for(let l of lifts){const d=Math.hypot(l.x-x,l.z-z);if(d<distance){nearest=l;distance=d}}
  target=nearest;
- $('walk').hidden=!canInspect(nearest);
- if(!$('walk').hidden&&$('walk').textContent!=='Inspect car')$('walk').textContent='Inspect car';
+ parked=null;
+ if(seatAvailable(nearest)){
+   const l=nearest,a=Math.floor((l.number-1)/8)*pi/2;
+   parked={x:l.x-3.3*Math.sin(a),y:.006,z:l.z-3.3*Math.cos(a),angle:a,lift:l,variant:(l.number-1)%4,title:'Bay '+String(l.number).padStart(2,'0')};
+ }else if(!nearest){
+   const item=exhibits.find(e=>Math.hypot(x-e.x,z-e.z)<(e.hero?6.45:5.9));
+   if(item)parked={...item,angle:item.hero?hero.rotation.y:item.angle,y:item.hero?-.071:.219}
+ }
+ const option=canInspect(nearest)?'Inspect car':parked?'Sit inside':'';
+ $('walk').hidden=!option;
+ if(option&&$('walk').textContent!==option)$('walk').textContent=option;
  if(nearest){
    let n=nearest.number,up=!!nearest.up;
    place(garageNames[g],'Bay '+String(n).padStart(2,'0'));
@@ -164,9 +201,11 @@ function location(){
  }
 }
 function project(){
+ const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61);
+ if(fov!==camera.fov){camera.fov=fov;camera.updateProjectionMatrix()}
  scene.fog.density=mode==='aerial'?.00132:.00455;
  $('zoom').hidden=mode!=='aerial';
- if(mode==='walk'||mode==='inspect'){
+ if(mode==='walk'||mode==='inspect'||mode==='seat'){
    camera.position.copy(spawn);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0,'YXZ');if(mode==='walk')location()
  } else if(mode==='aerial'){
    let dist=zoom*Math.max(142/Math.max(.35,camera.aspect),camera.aspect<1?183:230);
@@ -183,12 +222,13 @@ function project(){
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
  selectDetail(camera.position);
+ prepareBatches?.();
 }
 function scaleOverview(f){zoom=T.MathUtils.clamp(zoom*f,.21,1);changed=true}
 $('near').onclick=()=>scaleOverview(.74);$('far').onclick=()=>scaleOverview(1/.74);
 canvas.addEventListener('wheel',e=>{if(mode==='aerial'){e.preventDefault();scaleOverview(Math.exp(e.deltaY*.001))}},{passive:false});
 $('interact').onclick=()=>{hideHint();action?.()};
-$('walk').onclick=()=>mode==='inspect'?leaveInspection():mode==='walk'?inspect():commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
+$('walk').onclick=()=>mode==='inspect'?leaveInspection():mode==='seat'?stepOut():mode==='walk'?(parked?sit():inspect()):commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
 $('close').onclick=()=>dir.close();
 dir.addEventListener('click',e=>{if(e.target===dir){const rect=dir.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dir.close()}});
 dir.addEventListener('close',()=>{clearInputs();canvas.focus({preventScroll:true})});
@@ -220,7 +260,7 @@ addEventListener('blur',clearInputs);
 addEventListener('keydown',e=>{
  if(!$('entry').hidden||dir.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
  let k=e.key.toLowerCase();
- if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat)inspect();if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():commons();if(k==='e'&&!e.repeat)action?.();
+ if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat){if(parked)sit();else inspect()}if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():mode==='seat'?stepOut():commons();if(k==='e'&&!e.repeat)action?.();
  if(k.startsWith('arrow')||['a','s','w','d','shift'].includes(k)){e.preventDefault();hideHint();keys.add(k)}
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -229,7 +269,7 @@ canvas.onpointermove=e=>{
  if(look.id!==e.pointerId)return;
  let dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;
  if(mode==='aerial'){orbit-=dx*.005;elevation=T.MathUtils.clamp(elevation+dy*.004,.15,1.54)}
- else if(mode==='walk'||mode==='inspect'){yaw+=dx*.0046;pitch=T.MathUtils.clamp(pitch-dy*.0046,-1.35,1.42)}changed=true
+ else if(mode==='walk'||mode==='inspect'||mode==='seat'){yaw+=dx*.0046;pitch=T.MathUtils.clamp(pitch-dy*.0046,-1.35,1.42)}changed=true
 };
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===look.id)look.id=null};
 const pad=$('stick');function tiltStick(e){
@@ -258,7 +298,7 @@ function frame(now){
  last=now;
  if(!dir.open&&!document.hidden&&($('entry')?.hidden??true)){
   if(mode==='walk')walk(dt);
-  if(mode==='inspect'){
+  if(mode==='inspect'||mode==='seat'){
    const dx=Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
    const dy=Number(keys.has('arrowup'))-Number(keys.has('arrowdown'));
    if(dx||dy){yaw+=dx*dt*1.58;pitch=T.MathUtils.clamp(pitch+dy*dt*1.32,-1.35,1.42);changed=true}
@@ -286,12 +326,24 @@ function frame(now){
 // Open the requested stop on the first GPU draw, including direct garage links.
 // Allow the local textures to arrive without blocking indefinitely on slow networks.
 await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
-const firstStop=$('entry').dataset?.view || 'commons';
-if(firstStop!=='commons')openStop(firstStop);
+export const firstStop=$('entry').dataset?.view || 'commons';
+openStop(firstStop);
 progress();project();renderer.render(scene,camera);changed=false;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
-context.readPixels(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1,context.RGBA,context.UNSIGNED_BYTE,new Uint8Array(4));
+// A GPU fence lets the browser keep responding to the still tour while the
+// first frame is in flight. Avoid a synchronous framebuffer copy on phones.
+const fence=context.fenceSync?.(context.SYNC_GPU_COMMANDS_COMPLETE,0);
+if(fence){
+ context.flush();
+ try{
+   const started=performance.now();
+   while(!context.isContextLost()&&context.clientWaitSync(fence,0,0)===context.TIMEOUT_EXPIRED){
+     if(performance.now()-started>60000)break;
+     await new Promise(resolve=>setTimeout(resolve,24));
+   }
+ }finally{context.deleteSync(fence)}
+}
 if(context.isContextLost())throw new Error('Context lost while drawing the first frame');
 $('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
@@ -301,6 +353,10 @@ requestAnimationFrame(frame);
 export function openStop(key){
  switch(key){
    case 'campus':sky();break;
+   case 'cockpit':
+     if(seatAvailable(lifts[0]))go(-18.92,-34.05,-.298,.016);
+     else go(2.9,3.8,-.652,-.11);
+     location();sit();break;
    case 'garage':go(-18.92,-34.05,-.298,.016);break;
    case 'track':drive();break;
    case 'cafe':go(-9.68,2.28,-1.882,-.075);break;

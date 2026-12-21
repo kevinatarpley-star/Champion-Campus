@@ -269,7 +269,7 @@ export function buildCommons(api){
    let q=new T.Group();q.position.set(0,.219,r);q.rotation.y=1.012+i*.43;p.add(q);
    car(q,0,0,0,0,variant,shades[i]);shadow(q,0,0,3.47,6.46,.9,.012);tireContact(q,.003,variant);
    let x=Math.sin(a)*r,z=Math.cos(a)*r;
-   exhibits.push({x,z,variant,title:['Fastback','Finned coupe','Roadster','Stepside pickup'][variant]});
+   exhibits.push({x,z,variant,angle:a+q.rotation.y,title:['Fastback','Finned coupe','Roadster','Stepside pickup'][variant]});
    cyl(p,0,.559,r-2.924,.053,.073,.85,brass);
    let placard=box(p,0,.961,r-2.944,1.036,.396,.064,navy);placard.rotation.x=.39;
    const sign=label(p,exhibits.at(-1).title.toUpperCase(),0,.982,r-2.991,.884,.102,pi);sign.rotation.x=.39;

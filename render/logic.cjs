@@ -9,6 +9,20 @@ fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
 let time=performance.now();function tick(n){for(let j=0;j<n;j++)frame(time+=50)}
 assert(lifts.length===32,'32 lifts');assert(exhibits.length===9,'9 exhibits');
+// Repeat at the original orientation after a full turn. Offscreen copies must
+// return, including their original order and transforms, without rebuilding.
+const testRoom=new T.Scene(),testCam=new T.PerspectiveCamera(64,1,.1,90);
+const pieces=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),6);
+testRoom.add(pieces);
+for(let i=0;i<6;i++)pieces.setMatrixAt(i,new T.Matrix4().makeTranslation(i%3,0,i<3?-5:5));
+const prune=cameraBatches(testRoom,testCam);
+for(const angle of [0,Math.PI,0]){
+ testCam.rotation.y=angle;prune();
+ assert(pieces.count===3&&pieces.visible,'visible batch count');
+ assert(pieces.instanceMatrix.array[14]===(angle?5:-5),'instance restoration');
+}
+testCam.rotation.y=Math.PI/2;prune();assert(!pieces.visible,'fully offscreen batch');
+testCam.rotation.y=0;prune();assert(pieces.count===3&&pieces.visible,'hidden group restored');
 // The close view and the distant triangle list share the original vertex buffers.
 const carParts=[];let allNear=0,allFar=0;
 scene.traverse(o=>{
@@ -50,8 +64,32 @@ sky();tick(1);assert(heroPart.o.geometry===heroPart.far,'aerial distance');
 commons();tick(1);assert(heroPart.o.geometry===heroPart.a,'return to detailed car');
 assert(lifts.filter(l=>l.shade).length===12,'independent car shadows');
 console.log('Lifts',lifts.length,'displays',exhibits.length,'perimeter',length);
+openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.lift===lifts[0],"direct cockpit");stepOut();tick(1);assert(target.number===1,"direct exit");
+action();tick(38);openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.hero&&lifts[0].up,"no seating on raised car");stepOut();toBay(1);tick(1);action();tick(38);
+function checkSeats(name){
+ const from=spawn.clone(),angle=yaw,before=camera.fov,car=parked;
+ assert(car&&$('walk').textContent==='Sit inside','available '+name);
+ $('walk').onclick();tick(1);
+ assert(mode==='seat'&&$('place').textContent==='Driver’s seat','driver '+name);
+ const v=camera.getWorldDirection(new T.Vector3());
+ assert(v.x*Math.sin(car.angle)+v.z*Math.cos(car.angle)>.88,'driver faces windshield '+name);
+ const origin=new T.Vector3(car.x,car.y,car.z);
+ const local=spawn.clone().sub(origin).applyAxisAngle(new T.Vector3(0,1,0),-car.angle);
+ assert(Math.abs(local.x-.338)<1e-4&&Math.abs(local.z+.341)<1e-4,'head location '+name);
+ assert(camera.fov>before,'wider seated lens');
+ const driver=spawn.clone();
+ action();tick(1);assert(Math.abs(spawn.distanceTo(driver)-.676)<.001&&$('place').textContent==='Passenger seat','passenger '+name);
+ action();tick(1);assert(spawn.distanceTo(driver)<1e-6,'switch back');
+ $('walk').onclick();tick(1);assert(mode==='walk'&&spawn.distanceTo(from)<.0001&&yaw===angle&&camera.fov===before,'step out '+name)
+}
+for(const [i,e] of exhibits.entries()){
+ const a=Math.atan2(e.x,e.z),r=Math.hypot(e.x,e.z)+(i?3.81:4);
+ go(Math.sin(a)*r,Math.cos(a)*r);tick(1);
+ checkSeats('display '+i)
+}
+console.log('Nine show cars, both seats and exit passed');
 for(let n=1;n<=32;n++){
- toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert($('walk').hidden,'no inspection when down');action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
+ toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert(!canInspect(target),'no inspection when down');if(target.occupied)checkSeats('bay '+n);else assert(!parked&&$('walk').hidden,'empty bay');action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
  if(lifts[n-1].occupied){
   const slab=lifts[n-1].group.parent.children.find(o=>o.userData.dynamic&&o.position.x===lifts[n-1].group.position.x&&o.children.some(c=>c.material?.opacity<.3&&c.material?.opacity>.23));
   assert(slab,'lifted car casts softer shadow '+n);

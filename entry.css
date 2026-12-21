@@ -57,3 +57,6 @@
  #entry:not(.fit)[data-view="garage"] #photograph{object-position:42% 50%}
 }
 @media(max-height:560px){#entry .eyebrow{display:none}}
+@media(max-aspect-ratio:3/4){
+ #entry:not(.fit)[data-view="cockpit"] #photograph{height:74%;object-position:44% 45%;mask-image:linear-gradient(black 76%,transparent)}
+}
