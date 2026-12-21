@@ -1,18 +1,19 @@
 {
-  "capturedAt": "2026-12-21T20:46:38.091Z",
+  "capturedAt": "2026-12-21T21:22:28.981Z",
   "legacy": {
     "metrics": {
       "lod": "full",
       "probe": "legacy-hall",
-      "presentation": "front-practical",
+      "presentation": "front-practical-visitor",
+      "composition": "visitor",
       "heroMeshes": 18,
       "triangles": 241110,
       "meshes": 90,
-      "textureMs": 19,
-      "probeMs": 39,
-      "assetLoadMs": 160,
-      "initMs": 424,
-      "firstFrameMs": 5992,
+      "textureMs": 18,
+      "probeMs": 40,
+      "assetLoadMs": 133,
+      "initMs": 321,
+      "firstFrameMs": 3704,
       "position": [
         -19.722389338792137,
         1.54,
@@ -23,76 +24,78 @@
       "ready": "true",
       "lod": "full",
       "probe": "legacy-hall",
-      "presentation": "front-practical",
+      "presentation": "front-practical-visitor",
       "proof": "captured"
     },
-    "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&probe=legacy",
+    "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&probe=legacy&composition=visitor",
     "keyboardDelta": 0.13500000000000092,
     "consoleMessages": [],
-    "screenshotBytes": 97720
+    "screenshotBytes": 97779
   },
   "full": {
     "metrics": {
       "lod": "full",
       "probe": "bay-01",
-      "presentation": "front-practical",
+      "presentation": "front-practical-close",
+      "composition": "close",
       "heroMeshes": 18,
       "triangles": 241110,
       "meshes": 90,
-      "textureMs": 19,
-      "probeMs": 122,
-      "assetLoadMs": 186,
-      "initMs": 356,
-      "firstFrameMs": 5568,
+      "textureMs": 11,
+      "probeMs": 80,
+      "assetLoadMs": 106,
+      "initMs": 214,
+      "firstFrameMs": 3828,
       "position": [
-        -19.722389338792137,
-        1.54,
-        9.316869547028295
+        -18.60354816749407,
+        1.48,
+        7.1260742409423
       ]
     },
     "dataset": {
       "ready": "true",
       "lod": "full",
       "probe": "bay-01",
-      "presentation": "front-practical",
+      "presentation": "front-practical-close",
       "proof": "captured"
     },
-    "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full",
-    "keyboardDelta": 0.13500000000000092,
+    "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=full&composition=close",
+    "keyboardDelta": 0.13499999999999948,
     "consoleMessages": [],
-    "screenshotBytes": 86554
+    "screenshotBytes": 95392
   },
   "mobile": {
     "metrics": {
       "lod": "mobile",
       "probe": "bay-01",
-      "presentation": "front-practical",
+      "presentation": "front-practical-close",
+      "composition": "close",
       "heroMeshes": 18,
       "triangles": 197058,
       "meshes": 90,
-      "textureMs": 10,
-      "probeMs": 30,
-      "assetLoadMs": 135,
-      "initMs": 196,
-      "firstFrameMs": 5070,
+      "textureMs": 7,
+      "probeMs": 21,
+      "assetLoadMs": 97,
+      "initMs": 145,
+      "firstFrameMs": 3541,
       "position": [
-        -21,
-        1.54,
-        11.015
+        -19.38196678385934,
+        1.48,
+        8.218839317134705
       ]
     },
     "dataset": {
       "ready": "true",
       "lod": "mobile",
       "probe": "bay-01",
-      "presentation": "front-practical",
+      "presentation": "front-practical-close",
       "proof": "captured"
     },
-    "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=mobile",
-    "keyboardDelta": 0.1349999999999998,
+    "url": "http://127.0.0.1:8765/premium-bay/?proof&lod=mobile&composition=close",
+    "keyboardDelta": 0.13500000000000015,
     "consoleMessages": [],
-    "screenshotBytes": 80068
+    "screenshotBytes": 97874
   },
-  "legacyToBaySsim": 0.872459,
+  "legacyToBaySsim": 0.526753,
   "visualGatePassed": false
 }
