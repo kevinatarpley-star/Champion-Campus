@@ -1,0 +1,215 @@
+import {helicopter} from './helicopter.js';
+// Ground level stays a clear-span eight-bay teaching garage. Vertical
+// circulation uses a separate collision plan for each upper floor.
+export function buildHQ(api){
+ const {T,scene,box,cyl,mesh,mat,label,shadow,texture}=api;
+ const floors=[0,8.25,12.94,17.63],obstacles=floors.map(()=>[]),pi=Math.PI;
+ const root=new T.Group();root.name='Champion House';root.userData.dynamic=true;scene.add(root);
+ const navy=mat(0x0c1923,.38,.4),graphite=mat(0x192733,.33,.54),inox=mat(0xb6c3ce,.24,.81),copper=mat(0xb47c4c,.31,.62);
+ const cream=mat(0xd6d1c4,.47,.14),stone=mat(0x767e80,.64),leather=mat(0x9a4827,.65),black=mat(0x171c22,.72),red=mat(0xba1726,.33,.35);
+ const lamp=new T.MeshBasicMaterial({color:0xffdfa9}),led=new T.MeshBasicMaterial({color:0xfff5e6});
+ const wood=api.salonFinishes.walnut;
+ const clear=new T.MeshStandardMaterial({color:0x83bbce,opacity:.22,transparent:true,roughness:.12,metalness:.28,side:T.DoubleSide,depthWrite:false});
+ const tint=clear.clone();tint.color.setHex(0x5d96b7);tint.opacity=.38;
+ const fabric=new T.MeshStandardMaterial({roughness:.87,map:texture(256,256,(c,w,h)=>{
+   c.fillStyle='#515763';c.fillRect(0,0,w,h);
+   for(let i=0;i<256;i++){c.fillStyle=i%3?'#272b3036':'#dbceaa24';c.fillRect(i,0,1,256);c.fillRect(0,i,256,1)}
+ })});fabric.map.wrapS=fabric.map.wrapT=T.RepeatWrapping;fabric.map.repeat.set(28,13);
+ const plane=new T.PlaneGeometry();
+ const pane=(p,x,y,z,w,h,a=0,m=clear)=>{const o=mesh(p,plane,m,x,y,z,a);o.scale.set(w,h,1);return o};
+ const panel=mat(0x172c41,.3,.2);
+ const block=(f,x,z,w,d)=>obstacles[f].push([x-w/2-.23,z-d/2-.23,x+w/2+.23,z+d/2+.23]);
+ function beam(p,a,b,w,d,m){
+  const v=new T.Vector3(...b).sub(new T.Vector3(...a));
+  const o=box(p,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,w,v.length(),d,m);
+  o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),v.normalize());return o
+ }
+ // Radius corners on the cantilevered floor ribbons. Each profile is extruded once.
+ function ribbon(y,w,d,r,h,m,z=-42.44){
+   const s=new T.Shape(),a=w/2,b=d/2;
+   s.moveTo(-a+r,-b);s.lineTo(a-r,-b);s.quadraticCurveTo(a,-b,a,-b+r);
+   s.lineTo(a,b-r);s.quadraticCurveTo(a,b,a-r,b);
+   s.lineTo(-a+r,b);s.quadraticCurveTo(-a,b,-a,b-r);
+   s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);
+   const o=mesh(root,new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:8}),m,0,y,z);o.rotation.x=-pi/2;
+ }
+ function chair(p,x,z,a){
+   const c=new T.Group();c.position.set(x,0,z);c.rotation.y=a;p.add(c);
+   cyl(c,0,.192,0,.051,.048,.332,inox,10);
+   for(let i=0;i<5;i++){const b=i*2*pi/5;
+    box(c,.139*Math.sin(b),.067,.139*Math.cos(b),.026,.043,.287,graphite,b);
+    cyl(c,.275*Math.sin(b),.044,.275*Math.cos(b),.037,.037,.063,black,7)}
+   box(c,0,.432,0,.603,.119,.556,black);
+   box(c,0,.68,-.26,.574,.613,.079,black).rotation.x=-.13;
+   for(const side of [-1,1]){
+    box(c,side*.292,.558,-.054,.027,.213,.036,inox);
+    box(c,side*.292,.671,-.058,.063,.034,.319,black);
+   }
+ }
+ const leaf=mat(0x345947,.85),leaf2=mat(0x1d4236,.86);
+ const blade=new T.SphereGeometry(1,7,4);
+ function plant(p,f,x,z){
+   block(f,x,z,.71,.71);cyl(p,x,.356,z,.362,.294,.712,cream,20);cyl(p,x,.715,z,.329,.32,.017,black,18);
+   for(let i=0;i<14;i++){
+     let a=i*2.4,s=Math.sin(a),c=Math.cos(a),h=1.05+.055*i;
+     const o=mesh(p,blade,i%2?leaf:leaf2,x+.224*s,h,z+.224*c);
+     o.scale.set(.129,.466,.039);o.rotation.set(.68-.026*i,a,.13,'YXZ');
+     beam(p,[x,.693,z],[o.position.x,h,o.position.z],.012,.012,leaf2)
+   }
+ }
+ function lounge(p,f,x,z){
+   block(f,x,z,3.65,3.1);
+   box(p,x,.022,z,4.89,.034,3.98,fabric);
+   for(const d of [-1,1]){
+    box(p,x+d*1.287,.246,z,.89,.288,3.04,graphite);
+    box(p,x+d*1.64,.576,z,.233,.589,3.165,leather);
+    for(let j=-1;j<=1;j++){
+     box(p,x+d*1.238,.417,z+j*.974,.725,.17,.957,leather);
+     box(p,x+d*1.493,.67,z+j*.974,.18,.495,.951,leather).rotation.z=-.16*d;
+    }
+    for(const k of [-1,1])box(p,x+d*1.282,.495,z+k*1.503,.896,.395,.171,leather)
+   }
+   cyl(p,x,.23,z,.338,.362,.427,navy,28);cyl(p,x,.457,z,.636,.636,.061,cream,40);
+   for(let j=0;j<3;j++)box(p,x+.102,.501+j*.03,z,.352,.029,.265,[red,graphite,stone][j],.17*j);
+   shadow(p,x,z,5.6,4.54,.58,.042);
+ }
+ const display=new T.MeshBasicMaterial({map:texture(768,330,(c,w,h)=>{
+   const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#08131e');g.addColorStop(1,'#1b3545');c.fillStyle=g;c.fillRect(0,0,w,h);
+   c.fillStyle='#fff';c.font='bold 29px sans-serif';c.fillText('CHAMPION    /    CIRCUIT',32,54);
+   c.font='15px sans-serif';c.fillText('SECTOR  01                  SECTOR  02                  SECTOR  03',35,94);
+   for(let i=0;i<3;i++){c.strokeStyle=['#ec3942','#b8dfed','#ca956b'][i];c.lineWidth=3;c.beginPath();
+    for(let n=0;n<685;n++)c.lineTo(35+n,134+i*63+18*Math.sin(n/20+i)*Math.cos(n/46)+8*Math.sin(n/6));c.stroke()}
+ })});
+ function desk(p,f,x,z,board){
+   const w=board?6.06:3.55,d=board?1.67:1.22;
+   block(f,x,z,w+.32,board?3.3:2.87);
+   for(const sign of [-1,1]){
+    box(p,x+w*.354*sign,.36,z,.144,.719,d*.69,graphite);
+    box(p,x+w*.354*sign,.124,z,.151,.042,d*.72,copper)
+   }
+   box(p,x,.751,z,w,.091,d,wood);
+   box(p,x,.7,z,w-.073,.019,d-.051,copper);
+   for(const sign of [-1,1])for(let j=0;j<(board?4:1);j++){
+     const offset=board?(j-1.5)*1.31:0;
+     chair(p,x+offset,z+sign*(d*.5+.478),sign===1?pi:0);
+     box(p,x+offset,.809,z+sign*d*.335,.408,.018,.27,graphite);
+     if(board)cyl(p,x+offset+.314,.86,z+sign*.482,.038,.034,.134,cream,12)
+   }
+   if(!board){
+    box(p,x+.393,1.051,z,.079,.472,.083,inox);
+    box(p,x+.393,1.245,z,1.05,.502,.056,black);
+    pane(p,x+.393,1.245,z-.032,.994,.452,pi,display);
+    box(p,x-.766,.831,z,.372,.059,.275,red,.13);
+    cyl(p,x-.758,.938,z,.043,.043,.153,cream,12)
+   }
+   shadow(p,x,z,w*1.42,4.12,.54,.012);
+   box(p,x,3.057,z,w*.891,.074,.114,graphite);
+   box(p,x,3.011,z,w*.87,.027,.081,lamp);
+   for(const b of [-1,1])box(p,x+w*.33*b,3.57,z,.009,1.004,.009,black)
+ }
+ for(const f of [1,2,3]){
+   const y=floors[f];
+   ribbon(y-.66,51.8,23.6,3.25,.154,graphite);
+   ribbon(y-.512,51.73,23.54,3.22,.063,lamp);
+   ribbon(y-.452,51.9,23.7,3.32,.389,navy);
+   ribbon(y-.067,51.69,23.51,3.26,.067,inox);
+   if(f===3)break;
+   const p=new T.Group();root.add(p);p.position.y=y;
+   box(p,0,-.022,-42.72,47.8,.062,19.77,fabric);
+   box(p,0,4.029,-42.79,47.68,.073,19.908,cream);
+   // Curtain wall: separately glazed panels between deep thermal fins.
+   for(const d of [-1,1]){
+    const front=d===1,z=front?-32.81:-52.64;
+    for(let i=-12;i<=12;i++){
+     const x=1.96*i;
+     box(p,x,2.02,z,.069,4.04,.163,graphite);
+     if(i<12)pane(p,x+.98,2.033,z,1.923,4.024,0,tint);
+     if(i<12&&front){
+       const a=.37*Math.sin(i*.37+f);
+       box(p,x,2.02,z+.147,.063,4.05,.42,i%3===0?copper:graphite,a);
+     }
+    }
+    for(let j=0;j<=10;j++){
+     box(p,d*23.52,2.02,-32.8-1.984*j,.182,4.04,.078,graphite);
+     if(j<10)pane(p,d*23.52,2.03,-33.792-1.984*j,1.972,4.04,pi/2,tint)
+    }
+    for(const h of [.11,3.82])box(p,0,h,z,47.11,.128,.122,navy);
+    for(let i=0;i<9;i++){
+     box(p,d*(20.62+i*.331),2.02,-32.194,.109,4.041,.619,copper,d*.36)
+    }
+    // Expressed Y columns at the two-storey glass corners.
+    for(const x of [16.45,5.92])for(const sign of [-1,1]){
+     beam(p,[x*d,0,-32.29],[x*d+sign*2.02,4.06,-32.29],.261,.389,cream);
+     beam(p,[x*d,0,-32.08],[x*d+sign*2.02,4.06,-32.08],.031,.023,graphite)
+    }
+    if(d===1)for(let j=0;j<5;j++)box(p,0,3.984,-31.069-.33*j,46.1,.092,.194,wood)
+   }
+   for(let i=-5;i<=5;i++){
+    const x=i*4.15;
+    box(p,x,3.94,-42.553,.108,.058,17.86,lamp);
+    box(p,x+.145,3.93,-42.553,.028,.085,17.86,graphite);
+   }
+   // Private glass suites bookend a reception space and central boardroom.
+   for(const d of [-1,1]){
+     const x=d*8.36;
+     for(const [z,len] of [[-36.826,8.013],[-49.086,7.12]]){
+       pane(p,x,2,z,len,4,pi/2);block(f,x,z,.08,len);
+       for(const h of [.079,1.048,3.91])box(p,x,h,z,.068,h===1.048?.025:.125,len,graphite);
+       for(let j=-2;j<=2;j++)box(p,x,2,z+j*len/4,.112,4.037,.061,navy)
+     }
+     box(p,d*15.98,1.977,-52.29,15.127,3.964,.397,wood);
+     block(f,d*15.98,-52.29,15.127,.397);
+     for(let j=-12;j<=12;j++)box(p,d*16+j*.57,2,-52.053,.066,3.983,.073,navy);
+     box(p,d*16,1.94,-51.917,5.02,2.187,.177,black);
+     pane(p,d*16,1.94,-51.812,4.91,2.102,0,display);
+     desk(p,f,d*16,-47.32,f===1);lounge(p,f,d*15.71,-37.754);
+     plant(p,f,d*21.84,-34.62);plant(p,f,d*9.637,-39.4);plant(p,f,d*21.445,-50.859);
+     box(p,d*22.938,.429,-42.133,.82,.85,6.2,navy);
+     box(p,d*22.938,.875,-42.133,.861,.043,6.253,cream);
+     block(f,d*22.938,-42.133,.87,6.253);
+   }
+   desk(p,f,0,-38.868,true);
+   box(p,0,1.989,-49.74,11.82,3.999,4.75,navy);block(f,0,-49.74,11.82,4.75);
+   for(let d of [-1,1]){
+     box(p,d*1.689,1.397,-47.322,2.588,2.87,.234,black);
+     for(let j of [-1,1])box(p,d*1.689+j*.579,1.362,-47.161,1.15,2.724,.12,inox);
+     box(p,d*1.689,2.858,-47.191,2.477,.049,.217,lamp);
+     plant(p,f,d*6.56,-45.376)
+   }
+   label(p,f===1?'02    /    LEADERSHIP':'03    /    EXECUTIVE',0,3.412,-47.289,6.381,.408);
+   box(p,0,.788,-44.576,6.54,1.509,.784,wood);block(f,0,-44.576,6.54,.784);
+   box(p,0,1.561,-44.576,6.68,.047,.862,cream);
+   box(p,0,.183,-44.159,6.429,.036,.043,lamp);
+   label(p,'CHAMPION',0,.936,-44.161,3.91,.405)
+ }
+ // Roof parapets, safety glass and a raised circular roof pad.
+ for(const d of [-1,1]){
+   const z=-42.39+10.732*d;
+   pane(root,0,18.17,z,46.444,1.084,0);
+   pane(root,24.35*d,18.17,-42.39,19.21,1.084,pi/2);
+   box(root,0,18.752,z,46.51,.057,.055,graphite);
+   box(root,24.35*d,18.752,-42.39,.055,.057,19.255,graphite);
+   for(let i=-8;i<=8;i++)box(root,2.9*i,18.177,z,.045,1.128,.045,inox);
+   for(let i=-3;i<=3;i++)box(root,24.35*d,18.177,-42.39+i*3.19,.045,1.128,.045,inox)
+ }
+ box(root,0,17.63,-42.39,47.02,.031,21.203,stone);
+ box(root,16.87,19.132,-49.297,8.4,3.032,5.603,navy);
+ box(root,16.87,20.679,-49.297,8.789,.164,5.897,graphite);block(3,16.87,-49.297,8.4,5.603);
+ for(let i=-1;i<=1;i++)box(root,16.87+i*1.201,18.981,-46.46,1.132,2.586,.075,inox);
+ label(root,'ROOFTOP',16.87,20.381,-46.42,2.156,.304);
+ const r=8.63;
+ cyl(root,-5,17.768,-40.5,r,r,.254,graphite,80);
+ const ring=new T.RingGeometry(7.562,7.864,88);
+ mesh(root,ring,cream,-5,17.901,-40.5).rotation.x=-pi/2;
+ for(let i=0;i<32;i++){
+   const a=i*pi/16,x=-5+8.347*Math.sin(a),z=-40.5+8.347*Math.cos(a);
+   box(root,x,17.909,z,.074,.016,.49,cream,a);
+   if(i%2===0)cyl(root,x,17.963,z,.096,.099,.107,lamp,10)
+ }
+ for(const d of [-1,1])box(root,-5+d*1.72,17.902,-40.5,.814,.011,5.781,cream);
+ box(root,-5,17.902,-40.5,3.418,.011,.816,cream);
+ helicopter(api,root);
+ // Landing gear, cabin and tail footprint. The fixed rotor stays overhead.
+ block(3,-5,-40.5,5.41,5.407);block(3,-1.731,-43.37,4.2,3.45);block(3,.63,-45.23,2.12,2.071);
+ return {floors,obstacles};
+}

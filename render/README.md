@@ -1,13 +1,13 @@
 # Campus renders
 
-The still tour is a Cycles render of the same JavaScript models used by the WebGL walkthrough. Studio lights, denoising and reflections differ from the interactive view. The scene is authored in metres. No browser loads the GLB or the build tools.
+With the exception of the driver’s seat, the still tour is a Cycles render of the same JavaScript models used by the WebGL walkthrough. Studio lights, denoising and reflections differ from the interactive view. The scene is authored in metres. No browser loads the GLB or the build tools.
 
 ## Rebuilding
 
 From the repository root, use Node 22 or newer with @napi-rs/canvas, Blender 4.3 with Cycles, ImageMagick 7, FFmpeg and Intel Open Image Denoise. The Blender world file is the bundled CC0 sunset.exr from Greg Zaal, Poly Haven. Set BLENDER_WORLDS if Blender keeps its studiolights/world folder elsewhere. Use the scripts only in a development checkout. Keep the prebuilt GLB, EXR passes, external libraries and dependency directories out of the published tree.
 
 1. Run `npm install --no-save @napi-rs/canvas` and `node render/export.cjs` to regenerate the scene in render/exported.
-2. Run `blender -b -t 7 --factory-startup -P render/full.py -- 1240 6 commons garage gallery billiards cafe campus track detail`. For a rapid check, use `540 3 garage` in place of the resolution, sample count and shot list. The finished files go to render/ and the normal and albedo passes go to render/aux. Use a larger sample count for production where resources allow.
+2. Run `blender -b -t 7 --factory-startup -P render/full.py -- 1240 6 headquarters pool office roof commons garage gallery billiards cafe campus track detail`. For a rapid check, use `540 3 garage` in place of the resolution, sample count and shot list. The finished files go to render/ and the normal and albedo passes go to render/aux. Use a larger sample count for production where resources allow.
 3. On Linux x86-64, use `bash render/oidn/install.sh` to download and verify the optional CPU denoiser, or set OIDN_BIN to the path of an existing oidnDenoise. Run `mkdir -p render/clean` then `bash render/oidn/denoise.sh render/commons.jpg render/clean/commons.jpg --guides` for each pose. Inspect at full size, then use `magick render/clean/commons.jpg -sampling-factor 4:4:4 -strip -quality 92 views/commons.jpg` and `magick views/commons.jpg -thumbnail 248x160 -strip -quality 78 thumbs/commons.jpg`. Refresh the overview if campus geometry changes.
 4. For the two reflection maps, run `blender -b -t 7 --factory-startup -P render/full.py -- 542 3 hall-probe salon-probe`. Run `bash render/oidn/denoise.sh render/hall-probe.jpg mats/hall-probe.jpg` and repeat for salon-probe. Reflections represent the rooms as captured, so moving lifts and the visitor are not reflected dynamically.
 5. Check `node render/logic.cjs` from the root, serve the site locally, and verify the actual walk, all stops, lift motion, collision, and the lap. Verify both touch and mouse navigation. Keep workshop.html intact.
@@ -15,3 +15,5 @@ From the repository root, use Node 22 or newer with @napi-rs/canvas, Blender 4.3
 ## Material credits
 
 All four shop maps are derived from CC0 scans. Shop floor uses [Garage Floor by Jenelle van Heerden](https://polyhaven.com/a/garage_floor). The painted blocks use [Concrete Block Wall by Charlotte Baglioni](https://polyhaven.com/a/concrete_block_wall). The sky used to light offline renders is from the CC0 set bundled with Blender by Greg Zaal at [Poly Haven](https://polyhaven.com). The cars and building models are original procedural geometry.
+
+The driver’s seat is captured from WebGL in Bay 01. The headquarters, office, roof and pool poses use the same eye positions as their Walk in 3D destinations, with a wider lens for architecture. Rebuild campus and commons after changing the skyline. Keep the waterfront walk, both stage stairs, all four ground-floor garage stops and the upper floors in the navigation tests.

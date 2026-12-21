@@ -127,6 +127,26 @@ for(const name of ['detail','billiards','garage','cafe','gallery','commons']) {o
 for(let [x,z] of [[-9.83,3.35],[10.1,-3.44],[0,9.68]])assert(walkable(x,z),'commons stop '+x);
 commons();tick(1);keys.add('w');tick(75);assert(spawn.z>3.5&&spawn.z<3.9,'stopped at plinth');keys.clear();
 console.log('Four hall orientations, new lounge stops and plinth collision passed');
+for(const name of ['headquarters','pool','roof','office']){
+ openStop(name);tick(1);assert(walkable(spawn.x,spawn.z),'spawn '+name);
+ assert(spawn.y===height(spawn.x,spawn.z),'level height '+name)
+}
+openStop('headquarters');tick(1);
+for(const i of [1,2,3]){
+ action();tick(1);assert(level===i&&walkable(spawn.x,spawn.z)&&!target&&!parked,'elevator '+i);
+ assert(!walkable(0,-30)&&!walkable(-25,-41),'building limits');
+ if(i<3)assert(!walkable(-8.36,-39)&&walkable(-8.36,-43),'glass and doorway');
+ else assert(!walkable(-5,-40.5)&&height(-10,-41)>19.5,'helipad');
+}
+$('walk').onclick();tick(1);assert(!level&&spawn.y===1.64,'ground floor');
+openStop('pool');tick(1);assert(!walkable(0,21.5)&&!walkable(0,26.03),'water and apron');
+for(const d of [-1,1]){
+ for(let j=0;j<125;j++)assert(walkable(d*7.5,16.8+.072*j),'pool side aisle '+d+' at '+j);
+ for(let x=9;x>=0;x-=.08)assert(walkable(d*x,29.31),'cross stage '+d+' at '+x);
+}
+action();tick(1);assert(spawn.y===2.52&&walkable(spawn.x,spawn.z),'on stage');
+action();tick(1);assert(spawn.z===14.3,'pool return');
+console.log('Office levels, glass, helipad, deck, stairs and stage passed');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');
 recoverGraphics();openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection');
 console.log('Lap, pause, resume, endpoint passed');console.log('elapsed',performance.now());process.exit(0)

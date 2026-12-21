@@ -47,6 +47,10 @@ nt.nodes['Background'].inputs[1].default_value=.89
 v=nt.nodes.new('ShaderNodeTexCoord')
 add=nt.nodes.new('ShaderNodeVectorMath');add.operation='ADD';add.inputs[1].default_value=(0.,0.,.23)
 nt.links.new(v.outputs['Generated'],add.inputs[0]);nt.links.new(add.outputs[0],tex.inputs[0])
+for y in [11.9,16.59]:
+ for x in [-16,0,16]:
+  for z in [-39,-47]:light(x,y,z,290,4,4)
+for x in [-3,3]:light(x,6,27,320,3,2)
 light(-12.4,2.76,3.04,87,2.78,.43,(1.,.782,.544),(-14,1.,3.5))
 light(12.9,2.86,-3.4,62,2.68,.53,(1.,.83,.6))
 
@@ -102,6 +106,10 @@ for m in b.data.materials:
    nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
 cam=b.data.cameras.new('Architectural');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj;cam.clip_end=750
 shots={
+ 'headquarters':((-9.5,1.64,-15.34),(-1.1,8.3,-35.5),14.8),
+ 'pool':((.45,1.64,14.3),(0,1.92,25.5),17.8),
+ 'roof':((2.55,19.28,-32.55),(-4.2,19.42,-41.62),22),
+ 'office':((-12.1,14.58,-42.32),(-15.7,13.82,-37.75),19),
  'commons':((0,1.28,8.4),(0,2.04,0),20.5),
  'garage':((-18.92,1.44,-34.05),(-20.9,1.75,-40.76),20),
  'campus':((11,219,78),(0,0,9),21),
@@ -117,10 +125,16 @@ import guides
 guides.setup(s,base)
 for name in poses:
  guides.set_name(name)
- W=1240 if name in ['commons','detail','garage','gallery'] else 1120
+ # The office looks below the HDR horizon. Use diffuse daylight instead.
+ bg=s.world.node_tree.nodes["Background"]
+ if name=="office":
+  for link in list(bg.inputs[0].links):s.world.node_tree.links.remove(link)
+  bg.inputs[0].default_value=(.82,1.07,1.47,1.)
+ elif not bg.inputs[0].is_linked:s.world.node_tree.links.new(tex.outputs[0],bg.inputs[0])
+ W=1240 if name in ['commons','detail','garage','gallery','headquarters','pool','roof','office'] else 1120
  if int(args[0])<1000:W=int(args[0])
  s.render.resolution_x=W;s.render.resolution_y=round(W*.648)
- s.cycles.samples=spp if name in ['commons','garage','detail','gallery'] else max(3,spp-2)
+ s.cycles.samples=spp if name in ['commons','garage','detail','gallery','headquarters','pool','roof','office'] else max(3,spp-2)
 
  p,q,lens=shots[name]
  obj.location=pos(*p);obj.rotation_euler=(pos(*q)-obj.location).to_track_quat('-Z','Y').to_euler()

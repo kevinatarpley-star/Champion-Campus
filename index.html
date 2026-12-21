@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0c1923">
 <title>Champion University | Walk the campus</title>
 <link rel="stylesheet" href="./campus.css">
-<link rel="stylesheet" href="./entry.css?v=6">
+<link rel="stylesheet" href="./entry.css?v=9">
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="Champion University. Drag to look, use the joystick or arrow keys to walk."></canvas>
@@ -33,7 +33,7 @@
 <div id="load"><div class="brand"><i></i><div>CHAMPION<span>UNIVERSITY</span></div></div><progress></progress><small>Opening the Commons…</small></div>
 <div id="error" hidden><h2>3D view unavailable</h2><p>This browser couldn’t open the campus. Try a browser with WebGL enabled, or use the original workshop.</p><a href="./workshop.html">Open the workshop →</a></div>
 <div id="entry" aria-label="Rendered campus tour">
- <img id="photograph" src="./views/commons.jpg" alt="The Commons" fetchpriority="high" draggable="false">
+ <img id="photograph" src="./views/headquarters.jpg" alt="Headquarters" fetchpriority="high" draggable="false">
  <div class="introline">
   <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
   <div class="browse">
@@ -44,7 +44,7 @@
  </div>
  <div class="tourbar">
   <div class="introfoot">
-   <div class="lead"><span class="eyebrow">Rendered tour</span><h1 id="stopName" aria-live="polite">The Commons</h1></div>
+   <div class="lead"><span class="eyebrow">Rendered tour</span><h1 id="stopName" aria-live="polite">Headquarters</h1></div>
    <div class="fallback">
     <button id="walk3d"><span>Walk in 3D</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
     <div id="status" role="status"></div>
@@ -54,5 +54,5 @@
   <div id="tape" class="tape" role="group" aria-label="Campus views"></div>
  </div>
 </div>
-<script type="module" src="./entry.js?v=8"></script>
+<script type="module" src="./entry.js?v=9"></script>
 </body></html>

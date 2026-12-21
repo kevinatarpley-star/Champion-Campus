@@ -9,7 +9,9 @@ import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
 import {buildLandscape} from './landscape.js';
 import {buildCommons} from './commons.js?v=6';
-import {buildGarages} from './garages.js';
+import {buildGarages} from './garages.js?v=9';
+import {buildHQ} from './headquarters.js';
+import {buildPavilion,lightWater} from './pavilion.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
 const bootTime=performance.now();
@@ -38,6 +40,9 @@ await step(.3,'Opening the Commons…');
 const {hero,exhibits}=buildCommons(api);hangout(api);
 await step(.48,'Setting up the training bays…');
 const lifts=buildGarages(api);
+const hq=buildHQ(api);
+let level=0;
+const terrace=buildPavilion(api),poolTime={value:0};
 await step(.65,'Finishing the circuit…');
 buildLandscape(api);
 const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);
@@ -46,6 +51,7 @@ api.car(paceCar,0,0,0,0,2,0xae1123);api.shadow(paceCar,0,0,3.5,6.35,.85,.015);pa
 for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
 const workLight={value:0};
 const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
+lightWater(terrace,poolTime);
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
@@ -77,6 +83,13 @@ for(let j=0;j<360;j++){
  ends[a]=Math.hypot(x,z)
 }
 function walkable(x,z){
+ if(level){
+   const outside=level===3?Math.abs(x)>23.04||z< -52.62||z> -32.07:Math.abs(x)>23.16||z< -52.26||z> -33.18;
+   return !outside&&!hq.obstacles[level].some(([l,b,r,t])=>x>l&&x<r&&z>b&&z<t)
+ }
+ // Enter the raised platform by either side stair.
+ if(Math.abs(x)<7.04&&Math.abs(z-26.03)<.21)return false;
+ if(Math.abs(x)<8.44&&Math.abs(x)>=7.04&&z>26.05&&z<31.04&&(z<26.58||z>30.5))return false;
  let r=Math.hypot(x,z);
  if(r>63){
    let a=Math.round((Math.atan2(z,x)+pi)*180/pi)%360;
@@ -88,7 +101,11 @@ function walkable(x,z){
  for(let i=0;i<solids.length;i++){let [l,b,u,t]=solids[i];if(x>l-.24&&x<u+.24&&z>b-.24&&z<t+.24)return false}
  return true
 }
-function height(x,z){return 1.64+Math.min(0,Math.max(-.59,(Math.hypot(x,z)-7.68)*.466))}
+function height(x,z){
+ if(level)return hq.floors[level]+1.64+(level===3?T.MathUtils.clamp((9-Math.hypot(x+5,z+40.5))*.72,0,.27):0);
+ if(Math.abs(x)<=11.1&&z>=17.29&&z<=25.75)return 1.759;
+ if(z>26.04&&z<31.04&&Math.abs(x)<8.44)return 1.64+T.MathUtils.clamp((8.54-Math.abs(x))*.54,0,.88);
+ return 1.64+Math.min(0,Math.max(-.59,(Math.hypot(x,z)-7.68)*.466))}
 function clearInputs(){keys.clear();stick.id=null;stick.x=stick.y=0;look.id=null;$('thumb').style.transform='';changed=true}
 function hideHint(){$('hint').style.opacity=0}
 function place(a,b){
@@ -158,6 +175,7 @@ function stepOut(){
  if(c)go(c.position.x,c.position.z,c.yaw,c.pitch)
 }
 function enter(m){
+ level=0;target=null;
  cockpit=null;parked=null;
  workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
@@ -175,11 +193,26 @@ function toBay(n){
  const l=lifts[n-1],a=Math.floor((n-1)/8)*pi/2;
  go(l.x+Math.sin(a)*2.1+Math.cos(a)*1.14,l.z+Math.cos(a)*2.1-Math.sin(a)*1.14,-a-.20,.055)
 }
-function toGarage(i){let a=i*pi/2;go(-Math.sin(a)*25,-Math.cos(a)*25,-a,.133)}
+function front(){go(-9.5,-15.34,.395,.312)}
+function pool(){go(.45,14.3,-3.101,.025)}
+function stage(){go(0,28.5,0,-.063)}
+const levelNames=['Headquarters','Leadership','Executive offices','Helipad'];
+function toFloor(i){
+ const [x,z,a,t]=[null,[4.8,-43.06,-2.29,-.09],[-12.1,-42.32,-2.475,-.12],[2.55,-32.55,-.64,.013]][i];
+ enter('walk');level=i;
+ spawn.set(x,height(x,z),z);yaw=a;pitch=t
+}
+function toGarage(i){if(i===2)return go(11.68,25.12,pi,.133);let a=i*pi/2;go(-Math.sin(a)*25,-Math.cos(a)*25,-a,.133)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.16;elevation=1.26;zoom=1}
 function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='chase';paceCar.visible=true}
 function location(){
+ if(level){
+   const next=level%3+1;
+   place('Champion University',levelNames[level]);
+   $('walk').hidden=false;$('walk').textContent='Ground floor';
+   setAction(levelNames[next],()=>toFloor(next));return
+ }
  let x=spawn.x,z=spawn.z,r=Math.hypot(x,z),g=Math.abs(z)>Math.abs(x)?(z<0?0:2):(x<0?1:3),axis=Math.max(Math.abs(x),Math.abs(z)),cross=Math.min(Math.abs(x),Math.abs(z));
  let nearest=null,distance=4.35;
  for(let l of lifts){const d=Math.hypot(l.x-x,l.z-z);if(d<distance){nearest=l;distance=d}}
@@ -204,6 +237,12 @@ function location(){
    setAction(playing?'Pause turntable':'Spin turntable',()=>{playing=!playing;changed=true});
  }else if(Math.hypot(x+13.29,z-3.47)<3.9){place('The Commons','Pit Lane Coffee');setAction('',null)
  }else if(Math.hypot(x-12.84,z+3.5)<3.5){place('The Commons','Billiards');setAction('',null)
+ }else if(z< -12&&z> -31.8&&Math.abs(x)<11){
+   place('Champion University','Headquarters');setAction('Enter offices',()=>toFloor(1))
+ }else if(z>26.04&&z<31.04&&Math.abs(x)<8.44){
+   place('The Commons','Stage');setAction('Pool terrace',pool)
+ }else if(z>=12.5&&z<=26.04&&Math.abs(x)<11){
+   place('The Commons','Pool terrace');setAction('Take the stage',stage)
  }else if(axis>25&&axis<=54&&cross<24){
    place('Garage '+ 'ABCD'[g],garageNames[g]);setAction('Visit a lift',()=>toBay([4,10,19,28][g]))
  }else if(axis>54){
@@ -244,7 +283,7 @@ function scaleOverview(f){zoom=T.MathUtils.clamp(zoom*f,.21,1);changed=true}
 $('near').onclick=()=>scaleOverview(.74);$('far').onclick=()=>scaleOverview(1/.74);
 canvas.addEventListener('wheel',e=>{if(mode==='aerial'){e.preventDefault();scaleOverview(Math.exp(e.deltaY*.001))}},{passive:false});
 $('interact').onclick=()=>{hideHint();action?.()};
-$('walk').onclick=()=>mode==='inspect'?leaveInspection():mode==='seat'?stepOut():mode==='walk'?(parked?sit():inspect()):commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
+$('walk').onclick=()=>level?front():mode==='inspect'?leaveInspection():mode==='seat'?stepOut():mode==='walk'?(parked?sit():inspect()):commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
 $('close').onclick=()=>dir.close();
 dir.addEventListener('click',e=>{if(e.target===dir){const rect=dir.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dir.close()}});
 dir.addEventListener('close',()=>{clearInputs();canvas.focus({preventScroll:true})});
@@ -259,6 +298,8 @@ function drawMap(){
    c.fillStyle='#69808e';c.fillRect(-3,-33,6,18);c.restore()
  }
  c.fillStyle='#b42333';c.beginPath();c.arc(0,0,24,0,tau);c.fill();
+ c.fillStyle='#59dce5';c.fillRect(-6.5,18.24,13,6.56);
+ c.fillStyle='#eee2d1';c.fillRect(-7,26,14,5);
  c.save();c.scale(1,3.39/2.18);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='bold 8.6px Arial';
  for(let i=0;i<4;i++){let a=i*pi/2;c.fillText('ABCD'[i],-Math.sin(a)*45,-Math.cos(a)*30.6)}
  c.font='bold 6.95px Arial';c.fillText('COMMONS',0,0);c.restore();
@@ -266,7 +307,11 @@ function drawMap(){
 }
 function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
-for(const [code,title,fn] of [['','The Commons',commons],['','Ride a lap',drive],['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
+for(const [code,title,fn] of [['','The Commons',commons],['','Ride a lap',drive],
+ ['','Pool terrace',pool],['','Stage',stage],
+ ['01','Headquarters',front],['02','Leadership',()=>toFloor(1)],
+ ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
+ ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
  const b=document.createElement('button');if(code){let s=document.createElement('b');s.textContent=code;b.append(s)}b.append(title);b.onclick=fn;$('places').append(b)
 }
 $('bay').add(new Option('Choose a bay…',''));
@@ -276,7 +321,7 @@ addEventListener('blur',clearInputs);
 addEventListener('keydown',e=>{
  if(!$('entry').hidden||dir.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
  let k=e.key.toLowerCase();
- if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat){if(parked)sit();else inspect()}if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():mode==='seat'?stepOut():commons();if(k==='e'&&!e.repeat)action?.();
+ if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat){if(parked)sit();else inspect()}if(k==='escape'&&level)front();else if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():mode==='seat'?stepOut():commons();if(k==='e'&&!e.repeat)action?.();
  if(k.startsWith('arrow')||['a','s','w','d','shift'].includes(k)){e.preventDefault();hideHint();keys.add(k)}
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -332,6 +377,9 @@ function frame(now){
    }else g.position.y+=Math.sign(remainingY)*travel;
    l.shade?.(g.position.y);changed=true
   }
+  if(!reduced&&!compact&&!simpleMaterials&&mode==='walk'&&Math.abs(spawn.x)<14&&spawn.z>11&&spawn.z<31){
+    poolTime.value=now*.001;if(now-lastRender>49)changed=true
+  }
   if(playing&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
  }
@@ -372,6 +420,10 @@ requestAnimationFrame(frame);
 
 export function openStop(key){
  switch(key){
+   case 'headquarters':front();break;
+   case 'pool':pool();break;
+   case 'office':toFloor(2);break;
+   case 'roof':toFloor(3);break;
    case 'campus':sky();break;
    case 'cockpit':
      if(seatAvailable(lifts[0]))go(-18.92,-34.05,-.298,.016);

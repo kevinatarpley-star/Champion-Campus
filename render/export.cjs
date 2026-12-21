@@ -26,7 +26,10 @@ async function main(){
  const factory=createCarFactory(api),cars=new Set();
  api.car=(...args)=>{const car=factory(...args);cars.add(car);return car};
  environment(api,renderer); const {curve}=buildTrack(api); const {hero}=buildCommons(api);hangout(api);
- const lifts=buildGarages(api); buildLandscape(api);
+ const lifts=buildGarages(api);
+ (await import('../headquarters.js')).buildHQ(api);
+ (await import('../pavilion.js')).buildPavilion(api);
+ buildLandscape(api);
  // Match the precise starting pose in campus.js drive() before any time step.
  const lap=.965,length=curve.getLength(),f=curve.getTangentAt(lap);
  const pace=new T.Group();scene.add(pace);pace.position.copy(curve.getPointAt(lap));

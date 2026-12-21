@@ -501,7 +501,7 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
         box(p,24.066*d,1.565,z,.15,1.125,1.741,frame);
         panel(p,24.157*d,1.565,z,1.627,1.031,vent,d*pi/2);
       }
-      for(let k of [0,1]){
+      if(i!==0)for(let k of [0,1]){
         const x=d*(11.984+k*7.993),z=-43.418;
         box(p,x,8.114,z,3.037,1.33,1.512,frame);
         box(p,x,8.809,z,3.114,.158,1.636,iron);
@@ -558,8 +558,9 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
     box(p,0,3.297,-52.63,47.56,.03,.079,porcelain);
     box(p,0,5.012,-52.594,47.56,1.741,.138,frame);
     for(let j=0;j<24;j++)box(p,-23+j*2,5.02,-52.517,1.891,1.522,.051,glazing);
+    if(i===0)box(p,0,7.391,-43,48.01,.336,20.03,iron);
     // Three sawtooth roof sections with high-level glazing.
-    for(let j=0;j<3;j++){
+    if(i!==0)for(let j=0;j<3;j++){
       const z=-33-j*6.67;
       const roof=box(p,0,7.812,z-3.328,48.39,.178,6.89,iron);
       roof.rotation.x=-Math.atan2(1.324,6.67);
@@ -609,7 +610,7 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
     box(p,0,7.713,-32.019,21.603,.129,.803,iron);
     box(p,-7.513,6.677,-31.902,.058,1.165,.065,enamel);
     label(p,'ABCD'[i],-8.972,6.686,-31.88,1.233,1.296);
-    label(p,hallNames[i],1.372,6.667,-31.881,i===0?14.92:12.3,1.147);
+    label(p,i===0?'CHAMPION UNIVERSITY':hallNames[i],1.372,6.667,-31.881,i===0?14.92:12.3,1.147);
     label(p,'CHAMPION UNIVERSITY',0,5.148,-53.04,17.754,1.282,pi);
     box(p,0,4.057,-53.04,17.73,.093,.035,enamel);
   }
