@@ -2,7 +2,8 @@
   "name": "champion-premium-bay-pipeline",
   "private": true,
   "scripts": {
-    "optimize": "gltf-transform optimize assets/garage-a-bay-01.raw.glb assets/garage-a-bay-01.glb --compress meshopt --simplify false --palette false --texture-compress false --join false --flatten false --instance false"
+    "optimize": "gltf-transform optimize assets/garage-a-bay-01.raw.glb assets/garage-a-bay-01.glb --compress meshopt --simplify false --palette false --texture-compress false --join false --flatten false --instance false",
+    "verify:intake": "node verify-intake.cjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1"

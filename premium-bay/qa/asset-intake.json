@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "reviewedOn": "2026-12-21",
+  "visualGatePassed": false,
+  "candidates": [
+    {
+      "id": "mint-1950s-classic-sedan",
+      "role": "hero-vehicle",
+      "sourceUrl": "https://mint.gg/free-3d-models/1950s-classic-sedan",
+      "license": "CC0-1.0",
+      "licenseUrl": "https://github.com/mintdotgg/free-3d-models/blob/main/LICENSE",
+      "audit": {
+        "sha256": "114957c523e1c11ef6c09e38fa579169962f45570495e8ba6ff407846d909995",
+        "bytes": 2012356,
+        "nodes": 1,
+        "meshes": 1,
+        "triangles": 19420,
+        "materials": 1,
+        "normalMappedMaterials": 1,
+        "occlusionMappedMaterials": 0
+      },
+      "eyeLevelReview": "The public 800-pixel preview shows a soft body silhouette, opaque dark cabin, no modeled interior, merged wheels and paint response that reads as a toy at visitor distance.",
+      "decision": "reject",
+      "decisionReason": "Legitimate and lightweight, but materially below the photographic hero-car requirement. It must not enter the bay viewer."
+    },
+    {
+      "id": "khronos-car-concept",
+      "role": "hero-vehicle",
+      "sourceUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "https://github.com/KhronosGroup/glTF-Sample-Assets/blob/main/Models/CarConcept/LICENSE.md",
+      "audit": {
+        "sha256": "659c592e20aba7afa920db7d14ad767874741384c215ee1df23a5e1c5e1c411c",
+        "bytes": 10267996,
+        "nodes": 101,
+        "meshes": 97,
+        "triangles": 213347,
+        "materials": 29,
+        "normalMappedMaterials": 14,
+        "occlusionMappedMaterials": 25
+      },
+      "eyeLevelReview": "Professional layered paint, glass, tire detail, modeled interior and separated components establish the minimum construction quality expected from the replacement car.",
+      "decision": "benchmark-only",
+      "decisionReason": "Useful as a measured PBR construction benchmark, but it is a futuristic concept rather than a classic car and its unoptimized GLB exceeds the mobile hero-asset budget. It is not integrated."
+    }
+  ]
+}

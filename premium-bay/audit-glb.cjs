@@ -21,6 +21,18 @@ for (const mesh of gltf.meshes || []) {
   }
 }
 const materials = gltf.materials || [];
+const extensionsUsed = gltf.extensionsUsed || [];
+const positionAccessors = [];
+for (const mesh of gltf.meshes || []) {
+  for (const primitive of mesh.primitives || []) {
+    const accessor = gltf.accessors?.[primitive.attributes?.POSITION];
+    if (accessor?.min && accessor?.max) positionAccessors.push(accessor);
+  }
+}
+const bounds = positionAccessors.length ? {
+  min: [0, 1, 2].map(axis => Math.min(...positionAccessors.map(accessor => accessor.min[axis]))),
+  max: [0, 1, 2].map(axis => Math.max(...positionAccessors.map(accessor => accessor.max[axis]))),
+} : null;
 const report = {
   file,
   bytes: bytes.length,
@@ -36,5 +48,15 @@ const report = {
   normalMappedMaterials: materials.filter(material => material.normalTexture).length,
   occlusionMappedMaterials: materials.filter(material => material.occlusionTexture).length,
   emissiveMappedMaterials: materials.filter(material => material.emissiveTexture).length,
+  baseColorMappedMaterials: materials.filter(material => material.pbrMetallicRoughness?.baseColorTexture).length,
+  metallicRoughnessMappedMaterials: materials.filter(material => material.pbrMetallicRoughness?.metallicRoughnessTexture).length,
+  animations: (gltf.animations || []).length,
+  skins: (gltf.skins || []).length,
+  extensionsUsed,
+  approximateMeshBounds: bounds && {
+    min: bounds.min.map(value => Number(value.toFixed(4))),
+    max: bounds.max.map(value => Number(value.toFixed(4))),
+    size: bounds.max.map((value, axis) => Number((value - bounds.min[axis]).toFixed(4))),
+  },
 };
 console.log(JSON.stringify(report, null, 2));

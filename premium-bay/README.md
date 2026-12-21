@@ -14,6 +14,7 @@ npm --prefix premium-bay ci
 npm --prefix premium-bay run optimize
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
 node premium-bay/audit-glb.cjs premium-bay/assets/garage-a-bay-01.glb
+npm --prefix premium-bay run verify:intake
 blender -b --factory-startup -t 7 -P premium-bay/render-check.py
 python3 -m http.server 8765
 ```
@@ -31,3 +32,9 @@ Compare the same eye-level camera against `views/garage.jpg` and Kev's cinematic
 - The comparison failed the visual gate. Material response and mortar depth improved, but the source silhouette, car cabin, lift, tool proportions and occlusion remain the same procedural geometry Kev rejected.
 - The headless software-WebGL browser downloaded the uncompressed LOD and every local dependency, then failed to deliver a frame within 180 seconds. It also downloaded the 1 MB Meshopt build and decoder but did not complete a frame within a separate 60-second limit. This environment does not establish interactive performance. No physical phone test was available.
 - Result: keep this work on the isolated branch. Do not merge it, publish a review link, replace production stills or represent it as a visual milestone. The next visual prototype needs genuinely professional licensed vehicle, lift, tool and architectural assets in Blender or a higher-capability architectural authoring workflow before web optimization.
+
+### Asset intake gate
+
+`qa/asset-intake.json` records the exact source, license, SHA-256 audit and eye-level decision for every candidate considered for the hero bay. `verify-intake.cjs` blocks simplified single-mesh hero vehicles from being promoted and deliberately cannot mark any asset visually approved. A candidate still has to survive the identical interactive camera comparison.
+
+The first CC0 1950s sedan candidate was rejected after download and audit: 19,420 triangles, one node, one mesh, one material, no AO-mapped material and no modeled cabin visible in its public preview. The Khronos CarConcept is a legitimate professional benchmark with 213,347 triangles, 97 meshes, 29 materials, 14 normal-mapped and 25 AO-mapped materials, but is not integrated because it is futuristic rather than classic and its raw 10.3 MB GLB misses the mobile budget. This measured gap confirms that the replacement needs the construction quality of the benchmark in an appropriate licensed classic-car asset.
