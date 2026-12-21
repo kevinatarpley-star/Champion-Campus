@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0c1923">
+<title>Champion University | Walk the campus</title>
+<link rel="stylesheet" href="./campus.css">
+</head>
+<body>
+<canvas id="world" tabindex="0" aria-label="Champion University. Drag to look, use the joystick or arrow keys to walk."></canvas>
+<header>
+ <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
+ <nav><button id="aerial" aria-label="Aerial view"><svg viewBox="0 0 24 24"><path d="M12 3 2 8.5 12 14l10-5.5L12 3zm-10 10 10 5.5L22 13M2 17l10 5 10-5"/></svg><span>Aerial view</span></button>
+ <button id="map" aria-controls="directory"><svg viewBox="0 0 24 24"><path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3V5zM9 2v17m6-14v17"/></svg>Campus map</button></nav>
+</header>
+<div id="hint">Drag to look around &nbsp; · &nbsp; Walk with WASD or the arrow keys</div>
+<div id="stick" aria-label="Drag to walk" role="group"><span id="thumb"></span></div>
+<section id="location"><span id="area">Champion University</span><strong id="place">The Commons</strong></section>
+<div id="zoom" hidden><button id="near" aria-label="Zoom in">+</button><button id="far" aria-label="Zoom out">−</button></div>
+<div id="actions"><button id="interact" hidden></button><button id="walk" hidden>Return to the Commons</button></div>
+<dialog id="directory" aria-label="Campus map">
+ <div class="row"><h1>Campus map</h1><button class="close" id="close" aria-label="Close map">×</button></div>
+ <canvas id="plan" width="880" height="528" aria-label="Racetrack around four garages and the central Commons"></canvas>
+ <div id="places"></div>
+ <div id="bayPicker"><label for="bay">Go to a lift</label><select id="bay" aria-label="Go to a lift"></select></div>
+ <a class="sim" href="./workshop.html">Original workshop simulator <span>→</span></a>
+ <a class="sim" href="https://champion-university-hpgsss.subscribepage.io/?utm_source=virtual-campus&amp;utm_medium=cta" target="_blank" rel="noopener">Free DVI Playbook preview <span>↗</span></a>
+</dialog>
+<div id="load"><div class="brand"><i></i><div>CHAMPION<span>UNIVERSITY</span></div></div><progress></progress><small>Opening the Commons…</small></div>
+<div id="error" hidden><h2>3D view unavailable</h2><p>This browser couldn’t open the campus. Try a browser with WebGL enabled, or use the original workshop.</p><a href="./workshop.html">Open the workshop →</a></div>
+<script type="module">
+import('./campus.js').catch(error=>{console.error(error);document.getElementById('load').hidden=true;document.getElementById('error').hidden=false});
+</script>
+</body></html>

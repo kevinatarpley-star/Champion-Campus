@@ -1,0 +1,11 @@
+# Champion University campus build log
+
+## 2026-12-21 · Commons and four training halls
+
+- The main entry is index.html. campus.html is an identical alternate entry. Both use campus.js, campus.css and local scene modules. workshop.html preserves the previous four-bay simulator byte-for-byte. The original realistic-preview/ is separate. Keep the existing simulator accessible through the map.
+- Four eight-bay garages face the central Commons. A Service & Repair, B Diagnostics, C Performance, D Restoration. The 32 two-post lifts are individually controlled. Twelve carry classic cars. Garage finishes include midnight navy running-bond blockwork, red lifts, red drawer cabinets and red wheeled oil drains.
+- The Commons has a radial glazed roof, suspended sign, sunken leather lounge, turntable, gallery, coffee counter and billiards table. The latter two are display scenery. Original car models include a fastback, finned coupe, roadster and pickup. Eight display stands surround the featured car.
+- The 681.77 m loop encircles the entire school. Ride a lap follows a roadster around the track automatically. Aerial view has orbit and zoom. The map links to each garage, all lifts, the Commons and hangouts. Keyboard, drag-look and a touch joystick are supported.
+- Checked integrated WebGL rendering in local Chromium at desktop and phone viewport sizes, including map, a bay, aerial and track. Also tested all 32 lift destinations and animations, hall orientation, movement into the Commons, collision at the featured car, and lap pause/resume/completion in a renderer-independent test. No physical phone testing yet. The constrained software renderer had a slow cold start. Geometry is a first pass, with more detail and realism needed.
+- Assets are original procedural meshes and textures plus the vendored Three.js 0.160.1 module (MIT license in THREE-LICENSE.txt). No third-party asset server required.
+- Next priorities: improve cold-load time and frame pacing with per-hall level of detail, measure on mobile, and improve car contours, contact shadows, reflections, lighting and upholstery. Keep all 32 lift controls working and test the deployed URL. Add more social activities, accessible classroom and training destinations, and integrate the existing workshop interactions. Do not replace the 32-bay campus with the old simulator.

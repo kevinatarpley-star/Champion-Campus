@@ -1,0 +1,77 @@
+import * as T from './three.module.js';
+export function studio(renderer) {
+ const scene=new T.Scene(), solids=[], cache=new Map(), textures=new Map(), materials=new Map(), unit=new T.BoxGeometry();
+ const mat=(color,roughness=.65,metalness=.06)=>{
+   if(color?.isMaterial)return color;
+   const key=[color,roughness,metalness].join(':');
+   if(!materials.has(key)) materials.set(key,new T.MeshStandardMaterial({color,roughness,metalness}));
+   return materials.get(key)
+ };
+ function mesh(parent,geo,material,x,y,z,rot=0){
+   const o=new T.Mesh(geo,mat(material));o.position.set(x,y,z);o.rotation.y=rot;parent.add(o);return o
+ }
+ function box(p,x,y,z,w,h,d,m,r=0){let o=mesh(p,unit,m,x,y,z,r);o.scale.set(w,h,d);return o}
+ function cyl(p,x,y,z,rt,rb,h,m,n=20){
+   let radius=Math.max(rt,rb),key='c'+[rt/radius,rb/radius,n].join('_');
+   if(!cache.has(key))cache.set(key,new T.CylinderGeometry(rt/radius,rb/radius,1,n));
+   let o=mesh(p,cache.get(key),m,x,y,z);o.scale.set(radius,h,radius);return o
+ }
+ function block(parent,x,z,w,d){
+   parent.updateWorldMatrix(true,false);
+   let p=new T.Vector3(x,0,z).applyMatrix4(parent.matrixWorld),e=parent.matrixWorld.elements;
+   let a=(Math.abs(e[0])*w+Math.abs(e[8])*d)*.5,b=(Math.abs(e[2])*w+Math.abs(e[10])*d)*.5;
+   solids.push([p.x-a,p.z-b,p.x+a,p.z+b])
+ }
+ function texture(w,h,draw){
+   let c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+   let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
+ }
+ const plane=new T.PlaneGeometry(1,1);
+ function label(parent,text,x,y,z,w,h,r=0,opt={}){
+   const key=JSON.stringify([text,w/h,opt]);if(!textures.has(key)){
+    let ratio=w/h,W=Math.min(2048,Math.max(128,Math.ceil(ratio*112))),H=Math.max(32,Math.round(W/ratio));
+    let map=texture(W,H,(c,w,h)=>{
+      if(opt.background){c.fillStyle=opt.background;c.fillRect(0,0,w,h)}
+      c.font=opt.font||'bold '+Math.round(h*.88)+'px Arial, sans-serif';c.fillStyle=opt.color||'#ffffff';c.textAlign='center';c.textBaseline='middle';
+      c.fillText(text,w/2,h*.535,w*.98);
+    });
+    textures.set(key,new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false,side:T.FrontSide}));
+   }
+   let o=mesh(parent,plane,textures.get(key),x,y,z,r);o.scale.set(w,h,1);o.renderOrder=3;return o
+ }
+ const radial=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);for(let [r,a] of [[0,1],[.25,.83],[.48,.49],[.72,.19],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')');c.fillStyle=g;c.fillRect(0,0,128,128)});
+ function glow(parent,x,y,z,w,h,color=0xffcd91,opacity=.25){
+   const key='g'+color+':'+opacity;
+   if(!textures.has(key))textures.set(key,new T.SpriteMaterial({map:radial,color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}));
+   let o=new T.Sprite(textures.get(key));o.position.set(x,y,z);o.scale.set(w,h,1);parent.add(o);return o
+ }
+ function shadow(parent,x,z,w,d,opacity=.55,y=.016){
+   const key='s'+opacity;
+   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x080605,map:radial,opacity,transparent:true,depthWrite:false}));
+   const o=mesh(parent,plane,textures.get(key),x,y,z);o.rotation.x=-Math.PI/2;o.scale.set(w,d,1);return o
+ }
+ function batch(root=scene){
+   root.updateWorldMatrix(true,true);
+   const inv=root.matrixWorld.clone().invert(),groups=new Map(),dynamic=[];
+   function collect(o){
+     if(o!==root&&o.userData.dynamic){dynamic.push(o);return}
+     if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!Array.isArray(o.material)&&o.visible){
+       const key=o.geometry.uuid+o.material.uuid+':'+o.renderOrder;
+       if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o)
+     }
+     for(const ch of o.children)collect(ch)
+   }
+   collect(root);
+   for(const a of groups.values()){
+     let s=a[0],m=s.material;
+     let casts=!m.isShaderMaterial&&!m.transparent&&!m.isMeshBasicMaterial&&m.opacity>.8;
+     if(a.length<2){s.castShadow=casts;s.receiveShadow=true;continue}
+     const out=new T.InstancedMesh(s.geometry,m,a.length);out.renderOrder=s.renderOrder;
+     for(let i=0;i<a.length;i++){out.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,a[i].matrixWorld));a[i].removeFromParent()}
+     out.castShadow=casts;out.receiveShadow=true;root.add(out);
+   }
+   for(let d of dynamic)batch(d);
+   for(let i=root.children.length-1;i>=0;i--){let e=root.children[i];if(e.isGroup&&!e.children.length&&!e.userData.dynamic)e.removeFromParent()}
+ }
+ return {T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch}
+}
