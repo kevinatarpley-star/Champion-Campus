@@ -32,7 +32,7 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
   });
   page.on('pageerror', error => {const entry=`pageerror: ${error.stack || error.message}`;messages.push(entry);console.error(`${id} ${entry}`)});
   page.on('requestfailed', request => {const entry=`requestfailed: ${request.url()} ${request.failure()?.errorText || ''}`;messages.push(entry);console.error(`${id} ${entry}`)});
-  const url = `http://127.0.0.1:8765/premium-bay/?proof&lod=${lod}${probe === 'legacy-hall' ? '&probe=legacy' : ''}`;
+  const url = `http://127.0.0.1:8765/premium-bay/?proof&lod=${lod}${probe === 'legacy-hall' ? '&probe=legacy&composition=visitor' : '&composition=close'}`;
   await page.goto(url, {waitUntil: 'networkidle0', timeout: 60_000});
   try {
     await page.waitForFunction(() => document.body.dataset.proof === 'captured', {timeout: 75_000});
@@ -65,7 +65,8 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
   result.consoleMessages = messages;
   result.screenshotBytes = fs.statSync(screenshot).size;
   if (result.metrics.probe !== probe || result.dataset.proof !== 'captured') throw new Error(`${id} did not capture the requested probe`);
-  if (result.metrics.presentation !== 'front-practical' || result.dataset.presentation !== 'front-practical') throw new Error(`${id} did not capture the practical-light presentation`);
+  const expectedPresentation = probe === 'legacy-hall' ? 'front-practical-visitor' : 'front-practical-close';
+  if (result.metrics.presentation !== expectedPresentation || result.dataset.presentation !== expectedPresentation) throw new Error(`${id} did not capture ${expectedPresentation}`);
   if (result.metrics.heroMeshes !== 18) throw new Error(`${id} expected 18 licensed Malibu meshes, received ${result.metrics.heroMeshes}`);
   if (probe === 'bay-01' && keyboardDelta < 0.1) throw new Error(`${id} keyboard walk did not move the camera`);
   if (result.screenshotBytes < 30_000) throw new Error(`${id} screenshot is unexpectedly small`);
