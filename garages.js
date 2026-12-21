@@ -262,10 +262,29 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
   function lift(p,x,n) {
     const z=-40.5,g=new T.Group();g.name='Lift '+n;g.position.set(x,0,z);g.userData.dynamic=true;p.add(g);
     const occupied=(n-1)%3===0 || n===8;
+    let shade=null;
     if(occupied){
       car(g,0,.006,0,0,(n-1)%4,carPaint[(n-1)%carPaint.length]);
-      for(const d of [-1,1]) for(const e of [-1,1])shadow(p,x+d*.812,z+e*1.432,.631,1.04,.78,.018);
-      shadow(p,x,z,3.64,6.25,.68);block(p,x,z,1.97,4.76);
+      // Only the body and arms travel upward. The projected contact stays on the slab.
+      const footprint=new T.Group();footprint.userData.dynamic=true;
+      footprint.position.set(x,0,z);p.add(footprint);
+      const body=shadow(footprint,0,0,3.64,6.25,.68);
+      if(body){
+        body.material=body.material.clone();
+        const patches=new T.Group();footprint.add(patches);
+        let shared;
+        for(const d of [-1,1])for(const e of [-1,1]){
+          const spot=shadow(patches,d*.812,e*1.392,.631,1.04,.78,.018);
+          spot.material=shared??=spot.material.clone()
+        }
+        shade=height=>{
+          const t=height/1.55;
+          shared.opacity=.78*Math.max(0,1-5*t);
+          body.material.opacity=.86-.62*t;
+          body.scale.set(3.64+t*1.7,6.25+t*1.36,1)
+        }
+      }
+      block(p,x,z,1.97,4.76);
     }
     for(const side of [-1,1]){
       const dx=1.598*side,px=x+dx;
@@ -304,7 +323,7 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
     for(let i=0;i<2;i++)
       cyl(p,x+1.872,1.463-i*.164,z+.164,.046,.046,.048,i?enamel:led,10).rotation.x=pi/2;
     const spot=new T.Vector3(x,0,-37.2).applyMatrix4(p.matrixWorld);
-    result.push({x:spot.x,z:spot.z,number:n,group:g,occupied});
+    result.push({x:spot.x,z:spot.z,number:n,group:g,occupied,shade});
   }
 
   // The rounded tire profile has an open bore and recessed circumferential ribs.

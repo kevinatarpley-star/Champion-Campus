@@ -4,7 +4,7 @@ import * as T from './three.module.js';
 import {hangout} from './hangout.js';
 import {studio} from './studio.js';
 import {environment} from './atmosphere.js';
-import {createCarFactory} from './cars.js';
+import {createCarFactory,carDetail} from './cars.js';
 import {buildTrack} from './track.js';
 import {buildLandscape} from './landscape.js';
 import {buildCommons} from './commons.js';
@@ -41,8 +41,10 @@ const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);
 api.car(paceCar,0,0,0,0,2,0xae1123);api.shadow(paceCar,0,0,3.5,6.35,.85,.015);paceCar.visible=false;
 // Separate halls are culled independently, including their distant small hardware.
 for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
-const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true})]);
+const workLight={value:0};
+const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
 api.batch();
+const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
 if(performance.now()-bootTime>2700){
  renderer.shadowMap.enabled=false;
@@ -80,13 +82,48 @@ function setAction(text,fn){
  action=fn;$('interact').hidden=!fn;
  if(text!==$('interact').textContent)$('interact').textContent=text
 }
+let inspection=null;
+const inspectionStops=[
+ // Lateral offset, eye height, offset along the car, yaw and pitch in bay space.
+ ['Underbody',0,1.04,1.96,0,.48],
+ ['Front wheel',1.61,1.67,2.06,-.84,.224],
+ ['Rear axle',.12,1.07,-2.03,-pi+.085,.53]
+];
+function canInspect(l){
+ return !!(l?.occupied&&l.up&&l.group.position.y>=1.5499)
+}
+function inspect(){
+ if(mode!=='walk'||!canInspect(target))return;
+ const saved={bay:target,index:0,position:spawn.clone(),yaw,pitch};
+ enter('inspect');inspection=saved;
+ selectStation(0)
+}
+function selectStation(index){
+ const {bay}=inspection;
+ inspection.index=index;
+ const [title,x,y,z,heading,tilt]=inspectionStops[index];
+ const a=Math.floor((bay.number-1)/8)*pi/2;
+ spawn.set(bay.x+x*Math.cos(a)+(z-3.3)*Math.sin(a),y,bay.z-x*Math.sin(a)+(z-3.3)*Math.cos(a));
+ yaw=heading-a;pitch=tilt;
+ workLight.value=index===1?.56:2.45;
+ const next=(index+1)%inspectionStops.length;
+ place('Bay '+String(bay.number).padStart(2,'0')+' / '+(index+1)+' of 3',title);
+ setAction('Next · '+inspectionStops[next][0],()=>selectStation(next));
+ changed=true
+}
+function leaveInspection(){
+ if(!inspection)return;
+ const saved=inspection;
+ go(saved.position.x,saved.position.z,saved.yaw,saved.pitch)
+}
 function enter(m){
+ workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
  $('stick').hidden=m!=='walk';$('walk').hidden=m==='walk';
  paceCar.visible=m==='lap'&&rideView==='chase';
  $('aerial').querySelector('span').textContent=m==='aerial'?'Return to ground':'Aerial view';
  $('aerial').setAttribute('aria-label',$('aerial').querySelector('span').textContent);
- $('walk').textContent=m==='lap'?'Exit lap':'Return to the Commons';
+ $('walk').textContent=m==='inspect'?'Back to bay':m==='lap'?'Exit lap':'Return to the Commons';
  setAction('',null);canvas.focus({preventScroll:true});changed=true
 }
 function go(x,z,angle=0,tilt=.04){
@@ -105,6 +142,8 @@ function location(){
  let nearest=null,distance=4.35;
  for(let l of lifts){const d=Math.hypot(l.x-x,l.z-z);if(d<distance){nearest=l;distance=d}}
  target=nearest;
+ $('walk').hidden=!canInspect(nearest);
+ if(!$('walk').hidden&&$('walk').textContent!=='Inspect car')$('walk').textContent='Inspect car';
  if(nearest){
    let n=nearest.number,up=!!nearest.up;
    place(garageNames[g],'Bay '+String(n).padStart(2,'0'));
@@ -127,8 +166,8 @@ function location(){
 function project(){
  scene.fog.density=mode==='aerial'?.00132:.00455;
  $('zoom').hidden=mode!=='aerial';
- if(mode==='walk'){
-   camera.position.copy(spawn);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0,'YXZ');location()
+ if(mode==='walk'||mode==='inspect'){
+   camera.position.copy(spawn);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0,'YXZ');if(mode==='walk')location()
  } else if(mode==='aerial'){
    let dist=zoom*Math.max(142/Math.max(.35,camera.aspect),camera.aspect<1?183:230);
    camera.position.set(Math.sin(orbit)*Math.cos(elevation)*dist,Math.sin(elevation)*dist,Math.cos(orbit)*Math.cos(elevation)*dist+9*zoom);camera.lookAt(0,0,9*zoom);
@@ -143,12 +182,13 @@ function project(){
    place('Champion Circuit',remaining===0?'Lap complete':Math.round((1-remaining)*length)+' / '+Math.round(length)+' m');
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
+ selectDetail(camera.position);
 }
 function scaleOverview(f){zoom=T.MathUtils.clamp(zoom*f,.21,1);changed=true}
 $('near').onclick=()=>scaleOverview(.74);$('far').onclick=()=>scaleOverview(1/.74);
 canvas.addEventListener('wheel',e=>{if(mode==='aerial'){e.preventDefault();scaleOverview(Math.exp(e.deltaY*.001))}},{passive:false});
 $('interact').onclick=()=>{hideHint();action?.()};
-$('walk').onclick=commons;$('aerial').onclick=()=>mode==='aerial'?commons():sky();
+$('walk').onclick=()=>mode==='inspect'?leaveInspection():mode==='walk'?inspect():commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
 $('close').onclick=()=>dir.close();
 dir.addEventListener('click',e=>{if(e.target===dir){const rect=dir.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dir.close()}});
 dir.addEventListener('close',()=>{clearInputs();canvas.focus({preventScroll:true})});
@@ -178,9 +218,9 @@ for(let l of lifts)$('bay').add(new Option('Bay '+String(l.number).padStart(2,'0
 $('bay').onchange=()=>{if($('bay').value)toBay(+$('bay').value);$('bay').value=''};
 addEventListener('blur',clearInputs);
 addEventListener('keydown',e=>{
- if(dir.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(!$('entry').hidden||dir.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
  let k=e.key.toLowerCase();
- if(k==='m'&&!e.repeat)directory();if(k==='escape'&&mode!=='walk')commons();if(k==='e'&&!e.repeat)action?.();
+ if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat)inspect();if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():commons();if(k==='e'&&!e.repeat)action?.();
  if(k.startsWith('arrow')||['a','s','w','d','shift'].includes(k)){e.preventDefault();hideHint();keys.add(k)}
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -189,7 +229,7 @@ canvas.onpointermove=e=>{
  if(look.id!==e.pointerId)return;
  let dx=e.clientX-look.x,dy=e.clientY-look.y;look.x=e.clientX;look.y=e.clientY;
  if(mode==='aerial'){orbit-=dx*.005;elevation=T.MathUtils.clamp(elevation+dy*.004,.15,1.54)}
- else if(mode==='walk'){yaw+=dx*.0046;pitch=T.MathUtils.clamp(pitch-dy*.0046,-1.35,1.42)}changed=true
+ else if(mode==='walk'||mode==='inspect'){yaw+=dx*.0046;pitch=T.MathUtils.clamp(pitch-dy*.0046,-1.35,1.42)}changed=true
 };
 canvas.onpointerup=canvas.onpointercancel=canvas.onlostpointercapture=e=>{if(e.pointerId===look.id)look.id=null};
 const pad=$('stick');function tiltStick(e){
@@ -215,13 +255,18 @@ function frame(now){
  let dt=Math.min(.08,(now-last)/1000);last=now;
  if(!dir.open&&!document.hidden&&($('entry')?.hidden??true)){
   if(mode==='walk')walk(dt);
+  if(mode==='inspect'){
+   const dx=Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
+   const dy=Number(keys.has('arrowup'))-Number(keys.has('arrowdown'));
+   if(dx||dy){yaw+=dx*dt*1.58;pitch=T.MathUtils.clamp(pitch+dy*dt*1.32,-1.35,1.42);changed=true}
+  }
   if(mode==='lap'&&!lapPaused&&remaining>0){
    let d=Math.min(remaining,dt*speed/length);remaining-=d;lap=(lap+d)%1;changed=true
   }
   let lifting=false;
   for(const l of lifts){
    const y=l.up?1.55:0;let g=l.group;
-   if(Math.abs(g.position.y-y)>.0001){lifting=true;g.position.y+=T.MathUtils.clamp(y-g.position.y,-dt*.92,dt*.92);changed=true}
+   if(Math.abs(g.position.y-y)>.0001){lifting=true;g.position.y+=T.MathUtils.clamp(y-g.position.y,-dt*.92,dt*.92);l.shade?.(g.position.y);changed=true}
   }
   if(wasMoving&&!lifting)progress();wasMoving=lifting;
   if(playing&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}

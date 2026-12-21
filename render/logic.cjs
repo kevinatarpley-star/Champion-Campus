@@ -9,9 +9,71 @@ fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
 let time=performance.now();function tick(n){for(let j=0;j<n;j++)frame(time+=50)}
 assert(lifts.length===32,'32 lifts');assert(exhibits.length===9,'9 exhibits');
+// The close view and the distant triangle list share the original vertex buffers.
+const carParts=[];let allNear=0,allFar=0;
+scene.traverse(o=>{
+  const a=o.geometry,far=a?.userData.distanceMesh;
+  if(!far)return;
+  carParts.push({o,a,far});
+});
+const allCarGeometry=new Set();
+for(const {o,a,far} of carParts){
+  if(allCarGeometry.has(a))continue;
+  allCarGeometry.add(a);
+  for(const mesh of [a,far]){
+    const pos=mesh.attributes.position;
+    assert(mesh.index.count%3===0 && mesh.index.count>0,'complete triangles');
+    assert(mesh.index.array.every(i=>i<pos.count),'valid indices');
+    if(o.material.map)assert(mesh.attributes.uv.count===pos.count&&mesh.attributes.uv.array.every(Number.isFinite),'all mapped vertices have UV coordinates');
+    assert(pos.array.every(Number.isFinite)&&mesh.attributes.normal.array.every(Number.isFinite),'finite normals and positions');
+  }
+  assert(far.attributes.position===a.attributes.position,'shared positions');
+  allNear+=a.index.count/3;allFar+=far.index.count/3;
+}
+assert(allCarGeometry.size>0&&allFar<allNear*.65,'distant car reduction');
+console.log('Vehicle parts initially close',allCarGeometry.size);
+const models=Array.from({length:4},(_,style)=>api.car(new T.Group(),0,0,0,0,style));
+function triangles(model,far){return model.children.reduce((n,o)=>n+(far?o.geometry.userData.distanceMesh:o.geometry).index.count/3,0)}
+for (const model of models) {
+ const near=triangles(model,false),far=triangles(model,true);
+ assert(far<near*.65,'far reduction '+model.name);
+ console.log(model.name,'near',near,'distant',far);
+ for(const {geometry:a,material:m} of model.children){
+  const low=a.userData.distanceMesh;
+  assert(low.index.array.every(i=>i<a.attributes.position.count),'valid distant indices');
+  assert(!m.map||a.attributes.uv.count===a.attributes.position.count,'texture coverage');
+ }
+}
+const heroPart=carParts.find(({o})=>{for(let p=o;p;p=p.parent)if(p===hero)return true});
+assert(heroPart,'hero part');
+sky();tick(1);assert(heroPart.o.geometry===heroPart.far,'aerial distance');
+commons();tick(1);assert(heroPart.o.geometry===heroPart.a,'return to detailed car');
+assert(lifts.filter(l=>l.shade).length===12,'independent car shadows');
 console.log('Lifts',lifts.length,'displays',exhibits.length,'perimeter',length);
 for(let n=1;n<=32;n++){
- toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);action();tick(40);assert(lifts[n-1].group.position.y===1.55,'raise '+n);action();tick(40);assert(!lifts[n-1].group.position.y,'lower '+n)
+ toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert($('walk').hidden,'no inspection when down');action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
+ if(lifts[n-1].occupied){
+  const slab=lifts[n-1].group.parent.children.find(o=>o.userData.dynamic&&o.position.x===lifts[n-1].group.position.x&&o.children.some(c=>c.material?.opacity<.3&&c.material?.opacity>.23));
+  assert(slab,'lifted car casts softer shadow '+n);
+  const original=spawn.clone(),l=lifts[n-1];
+  assert(!$('walk').hidden,'inspection button '+n);
+  $('walk').onclick();tick(1);
+  for(let station=0;station<3;station++){
+    assert(mode==='inspect'&&workLight.value>0&&inspection.index===station,'station '+station);
+    l.group.updateWorldMatrix(true,false);
+    const p=l.group.worldToLocal(camera.position.clone());
+    const forward=camera.getWorldDirection(new T.Vector3()).transformDirection(l.group.matrixWorld.clone().invert());
+    assert(forward.y>0&&p.z*forward.z<0,'inspection points inward '+n);
+    assert(Math.abs(p.z-inspectionStops[station][3])<.00001,'inside bay '+n);
+    assert(l.up,'inspection must not lower lift');
+    action();tick(1)
+  }
+  $('walk').onclick();tick(1);
+  assert(mode==='walk'&&target===l&&workLight.value===0&&spawn.distanceTo(original)<.0001,'return '+n)
+ }else{
+   assert($('walk').hidden,'empty lift should hide inspection');inspect();assert(mode==='walk','empty inspection guard')
+ }
+ action();tick(40);assert(!lifts[n-1].group.position.y,'lower '+n)
 }
 console.log('32 destination, raise and lower checks passed');
 for(let i=0;i<4;i++){

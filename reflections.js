@@ -1,6 +1,6 @@
 // Two 360-degree reflection captures from the actual campus geometry. The probes are
 // static. The reflected direction and Fresnel response follow the visitor and the car.
-export function reflections({T,scene}, onUpdate) {
+export function reflections({T,scene}, onUpdate, workLight={value:0}) {
   if (!document.createElementNS) return;
   const dark=new T.DataTexture(new Uint8Array([0,0,0,255]),1,1);
   dark.needsUpdate=true;
@@ -25,7 +25,8 @@ export function reflections({T,scene}, onUpdate) {
     m.customProgramCacheKey=()=>shiny?'campus-finish-2':'campus-matte-2';
     m.onBeforeCompile=shader=>{
       if(shiny)Object.assign(shader.uniforms,{cuHall:hall,cuSalon:salon});
-      shader.fragmentShader=(shiny?'uniform sampler2D cuHall;uniform sampler2D cuSalon;\n':'')+
+      shader.uniforms.cuWorkLight=workLight;
+      shader.fragmentShader='uniform float cuWorkLight;\n'+(shiny?'uniform sampler2D cuHall;uniform sampler2D cuSalon;\n':'')+
         shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 roomP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
         vec3 roomN = inverseTransformDirection(normal, viewMatrix);
@@ -64,6 +65,15 @@ export function reflections({T,scene}, onUpdate) {
         #endif
         outgoingLight+=surface*spec*env*(1.08+2.35*env*env);
         `:''}
+        if(cuWorkLight>0.0) {
+          vec3 toLamp=normalize(vViewPosition);
+          float range2=dot(vViewPosition,vViewPosition);
+          float lamp=cuWorkLight*smoothstep(.52,.94,toLamp.z)/(range2+.34);
+          float nL=max(0.0,dot(normal,toLamp));
+          outgoingLight+=vec3(.93,.97,1.)*lamp*nL*(
+            diffuseColor.rgb*(1.0-.74*metalnessFactor)+
+            vec3(.085+.22*metalnessFactor)*pow(nL,20.0));
+        }
         #include <opaque_fragment>`);
     };
     m.needsUpdate=true;

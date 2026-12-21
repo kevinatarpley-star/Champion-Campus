@@ -1,3 +1,4 @@
+import {vehicleSurfaces} from './vehicle-surfaces.js';
 // Original full-scale study models. All coordinates are metres, nose toward +Z.
 // The geometry is built just once per body style and shared by all its finishes.
 export function createCarFactory({ T }) {
@@ -9,12 +10,13 @@ export function createCarFactory({ T }) {
   const standard = opts => new T.MeshStandardMaterial({
     side: T.DoubleSide, vertexColors: true, ...opts
   });
+  const atlas=vehicleSurfaces(T);
   const surfaces = {
     alloy: standard({metalness: .90, roughness: .14, envMapIntensity:1.45}),
     cabin: standard({roughness: .79}),
     window: standard({metalness: .42, roughness: .11, transparent:true, opacity:.64, depthWrite:false, envMapIntensity:1.15}),
-    lens: standard({metalness:.42,roughness:.14,envMapIntensity:1.6}),
-    lamp: new T.MeshBasicMaterial({vertexColors: true, side:T.DoubleSide})
+    lens: standard({map:atlas,metalness:.29,roughness:.185,envMapIntensity:1.15}),
+    rubber: standard({map:atlas,roughness:.73,bumpMap:atlas,bumpScale:.011})
   };
   const silver=0xdfebf0, dark=0x141b21, white=0xf5ede0, glass=0x172c36;
   const sine=Math.sin, cosine=Math.cos, tau=2*Math.PI;
@@ -25,13 +27,31 @@ export function createCarFactory({ T }) {
   function makeShape(variant) {
     const fin = variant===1, spyder = variant===2, truck = variant===3, fast = variant===0;
     const mesh = {};
+    let nearOnly=false;
     // An indexed parametric patch keeps curved body panels smooth while
     // preserving sharp breaks between sheet metal, glass and brightwork.
-    function grid(surface, color, rows) {
-      let b=mesh[surface]??={positions:[],indices:[],colors:[]};
+    function grid(surface, color, rows, uv) {
+      let b=mesh[surface]??={positions:[],indices:[],farIndices:[],colors:[]};
       let n=rows[0].length, base=b.positions.length/3;
       const c=colorOf(color);
+      // Reuse the original vertices, normals, colors and UVs. At distance only
+      // change the triangle list. Retain the end rows, roll edges and wheel wells.
+      if(!nearOnly){
+        const stepX=n>16?3:n>7?2:1,stepY=rows.length>9?2:1;
+        for(let y=0;y<rows.length-1;y+=stepY)for(let x=0;x<n-1;x+=stepX){
+          const a=base+y*n+x,b=base+Math.min(y+stepY,rows.length-1)*n+x;
+          const d=Math.min(stepX,n-1-x);
+          bIndex(b,a,d)
+        }
+        function bIndex(bottom,top,width){
+          b.farIndices.push(top,top+width,bottom+width,top,bottom+width,bottom)
+        }
+      }
       for(let j=0;j<rows.length;j++) for(let i=0;i<n;i++) {
+        if(surfaces[surface]?.map){
+          const [u,v]=uv?uv(rows[j][i],i,j):[512,967];
+          (b.uv??=[]).push(u/1024,1-v/1024)
+        }
         b.positions.push(...rows[j][i]); b.colors.push(c.r,c.g,c.b);
         if(i&&j) {
           const k=base+j*n+i;
@@ -53,12 +73,12 @@ export function createCarFactory({ T }) {
       }
     }
     // Cylinder or turned/ring section, axis X, Y or Z.
-    function turned(m,c,origin,axis,profile,n=12) {
+    function turned(m,c,origin,axis,profile,n=12,uv) {
       const a=(axis+1)%3,b=(axis+2)%3;
       grid(m,c,profile.map(([t,r])=>ramp(n,u=>{
         const p=origin.slice();
         p[axis]+=t; p[a]+=r*cosine(u*tau);p[b]+=r*sine(u*tau); return p;
-      })));
+      })),uv);
     }
     function trim(a,b,r=.013,m='alloy',c=silver) {
       const delta=new T.Vector3(...b).sub(new T.Vector3(...a)).normalize();
@@ -167,13 +187,26 @@ export function createCarFactory({ T }) {
       for(const cz of [rear,front]){
         const wx=side*(halfWidth-.121), center=[wx,radius,cz],r=radius;
         const spin=(m,c,profile,n=28)=>turned(m,c,center,0,profile.map(([x,t])=>[x*side,t]),n);
-        spin('cabin',0x151619,[[-.111,.211],[-.12,r-.064],[-.112,r-.021],[-.084,r],[-.04,r],
-          [-.033,r-.007],[-.025,r],[.028,r],[.035,r-.007],[.041,r],[.083,r],[.112,r-.024],
-          [.121,r-.062],[.116,.219],[.11,.203]]);
-        spin('cabin',fin||truck?0xe9e3d9:0x212128,[[.117,.218],[.123,fin||truck?.291:r-.055]]);
+        const sidewall=([,y,z])=>[256-side*(z-cz)*244/r,512-(y-r)*244/r];
+        const skin=(profile,uv)=>turned('rubber',0xffffff,center,0,profile.map(([x,h])=>[side*x,h]),32,uv);
+        skin([[-.111,.207],[-.121,r-.063],[-.112,r-.021]],sidewall);
+        skin([[-.112,r-.021],[-.088,r],[-.044,r],[-.038,r-.006],[-.032,r],
+              [.032,r],[.038,r-.006],[.044,r],[.088,r],[.112,r-.021]],
+              ([x],i)=>[1+i*1022/32,125+(x-wx)*side*1010]);
+        skin([[.112,r-.021],[.121,r-.058],[.122,r-.081],[.118,.215],[.106,.204]],sidewall);
+        if(fin||truck)spin('cabin',0xece6da,[[.12,.215],[.124,.265],[.124,.288]],32);
         spin('alloy',silver,[[.101,.213],[.122,.216],[.124,.206],[.121,.195],[.088,.175]]);
         spin('cabin',0x161a20,[[.079,.185],[.079,0]],20);
-        spin('alloy',0x687077,[[.082,.143],[.082,0]],20);
+        spin('alloy',0x93999a,[[.082,.15],[.082,.073],[.09,.072],[.09,0]],24);
+        if(!fin&&!truck){
+          nearOnly=true;
+          spin('cabin',0x303437,[[.083,.135],[.083,.132]],24);
+          spin('alloy',0x464a51,[[.084,.093],[.084,.089]],24);
+          const hx=wx+.093*side;
+          box('cabin',0x8e151c,hx,radius+.041,cz-.12,.032,.122,.052);
+          box('alloy',0xb5b5b4,hx+.017*side,radius+.043,cz-.123,.004,.067,.013);
+          nearOnly=false;
+        }
         if(!fin&&!truck) {
           for(let i=0;i<5;i++){
             const spoke=(angle,r,x) => [wx+side*x, radius+r*cosine(angle),cz+r*sine(angle)];
@@ -189,7 +222,31 @@ export function createCarFactory({ T }) {
         spin('lens',fast?0x711820:0x303942,[[.169,.032],[.17,0]],14);
       }
     }
-    box('cabin',0x151a1c,0,.255,0,halfWidth*1.41,.084,half*1.831);
+    // Serviceable underside, kept within the lift-arm pads at x = ±.758.
+    const iron=0x454a4c, steel=0x747877;
+    box('cabin',0x212529,0,.267,0,halfWidth*1.41,.101,half*1.831);
+    nearOnly=true;
+    for (const z of [front,rear]){
+      turned('cabin',iron,[0,radius,z],0,[[-.752,.048],[.752,.048]],9);
+      box('cabin',iron,0,.212,z-.136,1.215,.087,.121);
+      for(const d of [-1,1]){
+        trim([d*.461,.224,z-.15],[d*.719,.284,z],.038,'cabin',iron);
+        trim([d*.451,.203,z+.174],[d*.722,.285,z],.032,'cabin',iron);
+      }
+    }
+    turned('cabin',iron,[0,.2,0],2,[[rear,.046],[front-.45,.046]],10);
+    turned('cabin',iron,[0,.212,rear],2,[[-.136,.053],[-.092,.094],[.048,.099],[.135,.06],[.197,.053]],12);
+    box('cabin',0x373d40,0,.193,front,.371,.118,.426);
+    turned('alloy',steel,[0,.213,front-.51],2,[[-.17,.054],[-.083,.073],[.19,.1],[.291,.098]],10);
+    for(const d of [-1,1]){
+      box('cabin',iron,d*.559,.195,.012,.087,.064,3.54);
+      for(let i=-4;i<5;i++)box('cabin',0x353a3e,d*.314,.209,.208*i,.387,.023,.034);
+      const pipeZ=[[-half+.065,.55,.204],[rear-.25,.395,.184],[rear+.25,.387,.174],[.41,.28,.169],[front,.265,.184]];
+      outline(pipeZ.map(([z,x,y])=>[d*x,y,z]),.031,'alloy',steel);
+      turned('alloy',0x656769,[d*.357,.182,-.677],2,[[-.271,.032],[-.24,.071],[.16,.071],[.21,.03]],10);
+      for(const z of [-.84,-.57])turned('alloy',0x92918f,[d*.357,.182,z],2,[[-.008,.074],[.008,.074]],10);
+    }
+    nearOnly=false;
     for(const dir of [-1,1]){
       const z=half*dir,w=width(z), top=belt(z);
       const point=sidePoints(z,1).slice(1);
@@ -209,7 +266,9 @@ export function createCarFactory({ T }) {
         .map(([h,d])=>bump(u,h,d))));
       grid('cabin',0x12151b,across.map(u=>[bump(u,-.013,.135),bump(u,.012,.136)]));
       box('alloy',silver,0,.357,z+dir*.148,.342,.158,.02);
-      box('cabin',0x14202a,0,.357,z+dir*.163,.318,.134,.01);
+      const plateZ=z+dir*.161;
+      grid('lens',0xffffff,[-1,1].map(j=>[-1,1].map(i=>[dir*i*.159,.357-j*.068,plateZ])),
+        (_,i,j)=>[variant*256+2+i*252,778+118*j]);
       for (let side of [-1,1]) {
         const x=w*side;
         if (dir<0) {
@@ -232,8 +291,13 @@ export function createCarFactory({ T }) {
           const org=[side*w*.774,truck?.773:fin?.718:spyder?.592:.627,z+.021];
           const r=spyder?.093:.117;
           turned('alloy',silver,org,2,[[-.016,r+.026],[.035,r+.032],[.064,r+.018],[.06,r],[.026,r-.012]],18);
-          turned('lens',0xcec9b9,org,2,[[.05,r],[.069,r*.765],[.077,0]],18);
-          turned('lamp',0xffe8bc,org,2,[[.069,.042],[.078,0]],10);
+          turned('cabin',0x141619,org,2,[[.057,r],[.06,r*.945]],24);
+          turned('lens',0xffffff,org,2,[[.058,r*.947],[.066,r*.83],[.073,r*.59],[.078,r*.32],[.079,0]],28,
+            ([px,py])=>[768+(px-org[0])*251/r,512-(py-org[1])*251/r]);
+          for(const a of [.5,2.59,4.68]){
+            const rim=[org[0]+(r+.009)*cosine(a),org[1]+(r+.009)*sine(a),org[2]+.064];
+            turned('cabin',0x2c3337,rim,2,[[0,.005],[.002,0]],6);
+          }
           box('lens',0xf28e23,side*w*.767,.507,z+.059,.121,.034,.027);
         }
       }
@@ -335,6 +399,7 @@ export function createCarFactory({ T }) {
     // Camel/saddle leather, bolstered bucket seats, cockpit and door rails.
     const leather=spyder?0x76462a:fin?0x915334:0x292322;
     box('cabin',0x14181b,0,base+.042,-.076,btmW*1.884,.09,spyder?1.58:1.602);
+    nearOnly=true;
     for(const s of [-1,1]){
       const sx=s*.338;
       grid('cabin',leather,ramp(7,v=>ramp(8,t=>{
@@ -361,6 +426,7 @@ export function createCarFactory({ T }) {
     if(!spyder){
       for(const i of [-1,1]) trim([i*.114,roof-.082,aTop+.113],[i*.024,roof-.082,aTop+.112],.032,'cabin',dark);
     }
+    nearOnly=false;
     if(truck) {
       box('cabin',0x603a28,0,1.091,-1.608,1.472,.055,1.461);
       for(let i=-3;i<=3;i++) box('alloy',silver,.194*i,1.121,-1.602,.012,.012,1.42);
@@ -375,7 +441,13 @@ export function createCarFactory({ T }) {
       const geo=new T.BufferGeometry();
       geo.setAttribute('position',new T.Float32BufferAttribute(b.positions,3));
       geo.setAttribute('color',new T.Float32BufferAttribute(b.colors,3));
+      if(b.uv)geo.setAttribute('uv',new T.Float32BufferAttribute(b.uv,2));
       geo.setIndex(b.indices); geo.computeVertexNormals();geo.computeBoundingSphere();
+      const far=new T.BufferGeometry();
+      for(const [key,attr] of Object.entries(geo.attributes))far.setAttribute(key,attr);
+      far.setIndex(b.farIndices);
+      far.boundingSphere=geo.boundingSphere.clone();
+      geo.userData.distanceMesh=far;
       return {material,geo};
     });
   }
@@ -388,10 +460,40 @@ export function createCarFactory({ T }) {
     group.position.set(x,y,z);group.rotation.y=rotationY;
     for(const {material,geo} of shapes.get(style)){
       const mesh=new T.Mesh(geo,material==='paint'?finishes.get(color):surfaces[material]);
-      mesh.castShadow=material!=='lamp'&&material!=='window';mesh.receiveShadow=true;group.add(mesh);
+      mesh.castShadow=material!=='window';mesh.receiveShadow=true;group.add(mesh);
     }
     parent.add(group);
     return group;
   };
 }
 
+
+// Capture the horizontal placement of static displays and vertical lifts after
+// batching. The moving pace car is always shown at full detail on a lap.
+export function carDetail({T,scene},paceCar){
+  const items=[],matrix=new T.Matrix4();
+  scene.updateMatrixWorld(true);
+  scene.traverse(o=>{
+    const near=o.geometry,far=near?.userData.distanceMesh;
+    if(!far)return;
+    for(let p=o.parent;p;p=p.parent)if(p===paceCar)return;
+    const centers=[];
+    for(let i=0;i<(o.isInstancedMesh?o.count:1);i++){
+      if(o.isInstancedMesh){
+        o.getMatrixAt(i,matrix);matrix.premultiply(o.matrixWorld)
+      }else matrix.copy(o.matrixWorld);
+      centers.push(matrix.elements[12],matrix.elements[14])
+    }
+    items.push({o,near,far,centers});
+  });
+  return function selectDetail({x,y,z}){
+    for(const {o,near,far,centers} of items){
+      const limit=o.geometry===near?24:21;
+      let close=false;
+      for(let j=0;j<centers.length;j+=2){
+        if((x-centers[j])**2+(z-centers[j+1])**2+y*y < limit*limit){close=true;break}
+      }
+      o.geometry=close?near:far
+    }
+  }
+}
