@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "optimize": "gltf-transform optimize assets/garage-a-bay-01.raw.glb assets/garage-a-bay-01.glb --compress meshopt --simplify false --palette false --texture-compress false --join false --flatten false --instance false",
-    "verify:intake": "node verify-intake.cjs"
+    "optimize:mobile": "gltf-transform optimize assets/garage-a-bay-01.raw.glb assets/garage-a-bay-01.mobile.glb --compress meshopt --simplify true --simplify-ratio 0.55 --simplify-error 0.0004 --simplify-lock-border true --palette false --texture-compress false --join true --join-meshes true --join-named true --flatten true --instance false --weld true",
+    "verify:intake": "node verify-intake.cjs",
+    "verify:lod": "node verify-lod.cjs"
   },
   "devDependencies": {
     "@gltf-transform/cli": "4.5.1"

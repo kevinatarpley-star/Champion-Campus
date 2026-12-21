@@ -13,10 +13,14 @@ gltf-transform copy premium-bay/assets/chevrolet-65-malibu.source.glb /tmp/chevr
 blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage-A.glb /tmp/chevrolet-65-malibu.decoded.glb
 npm --prefix premium-bay ci
 npm --prefix premium-bay run optimize
+npm --prefix premium-bay run optimize:mobile
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
 node premium-bay/audit-glb.cjs premium-bay/assets/garage-a-bay-01.glb
 npm --prefix premium-bay run verify:intake
+npm --prefix premium-bay run verify:lod
 blender -b --factory-startup -t 7 -P premium-bay/render-check.py
+gltf-transform copy premium-bay/assets/garage-a-bay-01.mobile.glb /tmp/garage-a-bay-01.mobile.raw.glb
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-mobile-lod.jpg
 python3 -m http.server 8765
 ```
 

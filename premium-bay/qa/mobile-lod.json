@@ -1,0 +1,9 @@
+{
+  "fullAssetSha256": "9148cec162a587a9f8fe98d9c8923be68fad6d2c417112521d489a98ccf2a9f3",
+  "mobileAssetSha256": "418611062046dca99f9300f74599a0a5e92446fb5bb24a79147c74cc65b98d2e",
+  "fullRenderSha256": "838c53d5eef72a5d8c6d12922d5b212e5aed0a9ed8542fd8b6219704b39990c5",
+  "mobileRenderSha256": "9b0b786d3768f02c301110e0b34ec95ea33ab0794b4548e21183191fb8ab8940",
+  "identicalCameraSsim": 0.928382,
+  "visualReview": "The 55-percent simplification and compatible-mesh joins preserve the Malibu roofline, glass opening, cabin, chrome, wheels and tire contact at the identical visitor camera. The more aggressive palette experiment was rejected at SSIM 0.655539 because it changed visible finish response.",
+  "visualGatePassed": false
+}

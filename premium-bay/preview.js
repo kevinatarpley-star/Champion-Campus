@@ -4,7 +4,8 @@ import {MeshoptDecoder} from './vendor/MeshoptDecoder.js';
 
 const mobile=matchMedia('(pointer: coarse)').matches||innerWidth<700;
 const canvas=document.querySelector('#scene'),status=document.querySelector('#status'),readout=document.querySelector('#readout');
-const proofMode=new URLSearchParams(location.search).has('proof');
+const params=new URLSearchParams(location.search),proofMode=params.has('proof');
+const requestedLod=params.get('lod'),mobileLod=requestedLod==='mobile'||(requestedLod!=='full'&&mobile);
 const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:proofMode});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.15:1.55));
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.outputColorSpace=T.SRGBColorSpace;
@@ -28,7 +29,7 @@ for(const [x,z,power] of [[-21,-1.2,65],[-15,-1.2,42],[-21,5.2,32]]){const light
 
 const started=performance.now();
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
-const gltf=await loader.loadAsync('./assets/garage-a-bay-01.glb');
+const gltf=await loader.loadAsync(`./assets/garage-a-bay-01${mobileLod?'.mobile':''}.glb`);
 let meshes=0,triangles=0;
 gltf.scene.traverse(object=>{
   if(!object.isMesh)return;
@@ -55,7 +56,7 @@ scene.add(gltf.scene);
 const loadMs=Math.round(performance.now()-started);
 status.textContent='Preparing the first verified frame…';
 readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${loadMs} ms load`;
-window.previewMetrics={triangles:Math.round(triangles),meshes,loadMs,firstFrameMs:null,position:()=>camera.position.toArray()};
+window.previewMetrics={lod:mobileLod?'mobile':'full',triangles:Math.round(triangles),meshes,loadMs,firstFrameMs:null,position:()=>camera.position.toArray()};
 
 const keys=new Set(),direction=new T.Vector3();let pointer=null,lastX=0,lastY=0,last=performance.now();
 const keyOf=event=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[event.key]||event.key.toLowerCase());
@@ -66,4 +67,4 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addE
 document.querySelectorAll('[data-key]').forEach(button=>{button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);keys.add(button.dataset.key)});for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>keys.delete(button.dataset.key))});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let submittedFrame=false;
-function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,10.8)}renderer.render(scene,camera);if(!submittedFrame){submittedFrame=true;requestAnimationFrame(()=>{const firstFrameMs=Math.round(performance.now()-started);window.previewMetrics.firstFrameMs=firstFrameMs;readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${firstFrameMs} ms first frame`;status.textContent='Licensed 1965 Malibu prototype ready';document.body.dataset.ready='true';if(proofMode){const proof=document.createElement('img');proof.id='render-proof';proof.alt='Captured first frame from the interactive premium bay renderer';proof.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1';proof.src=canvas.toDataURL('image/jpeg',.92);document.body.prepend(proof);document.body.dataset.proof='captured'}})}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,10.8)}renderer.render(scene,camera);if(!submittedFrame){submittedFrame=true;requestAnimationFrame(()=>{const firstFrameMs=Math.round(performance.now()-started);window.previewMetrics.firstFrameMs=firstFrameMs;readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${firstFrameMs} ms first frame · ${mobileLod?'mobile':'full'} LOD`;status.textContent='Licensed 1965 Malibu prototype ready';document.body.dataset.ready='true';document.body.dataset.lod=mobileLod?'mobile':'full';if(proofMode){const proof=document.createElement('img');proof.id='render-proof';proof.alt='Captured first frame from the interactive premium bay renderer';proof.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1';proof.src=canvas.toDataURL('image/jpeg',.92);document.body.prepend(proof);document.body.dataset.proof='captured'}})}requestAnimationFrame(frame)}requestAnimationFrame(frame);

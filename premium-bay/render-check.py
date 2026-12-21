@@ -6,14 +6,16 @@ the actual interactive WebGL view.
 from pathlib import Path
 from mathutils import Vector
 import bpy
+import sys
 
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
-MODEL = ROOT / "assets" / "garage-a-bay-01.raw.glb"
+args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
+MODEL = Path(args[0]).resolve() if args else ROOT / "assets" / "garage-a-bay-01.raw.glb"
 if not MODEL.exists():
-    raise SystemExit("Run build.py first. The CPU quality gate uses the uncompressed intermediate.")
-OUTPUT = ROOT / "qa" / "bay-01-material-check.jpg"
+    raise SystemExit(f"Quality-gate model not found: {MODEL}")
+OUTPUT = Path(args[1]).resolve() if len(args) > 1 else ROOT / "qa" / "bay-01-material-check.jpg"
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 
 bpy.ops.wm.read_factory_settings(use_empty=True)

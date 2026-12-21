@@ -2,8 +2,7 @@
 const fs = require('node:fs');
 const crypto = require('node:crypto');
 
-const file = process.argv[2];
-if (!file) throw new Error('Usage: node premium-bay/audit-glb.cjs MODEL.glb');
+function auditGlb(file) {
 const bytes = fs.readFileSync(file);
 if (bytes.toString('ascii', 0, 4) !== 'glTF') throw new Error('Not a binary glTF');
 const jsonLength = bytes.readUInt32LE(12);
@@ -59,4 +58,12 @@ const report = {
     size: bounds.max.map((value, axis) => Number((value - bounds.min[axis]).toFixed(4))),
   },
 };
-console.log(JSON.stringify(report, null, 2));
+return report;
+}
+
+module.exports = {auditGlb};
+if (require.main === module) {
+  const file = process.argv[2];
+  if (!file) throw new Error('Usage: node premium-bay/audit-glb.cjs MODEL.glb');
+  console.log(JSON.stringify(auditGlb(file), null, 2));
+}
