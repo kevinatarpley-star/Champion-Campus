@@ -10,8 +10,9 @@ if len(args) != 2:
 source, output = map(lambda value: Path(value).resolve(), args)
 bpy.ops.import_scene.gltf(filepath=str(source))
 
-# Remove only the old luminous ceiling faces inside the isolated hero bay. The
-# surrounding garage mesh, signs and Malibu lamps remain unchanged.
+# Remove the old luminous ceiling faces across the complete visitor sightline:
+# Bay 01 plus the adjacent background bay visible from the locked camera. The
+# surrounding garage shell, signs and Malibu lamps remain unchanged.
 removed = 0
 for obj in [item for item in bpy.context.scene.objects if item.type == "MESH"]:
     if not any(material and material.name.startswith("LED ") for material in obj.data.materials):
@@ -22,7 +23,7 @@ for obj in [item for item in bpy.context.scene.objects if item.type == "MESH"]:
     for face in mesh.faces:
         material = obj.data.materials[face.material_index] if face.material_index < len(obj.data.materials) else None
         center = obj.matrix_world @ face.calc_center_median()
-        if material and material.name.startswith("LED ") and -24.6 < center.x < -17.0 and -10.5 < center.y < 2.7 and center.z > 5.0:
+        if material and material.name.startswith("LED ") and -24.8 < center.x < -11.4 and -10.7 < center.y < 3.0 and center.z > 5.0:
             doomed.append(face)
     removed += len(doomed)
     if doomed:
@@ -63,7 +64,7 @@ def box(name, location, dimensions, mat, bevel=.012):
     if bevel:
         modifier = obj.modifiers.new("Fabricated edge", "BEVEL")
         modifier.width = bevel
-        modifier.segments = 3
+        modifier.segments = 2
         bpy.context.view_layer.objects.active = obj
         bpy.ops.object.modifier_apply(modifier=modifier.name)
     obj.data.materials.append(mat)
@@ -84,7 +85,7 @@ def cylinder(name, location, radius, depth, mat, vertices=16):
 
 
 fixture_count = 0
-for row_x in (-23.25, -20.75, -18.25):
+for row_x in (-23.25, -20.75, -18.25, -15.75, -13.25):
     for center_y in (-7.10, -2.75):
         fixture_count += 1
         prefix = f"Bay 01 suspended practical {fixture_count:02d}"
@@ -95,7 +96,7 @@ for row_x in (-23.25, -20.75, -18.25):
             box(f"{prefix} end cap", (row_x, end_y, 5.765), (.285, .07, .16), housing_mat, .016)
         for hanger_y in (center_y - .84, center_y + .84):
             cylinder(f"{prefix} cable", (row_x, hanger_y, 6.20), .008, .78, cable_mat, 12)
-            cylinder(f"{prefix} ceiling rose", (row_x, hanger_y, 6.595), .047, .035, housing_mat, 20)
+            cylinder(f"{prefix} ceiling rose", (row_x, hanger_y, 6.595), .047, .035, housing_mat, 16)
 
 bpy.ops.export_scene.gltf(
     filepath=str(output),
