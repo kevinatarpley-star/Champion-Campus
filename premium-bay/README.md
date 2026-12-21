@@ -13,6 +13,7 @@ gltf-transform copy premium-bay/assets/chevrolet-65-malibu.source.glb /tmp/chevr
 blender -b --factory-startup -P premium-bay/build.py -- /path/to/Champion-Garage-A.glb /tmp/chevrolet-65-malibu.decoded.glb
 npm --prefix premium-bay ci
 npm --prefix premium-bay run fixtures
+npm --prefix premium-bay run hero
 npm --prefix premium-bay run optimize
 npm --prefix premium-bay run optimize:mobile
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
@@ -22,8 +23,8 @@ npm --prefix premium-bay run verify:lod
 blender -b --factory-startup -t 7 -P premium-bay/render-check.py
 gltf-transform copy premium-bay/assets/garage-a-bay-01.glb /tmp/garage-a-bay-01.raw.glb
 gltf-transform copy premium-bay/assets/garage-a-bay-01.mobile.glb /tmp/garage-a-bay-01.mobile.raw.glb
-blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.raw.glb premium-bay/qa/bay-01-fixtures.jpg
-blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-fixtures-mobile.jpg
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.raw.glb premium-bay/qa/bay-01-hero.jpg
+blender -b --factory-startup -t 7 -P premium-bay/render-check.py -- /tmp/garage-a-bay-01.mobile.raw.glb premium-bay/qa/bay-01-hero-mobile.jpg
 python3 -m http.server 8765
 ```
 
@@ -51,10 +52,16 @@ The current isolated replacement candidate is Joko_P's CC BY 4.0 1965 Chevrolet 
 
 ### Mobile LOD
 
-Touch devices and viewports below 700 pixels load `garage-a-bay-01.mobile.glb`; `?lod=full` and `?lod=mobile` provide deterministic QA overrides. The safe mobile build preserves the complete reviewed material set while simplifying geometry and joining compatible meshes. After the fixture rebuild, it is 1,704,624 bytes and 152,636 triangles versus 1,891,452 bytes and 194,066 triangles for the full build. Both stay at 27 mesh objects and 66 draw primitives after compatible-material joins. The repeatable identical-camera render scored SSIM 0.983657 against the full build and retained the Malibu roofline, cabin opening, lift hardware, rolling toolbox and oil drain. `verify-lod.cjs` locks the accepted asset and render hashes and cannot mark the full visual gate passed.
+Touch devices and viewports below 700 pixels load `garage-a-bay-01.mobile.glb`; `?lod=full` and `?lod=mobile` provide deterministic QA overrides. The safe mobile build preserves the complete reviewed material set while simplifying geometry and joining compatible meshes. After the hero-finish pass, it is 1,882,424 bytes and 162,470 triangles versus 2,071,660 bytes and 204,844 triangles for the full build. Both stay at 33 mesh objects and 72 draw primitives after compatible-material joins. The repeatable identical-camera render scored SSIM 0.979116 against the full build and retained the front-facing Malibu, baked contact shading, trench drain, lift hardware, rolling toolbox and oil drain. `verify-lod.cjs` locks the accepted asset and render hashes and cannot mark the full visual gate passed.
 
 ### Original hero-bay fixtures
 
 `upgrade-fixtures.py` rebuilds the visible two-post lift, 54-inch rolling toolbox and 65 L rolling oil drain at measured shop scale. The lift includes beveled powder-coated posts, base plates and anchors, carriages, lock teeth, telescoping arms and rubber pads, hydraulic rams, pulleys, equalization cable, hose, power unit, reservoir and overhead limit bar. The toolbox adds inset drawers, pulls, casters and a rubber top. The drain adds a tank, chrome tube, funnel, hose, handle and rolling base. All geometry and marks in this fixture pass are original Champion University work; no paid asset or generation credit was used.
 
 The new identical-camera panel confirms a visible improvement over the prior placeholder equipment, but it is only a partial pass. The architecture still lacks baked AO, material microdetail and convincing localized reflections, and the complete bay remains below the cinematic reference. Keep it on the isolated branch.
+
+### Hero finish and baked contact depth
+
+`finish-hero.py` turns the licensed Malibu toward the visitor without changing its authored scale, replaces the bright-green finish with deep Champion red clearcoat, adds a modeled compressed-air main, isolation valve, retractable hose reel and service hose, and fabricates a grated trench drain across the bay entrance. It then performs a real 512 × 512 Cycles AO bake against the complete scene and converts the result into a transparent floor contact decal embedded in the GLB. This adds tire, lift-anchor and equipment contact without a runtime AO pass or another external texture request.
+
+The identical camera is visibly stronger than the rear-facing green iteration and closer to the cinematic composition. It still fails the complete visual gate because the inherited shell and broad wall/floor materials lack the reference's architectural precision and reflection depth. Interactive-canvas output and physical-phone performance remain unverified.

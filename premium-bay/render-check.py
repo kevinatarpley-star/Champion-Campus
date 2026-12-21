@@ -23,7 +23,7 @@ bpy.ops.import_scene.gltf(filepath=str(MODEL), merge_vertices=False)
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 12
+scene.cycles.samples = 32
 scene.cycles.use_denoising = False
 scene.cycles.max_bounces = 3
 scene.cycles.diffuse_bounces = 1
@@ -68,7 +68,7 @@ for material in bpy.data.materials:
         tex.extension = "REPEAT"
         links.new(tex.outputs["Color"], shader.inputs["Roughness"])
         shader.inputs["Metallic"].default_value = 0.04
-    elif material.name.startswith("Car paint"):
+    elif material.name.startswith("Car paint") or material.name == "Car_Paint":
         shader.inputs["Roughness"].default_value = 0.16
         shader.inputs["Metallic"].default_value = 0.54
         shader.inputs["Coat Weight"].default_value = 0.84

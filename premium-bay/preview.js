@@ -45,6 +45,7 @@ gltf.scene.traverse(object=>{
     if(material.name==='Car_Paint'){material.roughness=.17;material.metalness=.46;material.envMapIntensity=1.55}
     if(material.name.includes('Chrome')){material.roughness=.13;material.metalness=.96;material.envMapIntensity=1.7}
     if(material.name.startsWith('Tires')){material.roughness=.88;material.metalness=0;material.envMapIntensity=.35}
+    if(material.name==='Baked Bay 01 contact AO'){object.castShadow=false;object.receiveShadow=false;material.transparent=true;material.depthWrite=false;material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1}
     if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=.38;material.roughness=.045;material.metalness=.04;material.envMapIntensity=1.15;material.depthWrite=false}
     if(material.name.includes('alloy')){material.metalness=.92;material.roughness=.17}
     if(material.name.startsWith('Finish d91b2a')){material.metalness=.48;material.roughness=.22}
