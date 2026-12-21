@@ -19,14 +19,14 @@ const browser = await puppeteer.launch({
   ],
 });
 
-async function capture(name, viewport) {
+async function capture(id, lod, viewport, probe = 'bay-01') {
   const page = await browser.newPage();
   await page.setViewport(viewport);
   const messages = [];
   page.on('console', message => {
     if (message.type() === 'error' || message.type() === 'warn') messages.push(`${message.type()}: ${message.text()}`);
   });
-  const url = `http://127.0.0.1:8765/premium-bay/?proof&lod=${name}`;
+  const url = `http://127.0.0.1:8765/premium-bay/?proof&lod=${lod}${probe === 'legacy-hall' ? '&probe=legacy' : ''}`;
   await page.goto(url, {waitUntil: 'networkidle0', timeout: 60_000});
   await page.waitForFunction(() => document.body.dataset.proof === 'captured', {timeout: 180_000});
 
@@ -38,8 +38,8 @@ async function capture(name, viewport) {
   const after = await page.evaluate(() => window.previewMetrics.position());
   const keyboardDelta = Math.hypot(...after.map((value, index) => value - before[index]));
   const proof = await page.$('#render-proof');
-  if (!proof) throw new Error(`${name} proof image is missing`);
-  const screenshot = path.join(qa, `interactive-reflection-${name}.jpg`);
+  if (!proof) throw new Error(`${id} proof image is missing`);
+  const screenshot = path.join(qa, `interactive-reflection-${id}.jpg`);
   await proof.screenshot({path: screenshot, type: 'jpeg', quality: 94});
   const result = await page.evaluate(() => ({
     metrics: {...window.previewMetrics, position: window.previewMetrics.position()},
@@ -49,23 +49,26 @@ async function capture(name, viewport) {
   result.keyboardDelta = keyboardDelta;
   result.consoleMessages = messages;
   result.screenshotBytes = fs.statSync(screenshot).size;
-  if (result.metrics.probe !== 'bay-01' || result.dataset.proof !== 'captured') throw new Error(`${name} did not capture the Bay 01 probe`);
-  if (keyboardDelta < 0.1) throw new Error(`${name} keyboard walk did not move the camera`);
-  if (result.screenshotBytes < 30_000) throw new Error(`${name} screenshot is unexpectedly small`);
+  if (result.metrics.probe !== probe || result.dataset.proof !== 'captured') throw new Error(`${id} did not capture the requested probe`);
+  if (keyboardDelta < 0.1) throw new Error(`${id} keyboard walk did not move the camera`);
+  if (result.screenshotBytes < 30_000) throw new Error(`${id} screenshot is unexpectedly small`);
+  if (messages.length) throw new Error(`${id} reported browser-console errors: ${messages.join('; ')}`);
   await page.close();
   return result;
 }
 
 try {
-  const full = await capture('full', {width: 720, height: 467, deviceScaleFactor: 1});
-  const mobile = await capture('mobile', {width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
+  const legacy = await capture('legacy', 'full', {width: 720, height: 467, deviceScaleFactor: 1}, 'legacy-hall');
+  const full = await capture('full', 'full', {width: 720, height: 467, deviceScaleFactor: 1});
+  const mobile = await capture('mobile', 'mobile', {width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true});
   fs.writeFileSync(path.join(qa, 'interactive-proof.json'), `${JSON.stringify({
     capturedAt: new Date().toISOString(),
+    legacy,
     full,
     mobile,
     visualGatePassed: false,
   }, null, 2)}\n`);
-  console.log(JSON.stringify({full, mobile}, null, 2));
+  console.log(JSON.stringify({legacy, full, mobile}, null, 2));
 } finally {
   await browser.close();
 }
