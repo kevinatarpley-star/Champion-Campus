@@ -20,6 +20,7 @@ const browser = await puppeteer.launch({
 });
 
 async function capture(id, lod, viewport, probe = 'bay-01') {
+  // Preserve the reviewed camera label with each immutable WebGL proof.
   const page = await browser.newPage();
   await page.setViewport(viewport);
   const messages = [];
