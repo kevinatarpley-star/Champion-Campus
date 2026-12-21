@@ -10,7 +10,7 @@ const legacyProbe=params.get('probe')==='legacy';
 const legacyPresentation=params.get('presentation')==='legacy';
 const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:proofMode});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.15:1.55));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=legacyPresentation?1.08:1.15;renderer.outputColorSpace=T.SRGBColorSpace;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=legacyPresentation?1.08:1.22;renderer.outputColorSpace=T.SRGBColorSpace;
 const started=performance.now();
 const scene=new T.Scene();scene.background=new T.Color(legacyPresentation?0x111c25:0x09141c);scene.fog=new T.Fog(scene.background,34,72);
 const camera=new T.PerspectiveCamera(mobile?82:58,innerWidth/innerHeight,.08,90);camera.position.set(legacyPresentation?-18.92:(mobileLod?-21:-19.7),legacyPresentation?1.44:1.54,legacyPresentation?10.95:(mobileLod?11.15:9.45));camera.rotation.order='YXZ';
@@ -28,7 +28,7 @@ for(const texture of [blockHeight,floorRough]){texture.wrapS=texture.wrapT=T.Rep
 blockHeight.repeat.set(4,2);floorRough.repeat.set(6,6);
 environmentSource.mapping=T.EquirectangularReflectionMapping;environmentSource.colorSpace=T.SRGBColorSpace;
 const probeStarted=performance.now(),pmrem=new T.PMREMGenerator(renderer);pmrem.compileEquirectangularShader();
-const environmentTarget=pmrem.fromEquirectangular(environmentSource);scene.environment=environmentTarget.texture;scene.environmentIntensity=legacyPresentation?1.08:.92;
+const environmentTarget=pmrem.fromEquirectangular(environmentSource);scene.environment=environmentTarget.texture;scene.environmentIntensity=legacyPresentation?1.08:1.04;
 environmentSource.dispose();pmrem.dispose();
 const probeMs=Math.round(performance.now()-probeStarted);
 
@@ -37,11 +37,12 @@ if(legacyPresentation){
   const sun=new T.DirectionalLight(0xffd8a8,2.7);sun.position.set(-30,14,12);sun.target.position.set(-20,0,-2);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:75});sun.shadow.normalBias=.035;
   for(const [x,z,power] of [[-21,-1.2,65],[-15,-1.2,42],[-21,5.2,32]]){const light=new T.PointLight(0xffe7c5,power,14,2);light.position.set(x,5.7,z);scene.add(light)}
 }else{
-  scene.add(new T.HemisphereLight(0xaec8dd,0x352d25,1.18));
-  const daylight=new T.DirectionalLight(0xbdd9ef,1.75);daylight.position.set(-31,12,14);daylight.target.position.set(-21,1.1,1.9);scene.add(daylight,daylight.target);
-  const practicals=[[-20.9,5.95,5.0,-20.9,.6,4.2,260],[-20.9,5.95,.6,-20.9,.4,.2,225],[-17.0,5.7,1.0,-18.3,.7,1.0,115]];
+  scene.add(new T.HemisphereLight(0xc5d9e8,0x40372e,1.42));
+  const daylight=new T.DirectionalLight(0xcfe5f3,2.12);daylight.position.set(-31,12,14);daylight.target.position.set(-21,1.1,1.9);scene.add(daylight,daylight.target);
+  const practicals=[[-20.9,5.95,5.0,-20.9,.6,4.2,230],[-20.9,5.95,.6,-20.9,.4,.2,200],[-17.0,5.7,1.0,-18.3,.7,1.0,105]];
   practicals.forEach(([x,y,z,tx,ty,tz,power],index)=>{const light=new T.SpotLight(index===2?0xffd7ac:0xffead2,power,16,.58,.78,1.8);light.position.set(x,y,z);light.target.position.set(tx,ty,tz);light.castShadow=index===0;light.shadow.mapSize.set(mobile?512:1024,mobile?512:1024);light.shadow.bias=-.00025;light.shadow.normalBias=.025;light.shadow.camera.near=.5;light.shadow.camera.far=18;scene.add(light,light.target)});
-  const benchFill=new T.PointLight(0xffc98e,22,8,2);benchFill.position.set(-20.9,2.55,-1.8);scene.add(benchFill);
+  const benchFill=new T.PointLight(0xffcf9e,38,9,2);benchFill.position.set(-20.9,2.55,-1.8);scene.add(benchFill);
+  const cabinFill=new T.PointLight(0xffd6a4,mobileLod?3:5,2.4,2);cabinFill.position.set(-21,1.08,1.76);scene.add(cabinFill);
 }
 
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
@@ -68,7 +69,7 @@ gltf.scene.traverse(object=>{
     if(material.name.includes('Chrome')){material.roughness=legacyPresentation?.13:.18;material.metalness=.96;material.envMapIntensity=legacyPresentation?1.95:1.72}
     if(material.name.startsWith('Tires')){material.roughness=.88;material.metalness=0;material.envMapIntensity=.35}
     if(material.name==='Baked Bay 01 contact AO'){object.castShadow=false;object.receiveShadow=false;material.transparent=true;material.depthWrite=false;material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1}
-    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=legacyPresentation?.38:.24;material.roughness=legacyPresentation?.045:.065;material.metalness=0;material.envMapIntensity=legacyPresentation?1.15:2.05;material.depthWrite=false;material.side=T.DoubleSide;if('transmission' in material)material.transmission=mobileLod?.32:.58;if('ior' in material)material.ior=1.52;if('thickness' in material)material.thickness=.025}
+    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=legacyPresentation?.38:.17;material.roughness=legacyPresentation?.045:.055;material.metalness=0;material.envMapIntensity=legacyPresentation?1.15:1.3;material.depthWrite=false;material.side=T.DoubleSide;if('transmission' in material)material.transmission=mobileLod?.52:.72;if('ior' in material)material.ior=1.52;if('thickness' in material)material.thickness=.022}
     if(['Black_PlasticMetal','White_PlasticMetal','Red_PlasticMetal','Mirrors'].includes(material.name)){material.roughness=Math.max(material.roughness,.42);material.envMapIntensity=.72}
     if(material.name.startsWith('LED ')){material.emissiveIntensity=legacyPresentation?1:.62}
     if(material.name==='Bay 01 opal practical diffuser'){material.emissiveIntensity=legacyPresentation?1:1.35;material.roughness=.38;material.envMapIntensity=.5}
