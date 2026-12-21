@@ -42,7 +42,20 @@ function fallback(){
  failed=true;showGallery();get('load').hidden=true;get('error').hidden=true;get('simLink').hidden=false;walk.hidden=true;
  status.textContent='3D is unavailable in this browser. Browse the campus views or try the original simulator.';
 }
-get('world').addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
+let interrupted=false;
+function offerResume(){
+ if(!interrupted||!app||busy||get('world').getContext('webgl2')?.isContextLost())return;
+ failed=false;walk.hidden=false;walk.disabled=false;
+ walk.querySelector('span').textContent='Resume 3D';
+ status.textContent='Graphics restored. Resume at lower resolution or keep browsing.';
+}
+get('world').addEventListener('webglcontextlost',e=>{
+ e.preventDefault();interrupted=true;fallback();get('simLink').focus({preventScroll:true})
+});
+get('world').addEventListener('webglcontextrestored',()=>{
+ // Let Three rebuild its internal state before enabling the button.
+ requestAnimationFrame(offerResume)
+});
 async function launch(){
  if(busy||failed)return;busy=true;walk.disabled=true;walk.querySelector('span').textContent='Loading 3D…';
  const message=document.querySelector('#load small');
@@ -56,13 +69,21 @@ async function launch(){
      for(const file of ['three.module.js','cars.js?v=6','vehicle-surfaces.js?v=6','studio.js?v=6','garages.js']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=6');
+     app=await import('./campus.js?v=7');
+   }
+   if(entry.dataset.interrupted){
+     delete entry.dataset.interrupted;
+     interrupted=true;fallback();
    }
    if(failed)return;
+   if(interrupted){
+     app.recoverGraphics();
+     interrupted=false;get('simLink').hidden=true;
+   }
    if(loaded||app.firstStop!==stops[page][0])app.openStop(stops[page][0]);
    entry.hidden=true;get('world').focus({preventScroll:true});status.textContent='';
  }catch(e){console.error(e);fallback()}
- finally{observer.disconnect();busy=false;walk.disabled=false;walk.querySelector('span').textContent='Walk in 3D'}
+ finally{observer.disconnect();busy=false;walk.disabled=false;walk.querySelector('span').textContent='Walk in 3D';if(interrupted)offerResume()}
 }
 walk.onclick=launch;
 if(location.hash==='#walk')launch();

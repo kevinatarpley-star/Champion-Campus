@@ -48,13 +48,23 @@ api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
 const compact=coarse||performance.now()-bootTime>2700;
-const prepareBatches=compact?cameraBatches(scene,camera):null;
-if(compact){
+let prepareBatches=null;
+function lightGraphics(){
+ if(prepareBatches)return;
+ prepareBatches=cameraBatches(scene,camera);
  renderer.shadowMap.enabled=false;
  if(performance.now()-bootTime>2700){pixelBudget=650000;size()}
  scene.environment=null;
  const fill=new T.HemisphereLight(0xd4e3ff,0xffe2c6,1.12);
  scene.add(fill);sunlight.intensity=1.58;if(performance.now()-bootTime>2700)playing=false;
+}
+if(compact)lightGraphics();
+// A restored WebGL context has no usable frame. Redraw the existing scene
+// at a smaller resolution, preserving the lift and turntable state.
+export function recoverGraphics(){
+ lightGraphics();
+ pixelBudget=Math.min(pixelBudget,260000);
+ playing=false;size();progress();
 }
 await step(.84,'Lighting the campus…');
 const centerline=curve.getSpacedPoints(360),ends=[];
@@ -200,7 +210,9 @@ function location(){
    else {place('Champion University',r<=17.4?'The Commons':'Gallery walk');setAction('',null)}
  }
 }
+let reduceNextDraw=false;
 function project(){
+ if(reduceNextDraw){reduceNextDraw=false;recoverGraphics()}
  const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61);
  if(fov!==camera.fov){camera.fov=fov;camera.updateProjectionMatrix()}
  scene.fog.density=mode==='aerial'?.00132:.00455;
@@ -328,6 +340,7 @@ function frame(now){
 await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
 export const firstStop=$('entry').dataset?.view || 'commons';
 openStop(firstStop);
+const drawStarted=performance.now();
 progress();project();renderer.render(scene,camera);changed=false;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
@@ -344,7 +357,9 @@ if(fence){
    }
  }finally{context.deleteSync(fence)}
 }
-if(context.isContextLost())throw new Error('Context lost while drawing the first frame');
+// Keep a recoverable module even if the initial frame lost the context.
+if(context.isContextLost())$('entry').dataset.interrupted='true';
+if(performance.now()-drawStarted>3500)reduceNextDraw=true;
 $('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
 setTimeout(hideHint,6200);
