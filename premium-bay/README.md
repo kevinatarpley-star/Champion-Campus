@@ -17,10 +17,12 @@ npm --prefix premium-bay run hero
 npm --prefix premium-bay run architecture
 npm --prefix premium-bay run optimize
 npm --prefix premium-bay run optimize:mobile
+blender -b --factory-startup -t 7 -P premium-bay/render-reflection-probe.py
 node premium-bay/audit-glb.cjs /path/to/Champion-Garage-A.glb
 node premium-bay/audit-glb.cjs premium-bay/assets/garage-a-bay-01.glb
 npm --prefix premium-bay run verify:intake
 npm --prefix premium-bay run verify:lod
+npm --prefix premium-bay run verify:reflection
 blender -b --factory-startup -t 7 -P premium-bay/render-check.py
 gltf-transform copy premium-bay/assets/garage-a-bay-01.glb /tmp/garage-a-bay-01.raw.glb
 gltf-transform copy premium-bay/assets/garage-a-bay-01.mobile.glb /tmp/garage-a-bay-01.mobile.raw.glb
@@ -72,3 +74,9 @@ The identical camera is visibly stronger than the rear-facing green iteration an
 `rebuild-architecture.py` replaces the most visible flat shell surfaces with an authored Blender pass. The west wall is one indexed running-bond mesh built at real 400 × 200 mm CMU dimensions, with recessed 12 mm mortar joints and chamfered block faces. A black cove, red aluminum reveal, clearstory sill and mullions establish architectural scale. The slab is a separate PBR surface under the existing baked contact layer and trench drain, with clean epoxy bay markings.
 
 The wall and floor each use a complete local albedo, normal, roughness and ambient-occlusion map set derived from the repository's already documented CC0 Poly Haven masonry and concrete scans. The optimized GLB exposes six normal-mapped materials and two AO/PBR-mapped materials. No external request, paid asset or generation credit is used. The sixth identical-camera panel shows a visible improvement in joint depth, wall finish, slab response and trim precision over the hero composition. It still fails the complete visual gate because convincing local reflections and the interactive-canvas proof remain unfinished, and the current CPU diagnostic is visibly noisy. Keep the architecture pass isolated until those deficiencies are resolved.
+
+### Bay-matched reflection input
+
+`render-reflection-probe.py` renders an equirectangular panorama from the Malibu's actual center against the authored Bay 01 shell and practical-light rig. All 61 vehicle meshes are hidden for the bake so the car receives the room without reflecting itself. A 1024 × 512 desktop map and 512 × 256 mobile map are local, require no runtime asset service and add 134,558 and 37,872 bytes respectively.
+
+The interactive preview converts the selected panorama to a prefiltered environment with Three.js PMREM before applying it to the PBR materials. `?probe=legacy` retains the former generic hall map for an identical-camera A/B check; `document.body.dataset.probe` and `window.previewMetrics` expose which input rendered and its preparation time. This is a material-lighting improvement, not proof that the complete bay passes. The locked manifest keeps `interactiveProofCaptured` and `visualGatePassed` false until an actual WebGL frame is captured and compared.

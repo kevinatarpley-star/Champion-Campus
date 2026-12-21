@@ -1,0 +1,11 @@
+{
+  "fullProbeSha256": "48b231fbeb27e31a6ed78bbdcaf6b6dd484a7ecfd828ccdf118e4b3c3ab0b6f0",
+  "mobileProbeSha256": "d3c9ff49dec1bf1c2599ddd3628d34f2ebaddbdfd63670e3f432eea7aee87452",
+  "fullProbeBytes": 134558,
+  "mobileProbeBytes": 37872,
+  "probePositionBlender": [-20.9, -4.24, 1.35],
+  "hiddenVehicleMeshes": 61,
+  "source": "garage-a-bay-01.architecture.raw.glb",
+  "interactiveProofCaptured": false,
+  "visualGatePassed": false
+}
