@@ -51,9 +51,10 @@ gltf.scene.traverse(object=>{
 });
 scene.add(gltf.scene);
 
-status.textContent='Licensed 1965 Malibu prototype ready';
-readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${Math.round(performance.now()-started)} ms load`;
-document.body.dataset.ready='true';window.previewMetrics={triangles:Math.round(triangles),meshes,loadMs:Math.round(performance.now()-started),position:()=>camera.position.toArray()};
+const loadMs=Math.round(performance.now()-started);
+status.textContent='Preparing the first verified frame…';
+readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${loadMs} ms load`;
+window.previewMetrics={triangles:Math.round(triangles),meshes,loadMs,firstFrameMs:null,position:()=>camera.position.toArray()};
 
 const keys=new Set(),direction=new T.Vector3();let pointer=null,lastX=0,lastY=0,last=performance.now();
 const keyOf=event=>({ArrowUp:'w',ArrowDown:'s',ArrowLeft:'a',ArrowRight:'d'}[event.key]||event.key.toLowerCase());
@@ -63,4 +64,5 @@ canvas.addEventListener('pointermove',event=>{if(event.pointerId!==pointer)retur
 for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,event=>{if(event.pointerId===pointer)pointer=null});
 document.querySelectorAll('[data-key]').forEach(button=>{button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);keys.add(button.dataset.key)});for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>keys.delete(button.dataset.key))});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
-function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,10.8)}renderer.render(scene,camera);requestAnimationFrame(frame)}requestAnimationFrame(frame);
+let submittedFrame=false;
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(new T.Vector3(0,1,0),camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,10.8)}renderer.render(scene,camera);if(!submittedFrame){submittedFrame=true;requestAnimationFrame(()=>{const firstFrameMs=Math.round(performance.now()-started);window.previewMetrics.firstFrameMs=firstFrameMs;readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${firstFrameMs} ms first frame`;status.textContent='Licensed 1965 Malibu prototype ready';document.body.dataset.ready='true'})}requestAnimationFrame(frame)}requestAnimationFrame(frame);
