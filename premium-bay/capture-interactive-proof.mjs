@@ -32,11 +32,15 @@ async function capture(id, lod, viewport, probe = 'bay-01') {
 
   const before = await page.evaluate(() => window.previewMetrics.position());
   await page.keyboard.down('KeyW');
-  await new Promise(resolve => setTimeout(resolve, 700));
+  let after = before, keyboardDelta = 0;
+  const movementDeadline = Date.now() + 6_000;
+  while (keyboardDelta < 0.1 && Date.now() < movementDeadline) {
+    await new Promise(resolve => setTimeout(resolve, 500));
+    after = await page.evaluate(() => window.previewMetrics.position());
+    keyboardDelta = Math.hypot(...after.map((value, index) => value - before[index]));
+  }
   await page.keyboard.up('KeyW');
   await new Promise(resolve => setTimeout(resolve, 150));
-  const after = await page.evaluate(() => window.previewMetrics.position());
-  const keyboardDelta = Math.hypot(...after.map((value, index) => value - before[index]));
   const proof = await page.$('#render-proof');
   if (!proof) throw new Error(`${id} proof image is missing`);
   const screenshot = path.join(qa, `interactive-reflection-${id}.jpg`);
