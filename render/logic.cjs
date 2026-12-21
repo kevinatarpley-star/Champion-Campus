@@ -147,6 +147,25 @@ for(const d of [-1,1]){
 action();tick(1);assert(spawn.y===2.52&&walkable(spawn.x,spawn.z),'on stage');
 action();tick(1);assert(spawn.z===14.3,'pool return');
 console.log('Office levels, glass, helipad, deck, stairs and stage passed');
+for(let i=0;i<32;i++){
+ const a=Math.floor(i/8)*pi/2,c=Math.cos(a),s=Math.sin(a);
+ const x=(i%8)*6-21;
+ const spot=z=>[c*x+s*z,c*z-s*x],door=lifts[i].door;
+ const doorway=spot(-33.59);
+ go(...spot(-31.23),-a);tick(1);
+ assert(threshold===lifts[i]&&!$('door').hidden&&!$('door').disabled,'approach door '+i);
+ assert(walkable(...doorway),'open clearance '+i);
+ $('door').onclick();tick(1);if(i)door.step(4,null);else tick(65);
+ assert(!door.open&&door.clearance===0&&!walkable(...doorway),'closed barrier '+i);
+ assert(lifts.filter(l=>!l.door.open).length===1,'independent door '+i);
+ go(...spot(-34.4),pi-a);tick(1);assert(threshold===lifts[i],'inside door '+i);
+ adjustDoor();if(i)door.step(4,null);else tick(65);tick(1);assert(door.clearance>4.5&&walkable(...doorway),'open inside '+i);
+ go(...doorway);tick(1);adjustDoor();assert(door.open&&$('door').disabled,'threshold lockout '+i);
+ door.open=false;door.step(.64,null);assert(door.clearance>2&&door.clearance<4.2,'intermediate door position');
+ door.step(.05,spawn);assert(door.open,'entry reverses closing door');
+ door.step(4,null);
+}
+console.log('All 32 overhead doors passed approach, collision, inside release and reversal checks');
 openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&&!parked&&!target,'V8 visitor and plinth');
 assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');

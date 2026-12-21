@@ -1,15 +1,15 @@
 import {recoveryMaterials} from './recovery.js';
-import {reflections} from './reflections.js';
+import {reflections} from './reflections.js?v=11';
 import {shopFinish} from './shop-finish.js';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js';
-import {studio,cameraBatches} from './studio.js?v=8';
+import {studio,cameraBatches} from './studio.js?v=11';
 import {environment} from './atmosphere.js';
 import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
 import {buildLandscape} from './landscape.js';
 import {buildCommons} from './commons.js?v=6';
-import {buildGarages} from './garages.js?v=9';
+import {buildGarages} from './garages.js?v=11';
 import {buildEngine} from './engine.js';
 import {buildHQ} from './headquarters.js';
 import {buildPavilion,lightWater} from './pavilion.js';
@@ -84,11 +84,19 @@ for(let j=0;j<360;j++){
  let {x,z}=centerline[j],a=Math.round((Math.atan2(z,x)+pi)*180/pi)%360;
  ends[a]=Math.hypot(x,z)
 }
+let threshold=null;
+function nearDoor(x,z){
+ const depth=Math.max(Math.abs(x),Math.abs(z));
+ if(depth<31.08||depth>36.1)return null;
+ return lifts.find(l=>l.door.near(x,z))||null
+}
 function walkable(x,z){
  if(level){
    const outside=level===3?Math.abs(x)>23.04||z< -52.62||z> -32.07:Math.abs(x)>23.16||z< -52.26||z> -33.18;
    return !outside&&!hq.obstacles[level].some(([l,b,r,t])=>x>l&&x<r&&z>b&&z<t)
  }
+ const bay=nearDoor(x,z);
+ if(bay&&bay.door.clearance<2.06&&bay.door.near(x,z,.33))return false;
  // Enter the raised platform by either side stair.
  if(Math.abs(x)<7.04&&Math.abs(z-26.03)<.21)return false;
  if(Math.abs(x)<8.44&&Math.abs(x)>=7.04&&z>26.05&&z<31.04&&(z<26.58||z>30.5))return false;
@@ -177,7 +185,7 @@ function stepOut(){
  if(c)go(c.position.x,c.position.z,c.yaw,c.pitch)
 }
 function enter(m){
- level=0;target=null;
+ level=0;target=null;threshold=null;$('door').hidden=true;
  cockpit=null;parked=null;
  workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
@@ -209,7 +217,23 @@ function v8(){go(3.18,-9.02,0,-.247)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.16;elevation=1.26;zoom=1}
 function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='chase';paceCar.visible=true}
+function adjustDoor(){
+ if(mode!=='walk'||!threshold||level)return;
+ const door=threshold.door;
+ if(door.open&&door.near(spawn.x,spawn.z,.42))return;
+ door.open=!door.open;changed=true
+}
+$('door').onclick=()=>{hideHint();adjustDoor()};
 function location(){
+ threshold=level?null:nearDoor(spawn.x,spawn.z);
+ const control=$('door');
+ control.hidden=!threshold;
+ if(threshold){
+   const door=threshold.door;
+   control.disabled=door.open&&door.near(spawn.x,spawn.z,.42);
+   const label=control.disabled?'Clear doorway':(door.open?'Close':'Open')+' door '+String(threshold.number).padStart(2,'0');
+   if(control.textContent!==label)control.textContent=label
+ }
  if(level){
    const next=level%3+1;
    place('Champion University',levelNames[level]);
@@ -318,7 +342,7 @@ function drawMap(){
 function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
 for(const [code,title,fn] of [['','The Commons',commons],['','Ride a lap',drive],
- ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],
+ ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],['','Bay doors',()=>go(-21,-31.23,0,.148)],
  ['01','Headquarters',front],['02','Leadership',()=>toFloor(1)],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
  ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
@@ -331,6 +355,7 @@ addEventListener('blur',clearInputs);
 addEventListener('keydown',e=>{
  if(!$('entry').hidden||dir.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
  let k=e.key.toLowerCase();
+ if(k==='o'&&!e.repeat)adjustDoor();
  if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat){if(parked)sit();else inspect()}if(k==='escape'&&level)front();else if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():mode==='seat'?stepOut():commons();if(k==='e'&&!e.repeat)action?.();
  if(k.startsWith('arrow')||['a','s','w','d','shift'].includes(k)){e.preventDefault();hideHint();keys.add(k)}
 });
@@ -379,6 +404,10 @@ function frame(now){
   }
   const travel=reduced?1.55:.92*elapsed;
   for(const l of lifts){
+   if(l.door.step(reduced?4:Math.min(.22,elapsed),mode==='walk'&&!level?spawn:null)){
+     changed=true;
+     if(l.door.clearance===0||l.door.clearance>4.65)renderer.shadowMap.needsUpdate=true
+   }
    const y=l.up?1.55:0,g=l.group,remainingY=y-g.position.y;
    if(remainingY===0)continue;
    if(Math.abs(remainingY)<=travel+.00001){

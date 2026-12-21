@@ -21,3 +21,7 @@ The driver’s seat is captured from WebGL in Bay 01. The headquarters, office, 
 ## V8 exhibit
 
 The red small-block is a visual display generated for this project with Runway, then optimized for the web. Treat it as a sculpture, not a mechanical reference. It is mounted on the north side of the Commons at (3.18, −10.32) in XZ. Its fixed web geometry is in exhibits/v8.bin, with three local material maps. Running `node render/pack-v8.cjs <source.glb>` requires the original single-mesh file and ImageMagick. No credentials or remote model access are required for the campus. The static export omits this on-demand exhibit. To refresh its still, open #v8 in WebGL at 1240 × 804, wait for the model to draw, hide the overlay, and capture the canvas before rotating the engine.
+
+## Sectional doors
+
+Use Campus map → Bay doors to stand at the first opening. O or the labelled door control operates the nearby door from either side. A visitor in the threshold prevents closure. The WebGL view shares two instance buffers per hall. Offline exports set staticDoors and bake the seven sections per door in their default raised position. Door panels and glass use the same rail geometry in both versions.

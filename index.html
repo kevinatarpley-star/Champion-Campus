@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0c1923">
 <title>Champion University | Walk the campus</title>
-<link rel="stylesheet" href="./campus.css">
+<link rel="stylesheet" href="./campus.css?v=11">
 <link rel="stylesheet" href="./entry.css?v=10">
 </head>
 <body>
@@ -20,7 +20,7 @@
 <div id="stick" aria-label="Drag to walk" role="group"><span id="thumb"></span></div>
 <section id="location"><span id="area">Champion University</span><strong id="place">The Commons</strong></section>
 <div id="zoom" hidden><button id="near" aria-label="Zoom in">+</button><button id="far" aria-label="Zoom out">−</button></div>
-<div id="actions"><button id="interact" hidden></button><button id="walk" hidden>Return to the Commons</button></div>
+<div id="actions"><button id="door" aria-keyshortcuts="O" hidden></button><button id="interact" hidden></button><button id="walk" hidden>Return to the Commons</button></div>
 <dialog id="directory" aria-label="Campus map">
  <div class="row"><h1>Campus map</h1><button class="close" id="close" aria-label="Close map">×</button></div>
  <canvas id="plan" width="880" height="528" aria-label="Racetrack around four garages and the central Commons"></canvas>
@@ -54,5 +54,5 @@
   <div id="tape" class="tape" role="group" aria-label="Campus views"></div>
  </div>
 </div>
-<script type="module" src="./entry.js?v=10"></script>
+<script type="module" src="./entry.js?v=11"></script>
 </body></html>

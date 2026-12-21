@@ -1,5 +1,8 @@
 // Four radial training halls. Local +Z points toward the commons. Units are meters.
-export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
+import {doorShop} from './doors.js';
+export function buildGarages(api) {
+  const {T,scene,box,cyl,label,mat,block,shadow,car}=api;
+  const buildDoors=doorShop(api);
   const result = [], pi = Math.PI;
   let seed = 528;
   const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296);
@@ -455,14 +458,9 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
   function shutter(p,x,j){
     const z=-35.849;
     // Raised, segmented sectional door, torsion tube, trolley and frame brackets.
-    box(p,x,4.714,z,5.109,.102,4.539,darkSkin);
-    for(let l=-2;l<=2;l++)box(p,x,4.635,z+l*.863,5.082,.053,.045,iron);
-    for(let k=-2;k<=2;k++){
-      box(p,x+k*.982,4.646,z+.436,.856,.047,.639,glazing);
-      box(p,x+k*.982,4.615,z+.436,.856,.018,.028,chrome);
-    }
+
     for(const d of [-1,1]){
-      box(p,x+2.21*d,4.592,z,.065,.041,4.428,iron);
+
       box(p,x+2.584*d,5.224,z-1.73,.042,1.123,.049,iron);
       box(p,x+2.62*d,1.014,-33.489,.168,.191,.083,rubber);
       box(p,x+2.621*d,1.038,-33.437,.116,.072,.026,j%3===0?accent:led);
@@ -618,9 +616,11 @@ export function buildGarages({T,scene,box,cyl,label,mat,block,shadow,car}) {
   for(let i=0;i<4;i++){
     const p=new T.Group();p.name='Garage '+'ABCD'[i];p.rotation.y=i*pi/2;scene.add(p);p.updateMatrixWorld(true);
     shell(p,i);exterior(p,i);
+    const addDoor=buildDoors(p,i*pi/2);
     for(let j=0;j<8;j++){
       const n=i*8+j+1,x=-21+6*j, bay=String(n).padStart(2,'0');
       workbench(p,x,n);lift(p,x,n);accents(p,x,j,i);shutter(p,x,j);
+      result.at(-1).door=addDoor(j,x);
       drain(p,x-1.974-rand()*.126,-38.31-rand()*.844);
       panel(p,x+rand()*.13-.065,.022,-39.154,2.52,9.4+rand()*1.38,marks,(rand()-.5)*.061,-pi/2);
       if(j<7) services(p,x+2.82,j);

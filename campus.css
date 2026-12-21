@@ -67,3 +67,5 @@ progress::-webkit-progress-bar{background:#334754}progress::-webkit-progress-val
 #zoom button{width:42px;padding:0;min-height:42px;font-size:21px}
 @media(max-width:390px){#area{display:none}#location{max-width:175px}#place{font-size:16px}}
 @media(max-width:1040px) and (min-width:801px){#hint{bottom:100px}}
+
+#door:disabled{opacity:.84;cursor:default}

@@ -26,6 +26,7 @@ async function main(){
  const factory=createCarFactory(api),cars=new Set();
  api.car=(...args)=>{const car=factory(...args);cars.add(car);return car};
  environment(api,renderer); const {curve}=buildTrack(api); const {hero}=buildCommons(api);hangout(api);
+ api.staticDoors=true;
  const lifts=buildGarages(api);
  (await import('../headquarters.js')).buildHQ(api);
  (await import('../pavilion.js')).buildPavilion(api);

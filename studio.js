@@ -71,6 +71,11 @@ export function studio(renderer) {
    const inv=root.matrixWorld.clone().invert(),groups=new Map(),dynamic=[];
    function collect(o){
      if(o!==root&&o.userData.dynamic){dynamic.push(o);return}
+     // The campus origin never moves. Keep its matrix and those of fixed
+     // scenery from updateWorldMatrix above. A live root owns its entire
+     // subtree, including the shadow that changes scale as a lift rises.
+     if(root===scene && (o===scene || o.isGroup || (o.isMesh&&!o.isSkinnedMesh&&!o.isInstancedMesh&&!o.morphTargetInfluences))
+        && !o.userData.liveInstances)o.matrixAutoUpdate=false;
      if(o.isMesh&&!o.isInstancedMesh&&!o.isSkinnedMesh&&!Array.isArray(o.material)&&o.visible){
        const key=o.geometry.uuid+o.material.uuid+':'+o.renderOrder;
        if(!groups.has(key))groups.set(key,[]);groups.get(key).push(o)
@@ -83,6 +88,9 @@ export function studio(renderer) {
      let casts=!m.isShaderMaterial&&!m.transparent&&!m.isMeshBasicMaterial&&m.opacity>.8;
      if(a.length<2){s.castShadow=casts;s.receiveShadow=true;continue}
      const out=new T.InstancedMesh(s.geometry,m,a.length);out.renderOrder=s.renderOrder;
+     // The instance buffer holds every local transform. Leave world updates
+     // enabled so this identity container still follows a moving parent.
+     out.matrixAutoUpdate=false;out.matrixWorldNeedsUpdate=true;
      for(let i=0;i<a.length;i++){out.setMatrixAt(i,new T.Matrix4().multiplyMatrices(inv,a[i].matrixWorld));a[i].removeFromParent()}
      out.castShadow=casts;out.receiveShadow=true;root.add(out);
    }
@@ -99,7 +107,7 @@ export function cameraBatches(scene,camera) {
   const batches=[],clip=new T.Matrix4(),local=new T.Matrix4(),frustum=new T.Frustum();
   const matrix=new T.Matrix4(),sphere=new T.Sphere();
   scene.traverse(mesh=>{
-    if(!mesh.isInstancedMesh||mesh.count<5||!mesh.visible||mesh.instanceColor)return;
+    if(mesh.userData.liveInstances||!mesh.isInstancedMesh||mesh.count<5||!mesh.visible||mesh.instanceColor)return;
     const g=mesh.geometry;
     if(!g.boundingSphere)g.computeBoundingSphere();
     const bounds=new Float32Array(4*mesh.count);
