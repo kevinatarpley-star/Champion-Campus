@@ -10,11 +10,11 @@ const legacyProbe=params.get('probe')==='legacy';
 const legacyPresentation=params.get('presentation')==='legacy';
 const renderer=new T.WebGLRenderer({canvas,antialias:!mobile,powerPreference:'high-performance',preserveDrawingBuffer:proofMode});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,mobile?1.15:1.55));
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=legacyPresentation?1.08:.91;renderer.outputColorSpace=T.SRGBColorSpace;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=legacyPresentation?1.08:.97;renderer.outputColorSpace=T.SRGBColorSpace;
 const started=performance.now();
 const scene=new T.Scene();scene.background=new T.Color(legacyPresentation?0x111c25:0x09141c);scene.fog=new T.Fog(scene.background,34,72);
-const camera=new T.PerspectiveCamera(mobile?66:54,innerWidth/innerHeight,.08,90);camera.position.set(legacyPresentation?-18.92:-20.9,legacyPresentation?1.44:1.56,legacyPresentation?10.95:10.35);camera.rotation.order='YXZ';
-camera.lookAt(-20.9,1.58,4.45);
+const camera=new T.PerspectiveCamera(mobile?68:58,innerWidth/innerHeight,.08,90);camera.position.set(legacyPresentation?-18.92:-21,legacyPresentation?1.44:1.54,legacyPresentation?10.95:10.75);camera.rotation.order='YXZ';
+camera.lookAt(legacyPresentation?-20.9:-21,legacyPresentation?1.75:1.42,legacyPresentation?4.24:1.72);
 
 const textureLoader=new T.TextureLoader();
 const textureStarted=performance.now();
@@ -37,8 +37,8 @@ if(legacyPresentation){
   const sun=new T.DirectionalLight(0xffd8a8,2.7);sun.position.set(-30,14,12);sun.target.position.set(-20,0,-2);scene.add(sun,sun.target);sun.castShadow=true;sun.shadow.mapSize.set(mobile?1024:1536,mobile?1024:1536);Object.assign(sun.shadow.camera,{left:-15,right:15,top:15,bottom:-15,near:1,far:75});sun.shadow.normalBias=.035;
   for(const [x,z,power] of [[-21,-1.2,65],[-15,-1.2,42],[-21,5.2,32]]){const light=new T.PointLight(0xffe7c5,power,14,2);light.position.set(x,5.7,z);scene.add(light)}
 }else{
-  scene.add(new T.HemisphereLight(0xaec8dd,0x211d1a,.68));
-  const daylight=new T.DirectionalLight(0xbdd9ef,1.15);daylight.position.set(-31,12,14);daylight.target.position.set(-20.9,1.1,2.5);scene.add(daylight,daylight.target);
+  scene.add(new T.HemisphereLight(0xaec8dd,0x211d1a,.78));
+  const daylight=new T.DirectionalLight(0xbdd9ef,1.35);daylight.position.set(-31,12,14);daylight.target.position.set(-21,1.1,1.9);scene.add(daylight,daylight.target);
   const practicals=[[-20.9,5.95,5.0,-20.9,.6,4.2,260],[-20.9,5.95,.6,-20.9,.4,.2,225],[-17.0,5.7,1.0,-18.3,.7,1.0,115]];
   practicals.forEach(([x,y,z,tx,ty,tz,power],index)=>{const light=new T.SpotLight(index===2?0xffd7ac:0xffead2,power,16,.58,.78,1.8);light.position.set(x,y,z);light.target.position.set(tx,ty,tz);light.castShadow=index===0;light.shadow.mapSize.set(mobile?512:1024,mobile?512:1024);light.shadow.bias=-.00025;light.shadow.normalBias=.025;light.shadow.camera.near=.5;light.shadow.camera.far=18;scene.add(light,light.target)});
   const benchFill=new T.PointLight(0xffc98e,22,8,2);benchFill.position.set(-20.9,2.55,-1.8);scene.add(benchFill);
@@ -76,7 +76,7 @@ gltf.scene.traverse(object=>{
     material.needsUpdate=true;
   }
 });
-if(!legacyPresentation){gltf.scene.updateMatrixWorld(true);const heroPivot=new T.Group();heroPivot.name='Front-facing licensed Malibu presentation';heroPivot.position.set(-20.9,0,4.24);gltf.scene.add(heroPivot);heroPivot.updateMatrixWorld(true);heroMeshes.forEach(mesh=>heroPivot.attach(mesh));heroPivot.rotation.y=Math.PI;heroPivot.updateMatrixWorld(true)}
+if(!legacyPresentation){gltf.scene.updateMatrixWorld(true);const heroPivot=new T.Group();heroPivot.name='Front-facing licensed Malibu presentation';heroPivot.position.set(-21,0,1.94);gltf.scene.add(heroPivot);heroPivot.updateMatrixWorld(true);heroMeshes.forEach(mesh=>heroPivot.attach(mesh));heroPivot.rotation.y=Math.PI;heroPivot.updateMatrixWorld(true)}
 scene.add(gltf.scene);
 
 const initMs=Math.round(performance.now()-started);
@@ -93,4 +93,4 @@ for(const name of ['pointerup','pointercancel','lostpointercapture'])canvas.addE
 document.querySelectorAll('[data-key]').forEach(button=>{button.addEventListener('pointerdown',event=>{button.setPointerCapture(event.pointerId);keys.add(button.dataset.key)});for(const name of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(name,()=>keys.delete(button.dataset.key))});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 let submittedFrame=false;
-function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(verticalAxis,camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,10.8)}renderer.render(scene,camera);if(!submittedFrame){submittedFrame=true;requestAnimationFrame(()=>{const firstFrameMs=Math.round(performance.now()-started);window.previewMetrics.firstFrameMs=firstFrameMs;readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${firstFrameMs} ms first frame · ${mobileLod?'mobile':'full'} LOD`;status.textContent='Premium Bay 01 prototype ready';document.body.dataset.ready='true';document.body.dataset.lod=mobileLod?'mobile':'full';document.body.dataset.probe=legacyProbe?'legacy-hall':'bay-01';document.body.dataset.presentation=legacyPresentation?'legacy':'front-practical';if(proofMode){const proof=document.createElement('img');proof.id='render-proof';proof.alt='Captured first frame from the interactive premium bay renderer';proof.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1';proof.src=canvas.toDataURL('image/jpeg',.92);document.body.prepend(proof);document.body.dataset.proof='captured'}})}requestAnimationFrame(frame)}requestAnimationFrame(frame);
+function frame(now){const dt=Math.min((now-last)/1000,.05);last=now;direction.set(Number(keys.has('d'))-Number(keys.has('a')),0,Number(keys.has('s'))-Number(keys.has('w')));if(direction.lengthSq()){direction.normalize().applyAxisAngle(verticalAxis,camera.rotation.y);camera.position.addScaledVector(direction,dt*2.7);camera.position.x=T.MathUtils.clamp(camera.position.x,-23.8,-12.2);camera.position.z=T.MathUtils.clamp(camera.position.z,-8.5,11.2)}renderer.render(scene,camera);if(!submittedFrame){submittedFrame=true;requestAnimationFrame(()=>{const firstFrameMs=Math.round(performance.now()-started);window.previewMetrics.firstFrameMs=firstFrameMs;readout.textContent=`${Math.round(triangles).toLocaleString()} triangles · ${meshes} meshes · ${firstFrameMs} ms first frame · ${mobileLod?'mobile':'full'} LOD`;status.textContent='Premium Bay 01 prototype ready';document.body.dataset.ready='true';document.body.dataset.lod=mobileLod?'mobile':'full';document.body.dataset.probe=legacyProbe?'legacy-hall':'bay-01';document.body.dataset.presentation=legacyPresentation?'legacy':'front-practical';if(proofMode){const proof=document.createElement('img');proof.id='render-proof';proof.alt='Captured first frame from the interactive premium bay renderer';proof.style.cssText='position:fixed;inset:0;width:100%;height:100%;object-fit:cover;z-index:1';proof.src=canvas.toDataURL('image/jpeg',.92);document.body.prepend(proof);document.body.dataset.proof='captured'}})}requestAnimationFrame(frame)}requestAnimationFrame(frame);
