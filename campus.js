@@ -9,6 +9,7 @@ import {buildCommons} from './commons.js';
 import {buildGarages} from './garages.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
+const bootTime=performance.now();
 const renderer=new T.WebGLRenderer({canvas,antialias:true,powerPreference:'high-performance',alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
@@ -37,6 +38,14 @@ buildLandscape(api);
 const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);
 api.car(paceCar,0,0,0,0,2,0xae1123);api.shadow(paceCar,0,0,3.5,6.35,.85,.015);paceCar.visible=false;
 api.batch();
+// Reduce the GPU load on devices where geometry assembly itself is slow.
+if(performance.now()-bootTime>2700){
+ renderer.shadowMap.enabled=false;
+ renderer.setPixelRatio(Math.min(1,Math.sqrt(650000/(innerWidth*innerHeight))));
+ scene.environment=null;
+ const fill=new T.HemisphereLight(0xd4e3ff,0xffe2c6,1.12);
+ scene.add(fill);sunlight.intensity=1.58;playing=false;
+}
 await step(.84,'Lighting the campus…');
 const centerline=curve.getSpacedPoints(360),ends=[];
 for(let j=0;j<360;j++){
@@ -199,7 +208,7 @@ function walk(dt){
 let last=performance.now(),lastRender=0,wasMoving=false;
 function frame(now){
  let dt=Math.min(.08,(now-last)/1000);last=now;
- if(!dir.open&&!document.hidden){
+ if(!dir.open&&!document.hidden&&($('entry')?.hidden??true)){
   if(mode==='walk')walk(dt);
   if(mode==='lap'&&!lapPaused&&remaining>0){
    let d=Math.min(remaining,dt*speed/length);remaining-=d;lap=(lap+d)%1;changed=true
@@ -215,9 +224,28 @@ function frame(now){
  }
  requestAnimationFrame(frame)
 }
-canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();$('error').hidden=false});
-canvas.addEventListener('webglcontextrestored',()=>window.location.reload());
-progress();project();renderer.render(scene,camera);changed=false;$('load').hidden=true;
+
+
+progress();project();renderer.render(scene,camera);changed=false;
+// Wait for the first complete frame before revealing the canvas.
+const context=renderer.getContext();
+context.readPixels(Math.floor(canvas.width/2),Math.floor(canvas.height/2),1,1,context.RGBA,context.UNSIGNED_BYTE,new Uint8Array(4));
+if(context.isContextLost())throw new Error('Context lost while drawing the first frame');
+$('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
 setTimeout(hideHint,6200);
 requestAnimationFrame(frame);
+
+export function openStop(key){
+ switch(key){
+   case 'campus':sky();break;
+   case 'garage':go(-19.69,-34.17,-.215,.023);break;
+   case 'track':drive();break;
+   case 'cafe':go(-9.68,2.28,-1.882,-.075);break;
+   case 'billiards':go(9.8,-4.42,1.31,-.15);break;
+   case 'gallery':go(7.82,3.42,2.92,-.083);break;
+   default:commons();break
+ }
+ $('hint').style.opacity=key==='commons'?1:0;
+ setTimeout(hideHint,5200)
+}

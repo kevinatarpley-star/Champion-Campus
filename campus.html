@@ -7,6 +7,7 @@
 <meta name="theme-color" content="#0c1923">
 <title>Champion University | Walk the campus</title>
 <link rel="stylesheet" href="./campus.css">
+<link rel="stylesheet" href="./entry.css">
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="Champion University. Drag to look, use the joystick or arrow keys to walk."></canvas>
@@ -25,12 +26,32 @@
  <canvas id="plan" width="880" height="528" aria-label="Racetrack around four garages and the central Commons"></canvas>
  <div id="places"></div>
  <div id="bayPicker"><label for="bay">Go to a lift</label><select id="bay" aria-label="Go to a lift"></select></div>
+ <button id="galleryReturn" style="width:100%;margin-top:10px">Campus views</button>
  <a class="sim" href="./workshop.html">Original workshop simulator <span>→</span></a>
  <a class="sim" href="https://champion-university-hpgsss.subscribepage.io/?utm_source=virtual-campus&amp;utm_medium=cta" target="_blank" rel="noopener">Free DVI Playbook preview <span>↗</span></a>
 </dialog>
 <div id="load"><div class="brand"><i></i><div>CHAMPION<span>UNIVERSITY</span></div></div><progress></progress><small>Opening the Commons…</small></div>
 <div id="error" hidden><h2>3D view unavailable</h2><p>This browser couldn’t open the campus. Try a browser with WebGL enabled, or use the original workshop.</p><a href="./workshop.html">Open the workshop →</a></div>
-<script type="module">
-import('./campus.js').catch(error=>{console.error(error);document.getElementById('load').hidden=true;document.getElementById('error').hidden=false});
-</script>
+<div id="entry" aria-label="Campus photo tour">
+ <img id="photograph" src="./views/commons.jpg" alt="The Commons" fetchpriority="high" draggable="false">
+ <div class="introline">
+  <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
+  <div class="browse">
+   <button id="prev" aria-label="Previous view"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
+   <button id="next" aria-label="Next view"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
+  </div>
+ </div>
+ <div class="tourbar">
+  <div class="introfoot">
+   <div class="lead"><h1 id="stopName" aria-live="polite">The Commons</h1></div>
+   <div class="fallback">
+    <button id="walk3d"><span>Walk in 3D</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
+    <div id="status" role="status"></div>
+    <a href="./workshop.html" id="simLink" hidden>Original workshop simulator →</a>
+   </div>
+  </div>
+  <div id="tape" class="tape" role="group" aria-label="Campus views"></div>
+ </div>
+</div>
+<script type="module" src="./entry.js"></script>
 </body></html>

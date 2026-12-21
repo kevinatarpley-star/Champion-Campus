@@ -1,0 +1,50 @@
+// Rendered stops remain accessible even when WebGL isn't available.
+const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
+const stops=[['commons','The Commons'],['campus','Campus overview'],['garage','Training garage'],['gallery','Classic car gallery'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const source=k=>'./views/'+k+'.jpg';
+let page=0,touchStart,app,busy=false,failed=false;
+const buttons=stops.map(([key,title],i)=>{
+ const button=document.createElement('button'),image=new Image();
+ image.src=source(key);image.alt='';image.draggable=false;button.append(image);
+ button.title=title;button.setAttribute('aria-label',title);button.onclick=()=>show(i);
+ get('tape').append(button);return button
+});
+function show(i){
+ page=(i+stops.length)%stops.length;
+ const [key,title]=stops[page];photo.src=source(key);photo.alt=title;get('stopName').textContent=title;
+ entry.dataset.view=key;
+ buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)));
+ const row=get('tape'),b=buttons[page];
+ row.scrollTo({left:b.offsetLeft-row.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:'instant'})
+}
+show(0);
+get('prev').onclick=()=>show(page-1);get('next').onclick=()=>show(page+1);
+entry.addEventListener('touchstart',e=>{touchStart=e.target.closest('#tape')?null:e.touches[0].clientX},{passive:true});
+entry.addEventListener('touchend',e=>{if(touchStart==null)return;let d=e.changedTouches[0].clientX-touchStart;if(Math.abs(d)>48)show(page+(d<0?1:-1));touchStart=null},{passive:true});
+function showGallery(){
+ entry.hidden=false;get('directory').close();get('walk3d').focus({preventScroll:true});
+}
+addEventListener('keydown',e=>{
+ if(entry.hidden)return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();e.stopImmediatePropagation();show(page+(e.key==='ArrowRight'?1:-1))}
+},true);
+get('galleryReturn').onclick=showGallery;
+function fallback(){
+ failed=true;showGallery();get('load').hidden=true;get('error').hidden=true;get('simLink').hidden=false;walk.hidden=true;
+ status.textContent='3D is unavailable in this browser. Browse the campus views or try the original simulator.';
+}
+get('world').addEventListener('webglcontextlost',e=>{e.preventDefault();fallback()});
+async function launch(){
+ if(busy||failed)return;busy=true;walk.disabled=true;walk.querySelector('span').textContent='Loading 3D…';
+ const message=document.querySelector('#load small');
+ const observer=new MutationObserver(()=>{if(!failed)status.textContent=message.textContent});
+ observer.observe(message,{subtree:true,childList:true,characterData:true});
+ try{
+   app=app||await import('./campus.js');
+   if(failed)return;
+   app.openStop(stops[page][0]);entry.hidden=true;get('world').focus({preventScroll:true});status.textContent='';
+ }catch(e){console.error(e);fallback()}
+ finally{observer.disconnect();busy=false;walk.disabled=false;walk.querySelector('span').textContent='Walk in 3D'}
+}
+walk.onclick=launch;
+if(location.hash==='#walk')launch();
