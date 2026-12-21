@@ -1,9 +1,9 @@
 {
-  "fullAssetSha256": "81ca180f41854ac767a4fc6dd64656166c66fe7ab1dcf25b43fdd9cf29a0b88d",
-  "mobileAssetSha256": "7a79393095a7916463dd3ad7a1cd5406d1b04c18d2e9a99f362b0fcecbfb93a2",
-  "fullRenderSha256": "394b832a25ccd4e14d9d0a9e0db4e6e57277092229e132d0feb68d4766dbbaab",
-  "mobileRenderSha256": "b97e133feedca3b3ca60bb0824f28b47d6adfbeb939e24c5dc36756d6a6d7fc4",
-  "identicalCameraSsim": 0.962469,
-  "visualReview": "The mobile architecture build preserves the full-scale Malibu, deep-red paint, lift and service equipment, baked contact AO, modeled 400 x 200 mm CMU relief, clearstory framing, cove/reveal details and the complete reviewed PBR material set at the identical visitor camera. Geometry simplification plus 256-pixel mobile wall/floor maps reduce 212,854 triangles to 170,216 and 2,389,796 bytes to 2,052,232. The authored shell is cleaner and more credible than the inherited flat wall and slab, but the complete bay still does not match the cinematic reference.",
+  "fullAssetSha256": "613ede0a1ff770e5938310fb69448a2d1834fecb2d125a0fafa11e3eaf103b11",
+  "mobileAssetSha256": "531d194ec1f3d480eb8a9620f7866a8801280e1e80042a2fbb986dd4acc48099",
+  "fullRenderSha256": "9552b5329f00ea96d50089d58c0c602e7921641a424cf043f08c9dc73057fa49",
+  "mobileRenderSha256": "62c4eff39fddbe7f2d4c7f20ee9b1b6a41c5bb4a0f5f9632773402178e3b8f74",
+  "identicalCameraSsim": 0.963002,
+  "visualReview": "The mobile lighting build preserves the full-scale Malibu, deep-red finish, lift and service equipment, baked contact AO, modeled masonry and six new suspended practical fixtures at the identical visitor camera. Its 256-pixel mobile wall/floor maps and silhouette-safe geometry reduction lower 222,968 triangles to 179,240 and 2,494,104 bytes to 2,151,856 while retaining all 82 reviewed materials and 34 images. Modeled housings, reflectors, diffusers, end caps and suspension hardware read more credibly than the removed flat ceiling strips, but the complete bay still does not match the cinematic reference.",
   "visualGatePassed": false
 }

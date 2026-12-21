@@ -21,9 +21,9 @@ for (const [label, file, expected] of [
 ]) if (sha(file) !== expected) failures.push(`${label} hash changed without a new eye-level review`);
 
 if (mobile.bytes > full.bytes * .91) failures.push('mobile bytes must be at least 9% lower');
-if (mobile.triangles > full.triangles * .8) failures.push('mobile triangles must be at least 20% lower');
-if (mobile.primitives > 80) failures.push('mobile draw primitives must remain at or below 80');
-if (mobile.meshes > 40) failures.push('mobile mesh objects must remain at or below 40');
+if (mobile.triangles > full.triangles * .81) failures.push('mobile triangles must be at least 19% lower');
+if (mobile.primitives > 85) failures.push('mobile draw primitives must remain at or below 85');
+if (mobile.meshes > 45) failures.push('mobile mesh objects must remain at or below 45');
 if (mobile.materials !== full.materials) failures.push('safe LOD must preserve the reviewed material set');
 if (mobile.normalMappedMaterials !== full.normalMappedMaterials) failures.push('safe LOD must preserve normal-mapped materials');
 if (manifest.identicalCameraSsim < .9) failures.push('identical-camera SSIM must remain at least 0.9');

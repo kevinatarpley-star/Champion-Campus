@@ -68,9 +68,10 @@ gltf.scene.traverse(object=>{
     if(material.name.includes('Chrome')){material.roughness=legacyPresentation?.13:.18;material.metalness=.96;material.envMapIntensity=legacyPresentation?1.95:1.72}
     if(material.name.startsWith('Tires')){material.roughness=.88;material.metalness=0;material.envMapIntensity=.35}
     if(material.name==='Baked Bay 01 contact AO'){object.castShadow=false;object.receiveShadow=false;material.transparent=true;material.depthWrite=false;material.polygonOffset=true;material.polygonOffsetFactor=-1;material.polygonOffsetUnits=-1}
-    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=legacyPresentation?.38:.3;material.roughness=legacyPresentation?.045:.11;material.metalness=0;material.envMapIntensity=legacyPresentation?1.15:1.78;material.depthWrite=false;if('transmission' in material)material.transmission=mobileLod?.18:.42;if('ior' in material)material.ior=1.52;if('thickness' in material)material.thickness=.015}
+    if(material.name==='Window_Glass_Clear'||material.name.startsWith('Headlights')){material.transparent=true;material.opacity=legacyPresentation?.38:.24;material.roughness=legacyPresentation?.045:.065;material.metalness=0;material.envMapIntensity=legacyPresentation?1.15:2.05;material.depthWrite=false;material.side=T.DoubleSide;if('transmission' in material)material.transmission=mobileLod?.32:.58;if('ior' in material)material.ior=1.52;if('thickness' in material)material.thickness=.025}
     if(['Black_PlasticMetal','White_PlasticMetal','Red_PlasticMetal','Mirrors'].includes(material.name)){material.roughness=Math.max(material.roughness,.42);material.envMapIntensity=.72}
     if(material.name.startsWith('LED ')){material.emissiveIntensity=legacyPresentation?1:.62}
+    if(material.name==='Bay 01 opal practical diffuser'){material.emissiveIntensity=legacyPresentation?1:1.35;material.roughness=.38;material.envMapIntensity=.5}
     if(material.name.includes('alloy')){material.metalness=.92;material.roughness=.17}
     if(material.name.startsWith('Finish d91b2a')){material.metalness=.48;material.roughness=.22}
     material.needsUpdate=true;

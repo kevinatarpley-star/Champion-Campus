@@ -1,0 +1,41 @@
+name: Apply premium bay generated assets
+
+on:
+  push:
+    branches:
+      - visual/premium-bay-pbr
+    paths:
+      - premium-bay/asset-patches/**
+      - .github/workflows/premium-bay-asset-patch.yml
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: visual/premium-bay-pbr
+          fetch-depth: 0
+      - name: Reconstruct verified generated assets
+        run: |
+          cat premium-bay/asset-patches/premium-lighting.patch.zst.part-* > /tmp/premium-lighting.patch.zst
+          zstd -d /tmp/premium-lighting.patch.zst -o /tmp/premium-lighting.patch
+          git apply --binary /tmp/premium-lighting.patch
+          echo "613ede0a1ff770e5938310fb69448a2d1834fecb2d125a0fafa11e3eaf103b11  premium-bay/assets/garage-a-bay-01.glb" | sha256sum --check
+          echo "531d194ec1f3d480eb8a9620f7866a8801280e1e80042a2fbb986dd4acc48099  premium-bay/assets/garage-a-bay-01.mobile.glb" | sha256sum --check
+          echo "591ab5767fde9d339be98b8d61c9f39fd3833e9ba8eb30aa85be062613b863f3  premium-bay/materials/bay-01-reflection.jpg" | sha256sum --check
+          echo "595db76405992f4f074e76d098f77a184ec9c7f712ae4d7829b2b04b49aa86b3  premium-bay/materials/bay-01-reflection-mobile.jpg" | sha256sum --check
+          echo "9552b5329f00ea96d50089d58c0c602e7921641a424cf043f08c9dc73057fa49  premium-bay/qa/bay-01-architecture.jpg" | sha256sum --check
+          echo "62c4eff39fddbe7f2d4c7f20ee9b1b6a41c5bb4a0f5f9632773402178e3b8f74  premium-bay/qa/bay-01-architecture-mobile.jpg" | sha256sum --check
+      - name: Commit exact generated assets
+        run: |
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add premium-bay/assets/garage-a-bay-01.glb premium-bay/assets/garage-a-bay-01.mobile.glb premium-bay/materials/bay-01-reflection.jpg premium-bay/materials/bay-01-reflection-mobile.jpg premium-bay/qa/bay-01-architecture.jpg premium-bay/qa/bay-01-architecture-mobile.jpg
+          git rm -r premium-bay/asset-patches .github/workflows/premium-bay-asset-patch.yml
+          git commit -m "Install modeled premium bay lighting assets"
+          git push origin HEAD:visual/premium-bay-pbr

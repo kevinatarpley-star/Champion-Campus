@@ -11,7 +11,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parent
 args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
-MODEL = Path(args[0]).resolve() if args else ROOT / "assets" / "garage-a-bay-01.architecture.raw.glb"
+MODEL = Path(args[0]).resolve() if args else ROOT / "assets" / "garage-a-bay-01.lighting.raw.glb"
 OUTPUT = Path(args[1]).resolve() if len(args) > 1 else ROOT / "materials" / "bay-01-reflection.jpg"
 OUTPUT.parent.mkdir(parents=True, exist_ok=True)
 
@@ -38,7 +38,7 @@ for obj in bpy.data.objects:
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 24
+scene.cycles.samples = 8
 scene.cycles.use_denoising = False
 scene.cycles.max_bounces = 3
 scene.cycles.diffuse_bounces = 1
