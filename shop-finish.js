@@ -52,15 +52,15 @@ export function shopFinish({T, scene}, onUpdate = () => {}) {
       for (const m of floors) {
         m.map?.dispose();
         m.map = tile(tex,20,20/2.4);
-        m.color.setHex(0xecf0f1);
-        m.metalness = .035;
+        m.color.setHex(0xd2d6d9);
+        m.metalness = .04;
         m.needsUpdate = true;
       }
     }),
     load('floor-rough',false,tex => {
       for (const m of floors) {
         m.roughnessMap = tile(tex,20,20/2.4);
-        m.roughness = .79;
+        m.roughness = .7;
         m.needsUpdate = true;
       }
     }),
@@ -70,7 +70,7 @@ export function shopFinish({T, scene}, onUpdate = () => {}) {
         m.map = tile(tex,u,v);
         if (m.bumpMap === original) m.bumpMap = m.map;
         original.dispose();
-        m.color.setHex(0x213c53);
+        m.color.setHex(0x1b2a3a);
         m.roughness = .75;
         m.metalness = .025;
         m.needsUpdate = true;

@@ -26,8 +26,8 @@ export function environment(api,renderer) {
    for(let i=0;i<8;i++){c.fillStyle='#fff9ef';c.fillRect(i*128,120,103,11)}
  });
  env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;
- const sun=new T.DirectionalLight(0xffe0ba,2.26);
- sun.position.set(-48,50,-24);sun.castShadow=true;
+ const sun=new T.DirectionalLight(0xffd5a4,2.5);
+ sun.position.set(-52,31,-21);sun.castShadow=true;
  const n=matchMedia('(pointer:coarse)').matches?1024:1536;
  sun.shadow.mapSize.set(n,n);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:.5,far:165});
  sun.shadow.normalBias=.035;sun.shadow.bias=-.00013;sun.shadow.radius=3;

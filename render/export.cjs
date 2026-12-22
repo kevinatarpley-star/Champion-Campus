@@ -29,6 +29,7 @@ async function main(){
  api.staticDoors=true;
  const lifts=buildGarages(api);
  (await import('../headquarters.js')).buildHQ(api);
+ (await import('../academy.js')).buildAcademy(api);
  (await import('../pavilion.js')).buildPavilion(api);
  buildLandscape(api);
  // Match the precise starting pose in campus.js drive() before any time step.

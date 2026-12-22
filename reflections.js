@@ -23,7 +23,7 @@ export function reflections({T,scene}, onUpdate, workLight={value:0}) {
     // Standard shading and the physical clearcoat lobe remain intact. Reintroduce
     // local highlights even when a small GPU cannot afford a prefiltered sky map.
     const block=m.name==='Champion cinderblock';
-    m.customProgramCacheKey=()=>block?'campus-masonry-1':shiny?'campus-finish-2':'campus-matte-2';
+    m.customProgramCacheKey=()=>block?'campus-masonry-2':shiny?'campus-finish-3':'campus-matte-3';
     m.onBeforeCompile=shader=>{
       if(shiny)Object.assign(shader.uniforms,{cuHall:hall,cuSalon:salon});
       shader.uniforms.cuWorkLight=workLight;
@@ -37,15 +37,18 @@ export function reflections({T,scene}, onUpdate, workLight={value:0}) {
         float roof = smoothstep(32.45,34.9,along) * (1.0-smoothstep(52.5,53.1,along))
                    * (1.0-smoothstep(23.5,24.3,across)) * (1.0-smoothstep(5.78,6.42,roomP.y));
         float atrium = 1.0-smoothstep(16.2,18.4,length(roomP.xz));
-        // Cool overhead rows in each teaching bay and a warm halo in the sunken seating area.
+        // Warm pendant pools in each teaching bay and a warm halo in the sunken seating area.
         float bayX = abs(mod(across,6.0)-3.0);
-        float row = .5+.5*cos((along-40.5)*.877);
-        float wash = (.46+.54*row)*(.55+.45*cos((bayX-1.45)*1.6));
+        float row = .5+.5*cos((along-39.76)*1.399);
+        float wash = (.42+.58*row)*(.5+.5*cos(bayX*1.047));
+        // Classroom floors above the halls share the same warm lamps.
+        float upper = smoothstep(32.6,33.3,along) * (1.0-smoothstep(52.5,53.1,along))
+                    * (1.0-smoothstep(23.5,24.3,across)) * smoothstep(8.0,8.3,roomP.y) * (1.0-smoothstep(12.25,12.6,roomP.y));
         float dome = exp(-.12*abs(length(roomP.xz)-4.7))*atrium;
         float up = clamp(.66+.46*roomN.y,0.0,1.0);
         outgoingLight *= 1.0-.28*roof-.095*atrium;
         outgoingLight += diffuseColor.rgb*(1.0-metalnessFactor)*up*(
-            vec3(.56,.66,.79)*roof*(wash+.15) + vec3(.53,.32,.17)*dome);
+            vec3(.82,.63,.41)*roof*(wash+.15) + vec3(.53,.32,.17)*dome + vec3(.92,.7,.45)*upper);
         ${block?`
         // Light grazing across the navy CMU. Match the 4.49 m fixture spacing
         // and rear workbench task lights without adding 32 real-time lights.
@@ -55,7 +58,7 @@ export function reflections({T,scene}, onUpdate, workLight={value:0}) {
         float grazing=clamp(.26+.14*roomP.y,.2,.96);
         float bounce=mix(.42+(.29+.48*strips)*grazing,.43+.71*work,rear);
         float contact=smoothstep(0.,.49,roomP.y);
-        outgoingLight+=diffuseColor.rgb*vec3(.91,1.04,1.16)*bounce*(.32+.68*contact);
+        outgoingLight+=diffuseColor.rgb*vec3(1.2,1.0,.76)*bounce*(.32+.68*contact);
         #ifdef USE_BUMPMAP
           float joint=texture2D(bumpMap,vBumpMapUv).r;
           float groove=smoothstep(.105,.44,joint);

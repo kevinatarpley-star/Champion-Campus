@@ -4,6 +4,8 @@ export function buildGarages(api) {
   const {T,scene,box,cyl,label,mat,block,shadow,car}=api;
   const buildDoors=doorShop(api);
   const result = [], pi = Math.PI;
+  // Classroom floors or the headquarters sit on a flat deck above every hall.
+  const stacked = true;
   let seed = 528;
   const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296);
   const navy=mat(0x0c1923,.55,.15), reveal=mat(0x09131b), iron=mat(0x475661,.42,.64),
@@ -11,7 +13,9 @@ export function buildGarages(api) {
         chrome=mat(0xbdc6c9,.26,.78), rubber=mat(0x171d21,.8),
         brass=mat(0xbe9156,.41,.58), porcelain=mat(0xd1d5d1), paint=mat(0xe4dccd,.65),
         glazing=mat(0x385265,.13,.53), overhead=mat(0x5f6c74,.72,.06);
-  const led=new T.MeshBasicMaterial({color:0xfff3de}), accent=new T.MeshBasicMaterial({color:0xffc48c});
+  const led=new T.MeshBasicMaterial({color:0xffe1b0}), accent=new T.MeshBasicMaterial({color:0xffc48c});
+  const shade=mat(0x0b0e12,.48,.5), sash=mat(0x0a0d11,.44,.52);
+  const daylight=new T.MeshStandardMaterial({color:0xa8c9d8,opacity:.16,transparent:true,roughness:.08,metalness:.3,depthWrite:false,side:T.DoubleSide});
   // These maps are generated locally. Course geometry is baked into a single repeat
   // so the mortar reads at walking distance without a mesh per block.
   function canvasMap(w,h,draw) {
@@ -499,7 +503,7 @@ export function buildGarages(api) {
         box(p,24.066*d,1.565,z,.15,1.125,1.741,frame);
         panel(p,24.157*d,1.565,z,1.627,1.031,vent,d*pi/2);
       }
-      if(i!==0)for(let k of [0,1]){
+      if(!stacked)for(let k of [0,1]){
         const x=d*(11.984+k*7.993),z=-43.418;
         box(p,x,8.114,z,3.037,1.33,1.512,frame);
         box(p,x,8.809,z,3.114,.158,1.636,iron);
@@ -534,7 +538,17 @@ export function buildGarages(api) {
   const hallNames=['SERVICE & REPAIR','DIAGNOSTICS','PERFORMANCE','RESTORATION'];
   function shell(p,i) {
     box(p,0,-.079,-43,48,.164,20,finish(epoxy,8,20/6,.47));
-    wall(p,0,-52.83,47.91,7.2,.34);
+    // Rear wall: masonry to above the benches, then black-framed window lights.
+    box(p,0,1.75,-52.83,47.91,3.5,.34,finish(blocks,47.91/3.2,3.5/1.6,.84));
+    box(p,0,6.95,-52.83,47.91,.5,.34,finish(blocks,47.91/3.2,.5/1.6,.84));
+    block(p,0,-52.83,47.91,.34);
+    for(let j=0;j<=8;j++)box(p,-24+6*j,5.1,-52.83,.62,3.2,.34,finish(blocks,.62/3.2,3.2/1.6,.84));
+    for(let j=0;j<8;j++){
+      const cx=-21+6*j;
+      panel(p,cx,5.1,-52.83,5.38,3.2,daylight);
+      for(const dx of [-2.69,-.9,.9,2.69])box(p,cx+dx,5.1,-52.83,.085,3.2,.16,sash);
+      for(const y of [3.52,4.57,5.63,6.68])box(p,cx,y,-52.83,5.38,.085,.16,sash);
+    }
     for(const d of [-1,1]){
       wall(p,d*23.834,-42.99,.332,7.2,19.94);
       box(p,d*23.64,.167,-43,.072,.319,19.6,rubber);
@@ -554,11 +568,9 @@ export function buildGarages(api) {
     box(p,0,.145,-52.632,47.56,.278,.073,rubber);
     box(p,0,3.159,-52.63,47.56,.121,.079,enamel);
     box(p,0,3.297,-52.63,47.56,.03,.079,porcelain);
-    box(p,0,5.012,-52.594,47.56,1.741,.138,frame);
-    for(let j=0;j<24;j++)box(p,-23+j*2,5.02,-52.517,1.891,1.522,.051,glazing);
-    if(i===0)box(p,0,7.391,-43,48.01,.336,20.03,iron);
+    if(stacked)box(p,0,7.391,-43,48.01,.336,20.03,iron);
     // Three sawtooth roof sections with high-level glazing.
-    if(i!==0)for(let j=0;j<3;j++){
+    if(!stacked)for(let j=0;j<3;j++){
       const z=-33-j*6.67;
       const roof=box(p,0,7.812,z-3.328,48.39,.178,6.89,iron);
       roof.rotation.x=-Math.atan2(1.324,6.67);
@@ -609,8 +621,8 @@ export function buildGarages(api) {
     box(p,-7.513,6.677,-31.902,.058,1.165,.065,enamel);
     label(p,'ABCD'[i],-8.972,6.686,-31.88,1.233,1.296);
     label(p,i===0?'CHAMPION UNIVERSITY':hallNames[i],1.372,6.667,-31.881,i===0?14.92:12.3,1.147);
-    label(p,'CHAMPION UNIVERSITY',0,5.148,-53.04,17.754,1.282,pi);
-    box(p,0,4.057,-53.04,17.73,.093,.035,enamel);
+    label(p,'CHAMPION UNIVERSITY',0,1.95,-53.04,17.754,1.282,pi);
+    box(p,0,.95,-53.04,17.73,.093,.035,enamel);
   }
 
   for(let i=0;i<4;i++){
@@ -634,10 +646,12 @@ export function buildGarages(api) {
         box(p,x+d*2.588,4.675,-35.953,.111,.125,4.892,iron);
         box(p,x+d*2.492,.009,-40.473,.048,.01,13.04,paint);
         box(p,x+d*2.115,.009,-33.962,.785,.01,.048,paint);
-        for(const z of [-39.76,-44.13,-48.74]){
-          box(p,x+d*1.643,5.795,z,.353,.171,3.674,frame);
-          box(p,x+d*1.643,5.695,z,.302,.038,3.531,led);
-        }
+      }
+      // Black dome pendants with warm lamps hang over the middle of each bay.
+      for(const z of [-39.76,-44.13,-48.74]){
+        box(p,x,6.2,z,.022,1.66,.022,iron);
+        cyl(p,x,5.25,z,.1,.52,.36,shade,24);
+        cyl(p,x,5.062,z,.46,.46,.014,led,20);
       }
       box(p,x,.009,-33.345,5.331,.015,.207,rubber);
       box(p,x,.017,-33.345,5.279,.009,.102,iron);

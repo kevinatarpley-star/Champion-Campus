@@ -1,22 +1,25 @@
 import {recoveryMaterials} from './recovery.js';
-import {reflections} from './reflections.js?v=11';
-import {shopFinish} from './shop-finish.js';
+import {reflections} from './reflections.js?v=12';
+import {shopFinish} from './shop-finish.js?v=12';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js';
 import {studio,cameraBatches} from './studio.js?v=11';
-import {environment} from './atmosphere.js';
+import {environment} from './atmosphere.js?v=12';
 import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
 import {buildLandscape} from './landscape.js';
 import {buildCommons} from './commons.js?v=6';
-import {buildGarages} from './garages.js?v=11';
+import {buildGarages} from './garages.js?v=12';
 import {buildEngine} from './engine.js';
-import {buildHQ} from './headquarters.js';
+import {buildHQ} from './headquarters.js?v=12';
+import {buildAcademy,subjects} from './academy.js?v=12';
 import {buildPavilion,lightWater} from './pavilion.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
 const bootTime=performance.now();
-const requestLight=typeof window.location?.search==='string'&&new URLSearchParams(window.location.search).get('graphics')==='light';
+const graphics=typeof window.location?.search==='string'?new URLSearchParams(window.location.search).get('graphics'):null;
+// ?graphics=light forces the lean renderer. ?graphics=full keeps shadows and reflections on slow starts.
+const requestLight=graphics==='light',requestFull=graphics==='full';
 const renderer=new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:'high-performance',alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
@@ -43,6 +46,8 @@ await step(.48,'Setting up the training bays…');
 const engine=buildEngine(api,progress);
 const lifts=buildGarages(api);
 const hq=buildHQ(api);
+// Levels 1-3 are the headquarters. Levels 4-6 are the classroom floors over halls B, C and D.
+const academy=buildAcademy(api);
 let level=0;
 const terrace=buildPavilion(api),poolTime={value:0};
 await step(.65,'Finishing the circuit…');
@@ -57,7 +62,7 @@ lightWater(terrace,poolTime);
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
-const compact=coarse||performance.now()-bootTime>2700;
+const compact=!requestFull&&(coarse||performance.now()-bootTime>2700);
 let prepareBatches=null;
 function lightGraphics(){
  if(prepareBatches)return;
@@ -91,6 +96,7 @@ function nearDoor(x,z){
  return lifts.find(l=>l.door.near(x,z))||null
 }
 function walkable(x,z){
+ if(level>3)return academy[level-3].walkable(x,z);
  if(level){
    const outside=level===3?Math.abs(x)>23.04||z< -52.62||z> -32.07:Math.abs(x)>23.16||z< -52.26||z> -33.18;
    return !outside&&!hq.obstacles[level].some(([l,b,r,t])=>x>l&&x<r&&z>b&&z<t)
@@ -112,6 +118,7 @@ function walkable(x,z){
  return true
 }
 function height(x,z){
+ if(level>3)return academy[level-3].floor+1.64;
  if(level)return hq.floors[level]+1.64+(level===3?T.MathUtils.clamp((9-Math.hypot(x+5,z+40.5))*.72,0,.27):0);
  if(Math.abs(x)<=11.1&&z>=17.29&&z<=25.75)return 1.759;
  if(z>26.04&&z<31.04&&Math.abs(x)<8.44)return 1.64+T.MathUtils.clamp((8.54-Math.abs(x))*.54,0,.88);
@@ -206,12 +213,19 @@ function toBay(n){
 function front(){go(-9.5,-15.34,.395,.312)}
 function pool(){go(.45,14.3,-3.101,.025)}
 function stage(){go(0,28.5,0,-.063)}
-const levelNames=['Headquarters','Leadership','Executive offices','Helipad'];
+const levelNames=['Headquarters',subjects[0],'Executive offices','Helipad'];
 function toFloor(i){
  const [x,z,a,t]=[null,[4.8,-43.06,-2.29,-.09],[-12.1,-42.32,-2.475,-.12],[2.55,-32.55,-.64,.013]][i];
  enter('walk');level=i;
  spawn.set(x,height(x,z),z);yaw=a;pitch=t
 }
+// Room 0 is the gallery outside the middle classroom.
+function toClass(i,room=0){
+ const s=academy[i],[x,z]=s.stop(room);
+ enter('walk');level=i+3;
+ spawn.set(x,height(x,z),z);yaw=-s.angle;pitch=room?.03:.06
+}
+function groundFloor(){level>3?toGarage(level-3):front()}
 function toGarage(i){if(i===2)return go(11.68,25.12,pi,.133);let a=i*pi/2;go(-Math.sin(a)*25,-Math.cos(a)*25,-a,.133)}
 function v8(){go(3.18,-9.02,0,-.247)}
 function commons(){go(0,9.68,0,.074)}
@@ -233,6 +247,12 @@ function location(){
    control.disabled=door.open&&door.near(spawn.x,spawn.z,.42);
    const label=control.disabled?'Clear doorway':(door.open?'Close':'Open')+' door '+String(threshold.number).padStart(2,'0');
    if(control.textContent!==label)control.textContent=label
+ }
+ if(level>3){
+   const i=level-3,r=academy[i].room(spawn.x,spawn.z),next=r%3+1;
+   place(subjects[i],r?'Classroom '+r:'Classroom floor');
+   $('walk').hidden=false;$('walk').textContent='Ground floor';
+   setAction('Classroom '+next,()=>toClass(i,next));return
  }
  if(level){
    const next=level%3+1;
@@ -276,8 +296,10 @@ function location(){
    place('The Commons','Stage');setAction('Pool terrace',pool)
  }else if(z>=12.5&&z<=26.04&&Math.abs(x)<11){
    place('The Commons','Pool terrace');setAction('Take the stage',stage)
- }else if(axis>25&&axis<=54&&cross<24){
-   place('Garage '+ 'ABCD'[g],garageNames[g]);setAction('Visit a lift',()=>toBay([4,10,19,28][g]))
+ }else if(axis>24.5&&axis<=54&&cross<24){
+   place('Garage '+ 'ABCD'[g],garageNames[g]);
+   if(g&&axis<31.2)setAction(subjects[g]+' · upstairs',()=>toClass(g));
+   else setAction('Visit a lift',()=>toBay([4,10,19,28][g]))
  }else if(axis>54){
    place('Champion University','Champion Circuit');setAction('Ride a lap',drive)
  }else{
@@ -317,7 +339,7 @@ function scaleOverview(f){zoom=T.MathUtils.clamp(zoom*f,.21,1);changed=true}
 $('near').onclick=()=>scaleOverview(.74);$('far').onclick=()=>scaleOverview(1/.74);
 canvas.addEventListener('wheel',e=>{if(mode==='aerial'){e.preventDefault();scaleOverview(Math.exp(e.deltaY*.001))}},{passive:false});
 $('interact').onclick=()=>{hideHint();action?.()};
-$('walk').onclick=()=>level?front():mode==='inspect'?leaveInspection():mode==='seat'?stepOut():mode==='walk'?(parked?sit():inspect()):commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
+$('walk').onclick=()=>level?groundFloor():mode==='inspect'?leaveInspection():mode==='seat'?stepOut():mode==='walk'?(parked?sit():inspect()):commons();$('aerial').onclick=()=>mode==='aerial'?commons():sky();
 $('close').onclick=()=>dir.close();
 dir.addEventListener('click',e=>{if(e.target===dir){const rect=dir.getBoundingClientRect();if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)dir.close()}});
 dir.addEventListener('close',()=>{clearInputs();canvas.focus({preventScroll:true})});
@@ -336,14 +358,20 @@ function drawMap(){
  c.fillStyle='#eee2d1';c.fillRect(-7,26,14,5);
  c.save();c.scale(1,3.39/2.18);c.fillStyle='#fff';c.textAlign='center';c.textBaseline='middle';c.font='bold 8.6px Arial';
  for(let i=0;i<4;i++){let a=i*pi/2;c.fillText('ABCD'[i],-Math.sin(a)*45,-Math.cos(a)*30.6)}
- c.font='bold 6.95px Arial';c.fillText('COMMONS',0,0);c.restore();
+ c.font='bold 6.95px Arial';c.fillText('COMMONS',0,0);
+ // Each building carries the subject taught on its classroom floor.
+ c.font='bold 3.5px Arial';c.fillStyle='#ffe2b8';
+ for(let i=0;i<4;i++){let a=i*pi/2;c.fillText(subjects[i].toUpperCase(),-Math.sin(a)*45,-Math.cos(a)*30.6+7.2,40)}
+ c.restore();
  if(mode!=='aerial'){let p=mode==='lap'?paceCar.position:spawn;c.translate(p.x,p.z);c.scale(1,3.39/2.18);c.rotate(mode==='lap'?pi-paceCar.rotation.y:yaw);c.beginPath();c.moveTo(0,-5.5);c.lineTo(-3.8,4.2);c.lineTo(0,2.6);c.lineTo(3.8,4.2);c.closePath();c.lineWidth=1.4;c.strokeStyle='#0c1923';c.stroke();c.fillStyle='white';c.fill()}
 }
 function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
-for(const [code,title,fn] of [['','The Commons',commons],['','Ride a lap',drive],
+for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
+ ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
+ ['','The Commons',commons],['','Ride a lap',drive],
  ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],['','Bay doors',()=>go(-21,-31.23,0,.148)],
- ['01','Headquarters',front],['02','Leadership',()=>toFloor(1)],
+ ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
  ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
  const b=document.createElement('button');if(code){let s=document.createElement('b');s.textContent=code;b.append(s)}b.append(title);b.onclick=fn;$('places').append(b)
@@ -356,7 +384,7 @@ addEventListener('keydown',e=>{
  if(!$('entry').hidden||dir.open||e.target.tagName==='SELECT'||e.metaKey||e.ctrlKey||e.altKey)return;
  let k=e.key.toLowerCase();
  if(k==='o'&&!e.repeat)adjustDoor();
- if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat){if(parked)sit();else inspect()}if(k==='escape'&&level)front();else if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():mode==='seat'?stepOut():commons();if(k==='e'&&!e.repeat)action?.();
+ if(k==='m'&&!e.repeat)directory();if(k==='i'&&!e.repeat){if(parked)sit();else inspect()}if(k==='escape'&&level)groundFloor();else if(k==='escape'&&mode!=='walk')mode==='inspect'?leaveInspection():mode==='seat'?stepOut():commons();if(k==='e'&&!e.repeat)action?.();
  if(k.startsWith('arrow')||['a','s','w','d','shift'].includes(k)){e.preventDefault();hideHint();keys.add(k)}
 });
 addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));
@@ -452,7 +480,7 @@ if(fence){
 }
 // Keep a recoverable module even if the initial frame lost the context.
 if(context.isContextLost())$('entry').dataset.interrupted='true';
-if(performance.now()-drawStarted>3500)reduceNextDraw=true;
+if(!requestFull&&performance.now()-drawStarted>3500)reduceNextDraw=true;
 $('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
 setTimeout(hideHint,6200);
@@ -462,6 +490,11 @@ export function openStop(key){
  switch(key){
    case 'v8':v8();break;
    case 'headquarters':front();break;
+   case 'dvi':toClass(1,2);break;
+   case 'advisor':toClass(2);break;
+   case 'tools':toClass(3,2);break;
+   case 'owner':toFloor(1);break;
+   case 'classroom':toClass(2,2);break;
    case 'pool':pool();break;
    case 'office':toFloor(2);break;
    case 'roof':toFloor(3);break;
@@ -481,3 +514,6 @@ export function openStop(key){
  $('hint').style.opacity=key==='commons'?1:0;
  setTimeout(hideHint,5200)
 }
+
+// Direct destinations for location links and render checks.
+export const guide={go,toClass,toGarage,toFloor,toBay,sky};

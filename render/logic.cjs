@@ -147,6 +147,28 @@ for(const d of [-1,1]){
 action();tick(1);assert(spawn.y===2.52&&walkable(spawn.x,spawn.z),'on stage');
 action();tick(1);assert(spawn.z===14.3,'pool return');
 console.log('Office levels, glass, helipad, deck, stairs and stage passed');
+for(const i of [1,2,3]){
+ toClass(i);tick(1);
+ assert(level===i+3&&walkable(spawn.x,spawn.z)&&spawn.y===8.25+1.64&&!target&&!parked,'classroom floor '+i);
+ assert($('area').textContent===subjects[i]&&$('place').textContent==='Classroom floor','subject label '+i);
+ const f=camera.getWorldDirection(new T.Vector3());
+ assert(f.dot(spawn.clone().setY(0).normalize())>.9,'faces the classrooms '+i);
+ for(const room of [1,2,3]){
+  action();tick(1);
+  assert(level===i+3&&walkable(spawn.x,spawn.z)&&$('place').textContent==='Classroom '+room,'room '+room+' of '+i);
+  const [a,b]=academy[i].local(spawn.x,spawn.z);
+  assert(!academy[i].walkable(...academy[i].world(a+3.3,b-1.2)),'table collision '+i);
+  assert(!academy[i].walkable(...academy[i].world(a,-52.6))&&!academy[i].walkable(...academy[i].world(24,b)),'floor limits '+i);
+ }
+ keys.add('s');tick(40);keys.clear();
+ assert(academy[i].room(spawn.x,spawn.z)===0&&walkable(spawn.x,spawn.z),'walk out through the classroom door '+i);
+ $('walk').onclick();tick(1);assert(!level&&spawn.y===1.64&&walkable(spawn.x,spawn.z),'back to hall '+i);
+ assert($('interact').textContent===subjects[i]+' · upstairs','upstairs from the forecourt '+i);
+ action();tick(1);assert(level===i+3,'forecourt lift '+i);$('walk').onclick();tick(1);
+}
+for(const key of ['dvi','advisor','tools','owner','classroom']){openStop(key);tick(1);assert(level&&walkable(spawn.x,spawn.z),'tour stop '+key)}
+commons();tick(1);
+console.log('Three classroom floors, nine rooms, doors, tables and returns passed');
 for(let i=0;i<32;i++){
  const a=Math.floor(i/8)*pi/2,c=Math.cos(a),s=Math.sin(a);
  const x=(i%8)*6-21;

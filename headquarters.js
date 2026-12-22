@@ -176,12 +176,15 @@ export function buildHQ(api){
      box(p,d*1.689,2.858,-47.191,2.477,.049,.217,lamp);
      plant(p,f,d*6.56,-45.376)
    }
-   label(p,f===1?'02    /    LEADERSHIP':'03    /    EXECUTIVE',0,3.412,-47.289,6.381,.408);
+   label(p,f===1?'02    /    SHOP OWNER TRAINING':'03    /    EXECUTIVE',0,3.412,-47.289,f===1?9.6:6.381,.408);
    box(p,0,.788,-44.576,6.54,1.509,.784,wood);block(f,0,-44.576,6.54,.784);
    box(p,0,1.561,-44.576,6.68,.047,.862,cream);
    box(p,0,.183,-44.159,6.429,.036,.043,lamp);
    label(p,'CHAMPION',0,.936,-44.161,3.91,.405)
  }
+ // The subject taught on the first office floor reads from the Commons.
+ box(root,0,11.3,-30.95,19.4,1.5,.12,navy);box(root,0,10.62,-30.88,17.2,.07,.03,red);
+ label(root,'SHOP OWNER TRAINING',0,11.38,-30.88,16.2,1.15);
  // Roof parapets, safety glass and a raised circular roof pad.
  for(const d of [-1,1]){
    const z=-42.39+10.732*d;
