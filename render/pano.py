@@ -8,6 +8,7 @@
 #   python3 render/pano.py 4096 16 owner
 #   python3 render/pano.py 4096 11 tools
 #   python3 render/pano.py 4096 15 pool
+#   python3 render/pano.py 4096 40 roof
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -104,6 +105,8 @@ def pos(x,y,z): return Vector((x,-z,y))
 # fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
 # For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
 # which lays a clear surface that mirrors over the pool's painted floor.
+# For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
+# and optionally how pale the concrete is), which turns the flat grey roof into a poured deck.
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
@@ -134,6 +137,11 @@ STOPS={
  # of the pool, looking across the water to the stage and its screen. The hall behind the stage is
  # lit by its own lamps, as at Headquarters, and the pool mirrors what stands behind it. 15 samples.
  'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # Helipad, outdoors on the roof of Headquarters under the walk's own sun: a few steps from the
+ # landing pad, with the helicopter ahead and the Commons, the dome and all four halls below the
+ # glass rail. The roof is a poured concrete deck with cut joints, the stair head reads navy, the
+ # hall bays are lit by their own lamps and the pool under the dome mirrors. 40 samples.
+ 'roof':dict(eye=(2.55,19.27,-32.55),ahead=(-3.4220,19.27,-40.5710),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,navy=(3.8,3.8,5.2),water=(.12,7.),roofing=(2.9,3.19)),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
@@ -388,6 +396,58 @@ if stop.get('weave'):
   nt.links.new(bs.inputs['Base Color'].links[0].from_socket,plain.inputs[6]);plain.inputs[7].default_value=(mean[0],mean[1],mean[2],1.)
   nt.links.new(plain.outputs[2],bs.inputs['Base Color'])
   print('WEAVE',cloth.name,'fades to',[round(float(v),3) for v in mean],'between',stop['weave'],'m',flush=True)
+
+if stop.get('roofing'):
+ # The roof of Headquarters is one flat grey sheet for the walk. Seen from a step above it, under
+ # traced light, that is the first thing to give the picture away. A stop that stands on it can
+ # make it a poured concrete deck: cut joints on the grid of the rail posts (`roofing` gives the
+ # two bay sizes in metres), each bay poured a shade apart, trowel clouds, dried puddle marks
+ # that are a little smoother, dirt along the joints and a fine grain near the visitor's feet.
+ bx,bz=stop['roofing'][:2];floor=stop['eye'][1]-1.64
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 767e80'):continue
+  turn=o.matrix_world.to_3x3();faces=[p for p in o.data.polygons if (turn@p.normal).z>.9 and abs((o.matrix_world@p.center).z-floor)<.25]
+  if not faces:continue
+  pts=[o.matrix_world@o.data.vertices[v].co for p in faces for v in p.vertices]
+  cx=(min(v.x for v in pts)+max(v.x for v in pts))/2;cy=(min(v.y for v in pts)+max(v.y for v in pts))/2
+  deck=o.data.materials[0].copy();deck.name='Roof deck';nt=deck.node_tree;bs=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED')
+  def put(n,k,v):
+   if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
+   else:n.inputs[k].default_value=v
+  def calc(kind,one,two=0.):
+   n=nt.nodes.new('ShaderNodeMath');n.operation=kind;put(n,0,one);put(n,1,two);return n.outputs[0]
+  def span(value,a,c,lo,hi,smooth=False):
+   n=nt.nodes.new('ShaderNodeMapRange')
+   if smooth:n.interpolation_type='SMOOTHSTEP'
+   for k,v in (('Value',value),('From Min',a),('From Max',c),('To Min',lo),('To Max',hi)):put(n,k,v)
+   return n.outputs[0]
+  def cloud(scale,detail,rough,shift=(0.,0.,0.)):
+   n=nt.nodes.new('ShaderNodeTexNoise');put(n,'Scale',scale);put(n,'Detail',detail);put(n,'Roughness',rough)
+   move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';nt.links.new(where.outputs['Position'],move.inputs[0]);move.inputs[1].default_value=shift
+   nt.links.new(move.outputs[0],n.inputs['Vector']);return n.outputs[0]
+  where=nt.nodes.new('ShaderNodeNewGeometry');xyz=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(where.outputs['Position'],xyz.inputs[0])
+  ux=calc('DIVIDE',calc('SUBTRACT',xyz.outputs['X'],cx),bx);uy=calc('DIVIDE',calc('SUBTRACT',xyz.outputs['Y'],cy),bz)
+  near=calc('MINIMUM',calc('MULTIPLY',calc('ABSOLUTE',calc('SUBTRACT',ux,calc('ROUND',ux))),bx),calc('MULTIPLY',calc('ABSOLUTE',calc('SUBTRACT',uy,calc('ROUND',uy))),bz))
+  joint=span(near,.005,.010,1.,0.,True);dirt=span(near,0.,.12,1.,0.,True)
+  bay=nt.nodes.new('ShaderNodeCombineXYZ');put(bay,0,calc('FLOOR',ux));put(bay,1,calc('FLOOR',uy))
+  pour=nt.nodes.new('ShaderNodeTexWhiteNoise');pour.noise_dimensions='3D';nt.links.new(bay.outputs[0],pour.inputs['Vector'])
+  mid=cloud(1.7,3.,.5,(19.,7.,3.));puddle=span(cloud(.55,3.,.6,(37.,11.,5.)),.60,.72,0.,1.,True)
+  tone=calc('MULTIPLY',span(cloud(.22,4.,.55),.32,.68,.88,1.10),span(mid,.3,.7,.95,1.05))
+  tone=calc('MULTIPLY',tone,span(pour.outputs['Value'],0.,1.,.955,1.045))
+  tone=calc('MULTIPLY',tone,span(cloud(9.,4.,.6,(5.,23.,9.)),.3,.7,.965,1.035))
+  tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',dirt,.09)));tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',puddle,.13)))
+  seen=nt.nodes.new('ShaderNodeCameraData');close=span(seen.outputs['View Distance'],2.5,8.,1.,0.,True);speck=cloud(55.,2.,.5);grain=calc('MULTIPLY',speck,calc('MULTIPLY',close,.25))
+  tone=calc('MULTIPLY',tone,calc('ADD',1.,calc('MULTIPLY',calc('SUBTRACT',speck,.5),calc('MULTIPLY',close,.16))))
+  col=bs.inputs['Base Color'].default_value;pale=env('ROOFING',stop['roofing'][2] if len(stop['roofing'])>2 else 1.25)
+  paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';paint.inputs[0].default_value=(col[0]*1.17*pale,col[1]*1.03*pale,col[2]*.89*pale);nt.links.new(tone,paint.inputs['Scale'])
+  seal=nt.nodes.new('ShaderNodeMix');seal.data_type='RGBA';nt.links.new(joint,seal.inputs[0]);nt.links.new(paint.outputs[0],seal.inputs[6]);seal.inputs[7].default_value=(.030,.032,.035,1.)
+  nt.links.new(seal.outputs[2],bs.inputs['Base Color'])
+  nt.links.new(calc('SUBTRACT',span(mid,.3,.7,.56,.74),calc('MULTIPLY',puddle,.16)),bs.inputs['Roughness'])
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.5;bump.inputs['Distance'].default_value=.004
+  nt.links.new(calc('SUBTRACT',grain,joint),bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+  o.data.materials.append(deck)
+  for p in faces:p.material_index=len(o.data.materials)-1
+  print('ROOFING',o.name,len(faces),'faces are a concrete deck with joints every',bx,'by',bz,'m from',round(cx,2),round(cy,2),flush=True)
 
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
