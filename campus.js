@@ -7,13 +7,15 @@ import {studio,cameraBatches} from './studio.js?v=11';
 import {environment} from './atmosphere.js?v=15';
 import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
-import {buildLandscape} from './landscape.js?v=15';
+import {buildLandscape} from './landscape.js?v=17';
 import {buildApproach} from './approach.js?v=15';
-import {buildCommons} from './commons.js?v=6';
+import {buildCommons} from './commons.js?v=17';
+import {buildPlaza} from './plaza.js?v=17';
+import {buildStairs} from './stairs.js?v=17';
 import {buildGarages} from './garages.js?v=12';
 import {buildEngine} from './engine.js';
 import {buildHQ} from './headquarters.js?v=12';
-import {buildAcademy,subjects} from './academy.js?v=14';
+import {buildAcademy,subjects} from './academy.js?v=17';
 import {buildPavilion,lightWater} from './pavilion.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
@@ -43,13 +45,19 @@ const sunlight=environment(api,renderer);
 const {curve}=buildTrack(api),length=curve.getLength();
 await step(.3,'Opening the Commons…');
 const {hero,exhibits}=buildCommons(api);hangout(api);
+// Food truck, racing simulators, electronics and tools ring the Commons.
+const plaza=buildPlaza(api);
 await step(.48,'Setting up the training bays…');
 const engine=buildEngine(api,progress);
 const lifts=buildGarages(api);
 const hq=buildHQ(api);
 // Levels 1-3 are the headquarters. Levels 4-6 are the classroom floors over halls B, C and D.
 const academy=buildAcademy(api);
-let level=0;
+// A stair and a glass elevator at each classroom building.
+const stairs=buildStairs(api,academy);
+// Raised walking surfaces: the bridge ramps and the classroom stairs.
+function surfaceAt(x,z){const a=approach.surface(x,z);return a!==null?a:stairs.surface(x,z)}
+let level=0,ride=null;
 const terrace=buildPavilion(api),poolTime={value:0};
 await step(.65,'Finishing the circuit…');
 const plant=buildLandscape(api)||{};
@@ -99,22 +107,22 @@ function nearDoor(x,z){
  return lifts.find(l=>l.door.near(x,z))||null
 }
 function walkable(x,z){
- if(level>3)return academy[level-3].walkable(x,z);
+ if(level>3)return academy[level-3].walkable(x,z)||stairs.threshold(level-3,x,z);
  if(level){
    const outside=level===3?Math.abs(x)>23.04||z< -52.62||z> -32.07:Math.abs(x)>23.16||z< -52.26||z> -33.18;
    return !outside&&!hq.obstacles[level].some(([l,b,r,t])=>x>l&&x<r&&z>b&&z<t)
  }
- const bay=nearDoor(x,z);
+ const deck=surfaceAt(x,z),under=spawn.y-1.64;
+ const bay=deck===null?nearDoor(x,z):null;
  if(bay&&bay.door.clearance<2.06&&bay.door.near(x,z,.33))return false;
  // Enter the raised platform by either side stair.
  if(Math.abs(x)<7.04&&Math.abs(z-26.03)<.21)return false;
  if(Math.abs(x)<8.44&&Math.abs(x)>=7.04&&z>26.05&&z<31.04&&(z<26.58||z>30.5))return false;
  let r=Math.hypot(x,z);
- // The ramps, bridge and boulevard carry a visitor over the circuit to the main entrance.
- const deck=approach.surface(x,z),under=spawn.y-1.64;
+ // The ramps, bridge, boulevard and classroom stairs each have one height at every spot.
  if(deck!==null){if(Math.abs(deck-under)>.62)return false}
  else{
-   if(under>.9&&approach.surface(spawn.x,spawn.z)!==null)return false;
+   if(under>.9&&surfaceAt(spawn.x,spawn.z)!==null)return false;
    if(r>63){
      let a=Math.round((Math.atan2(z,x)+pi)*180/pi)%360;
      if(r>(ends[a]||ends[(a+1)%360]||ends[(a+359)%360]||99)-9.8)return false
@@ -123,13 +131,14 @@ function walkable(x,z){
  if(r<3.53)return false;
  if(r>4.98&&r<6.65&&Math.min(Math.abs(x),Math.abs(z))>=r*.2-.25)return false;
  for(const e of exhibits)if(!e.hero&&Math.hypot(x-e.x,z-e.z)<3.38)return false;
- for(let i=0;i<solids.length;i++){let [l,b,u,t]=solids[i];if(x>l-.24&&x<u+.24&&z>b-.24&&z<t+.24)return false}
+ // Walls and planting stand on the ground. A deck well above them passes over.
+ if(deck===null||deck<2.6)for(let i=0;i<solids.length;i++){let [l,b,u,t]=solids[i];if(x>l-.24&&x<u+.24&&z>b-.24&&z<t+.24)return false}
  return true
 }
 function height(x,z){
  if(level>3)return academy[level-3].floor+1.64;
  if(level)return hq.floors[level]+1.64+(level===3?T.MathUtils.clamp((9-Math.hypot(x+5,z+40.5))*.72,0,.27):0);
- const deck=approach.surface(x,z);if(deck!==null)return 1.64+deck;
+ const deck=surfaceAt(x,z);if(deck!==null)return 1.64+deck;
  if(Math.abs(x)<=11.1&&z>=17.29&&z<=25.75)return 1.759;
  if(z>26.04&&z<31.04&&Math.abs(x)<8.44)return 1.64+T.MathUtils.clamp((8.54-Math.abs(x))*.54,0,.88);
  return 1.64+Math.min(0,Math.max(-.59,(Math.hypot(x,z)-7.68)*.466))}
@@ -202,7 +211,7 @@ function stepOut(){
  if(c)go(c.position.x,c.position.z,c.yaw,c.pitch)
 }
 function enter(m){
- level=0;target=null;threshold=null;$('door').hidden=true;
+ level=0;ride=null;target=null;threshold=null;$('door').hidden=true;
  cockpit=null;parked=null;
  workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
@@ -240,6 +249,14 @@ function toGarage(i){if(i===2)return go(11.68,25.12,pi,.133);let a=i*pi/2;go(-Ma
 function v8(){go(3.18,-9.02,0,-.247)}
 function bridge(){go(...approach.bridge)}
 function bridgeView(){go(...approach.bridgeView)}
+// The elevator carries the visitor in its cab. Looking around stays free during the ride.
+function rideElevator(i,up){
+ if(ride)return;
+ clearInputs();hideHint();
+ ride={...stairs.path(i,up),i,t:0,sx:spawn.x,sz:spawn.z};level=0;
+ ride.cab3.position.y=ride.from;changed=true
+}
+function stairsView(){const [x,z]=stairs.foot(2);go(x+14.1,z-8.7,-2.3,.22)}
 // On a tall phone screen, turn to bring one lettered wall and the tower into view together.
 function entrance(){const [x,z,a,t]=approach.entrance;go(x,z,camera.aspect<1?-.36:a,t)}
 function commons(){go(0,9.68,0,.074)}
@@ -253,7 +270,7 @@ function adjustDoor(){
 }
 $('door').onclick=()=>{hideHint();adjustDoor()};
 function location(){
- threshold=level?null:nearDoor(spawn.x,spawn.z);
+ threshold=level||ride||surfaceAt(spawn.x,spawn.z)!==null?null:nearDoor(spawn.x,spawn.z);
  const control=$('door');
  control.hidden=!threshold;
  if(threshold){
@@ -279,6 +296,14 @@ function location(){
    target=parked=null;$('walk').hidden=true;place('The Commons','V8 exhibit');
    if(engine.failed)setAction('Reload engine',()=>{engine.ensure();changed=true});
    else setAction('Rotate engine',engine.turn);
+   return
+ }
+ if(ride){target=parked=null;$('walk').hidden=true;place(subjects[ride.i],'Elevator');setAction('',null);return}
+ const lift=stairs.call(x,z,spawn.y-1.64),step=stairs.surface(x,z)!==null?stairs.on(x,z):null;
+ if(lift||step){
+   const i=lift?lift.i:step[0];
+   target=parked=null;$('walk').hidden=true;place(subjects[i],lift?'Elevator':'Stairs');
+   if(lift)setAction(lift.up?'Ride up to the classrooms':'Ride down to the Commons',()=>rideElevator(lift.i,lift.up));else setAction('',null);
    return
  }
  const road=approach.name(x,z);
@@ -327,8 +352,9 @@ function location(){
  }else if(axis>54){
    place('Champion University','Champion Circuit');setAction('Ride a lap',drive)
  }else{
-   const item=exhibits.find(e=>!e.hero&&Math.hypot(x-e.x,z-e.z)<5.9);
+   const item=exhibits.find(e=>!e.hero&&Math.hypot(x-e.x,z-e.z)<5.9),stand=plaza.spots.find(s=>Math.hypot(x-s.x,z-s.z)<10.4);
    if(item){place('Classic collection',item.title);setAction('',null)}
+   else if(stand){place('The Commons',stand.title);setAction('',null)}
    else {place('Champion University',r<=17.4?'The Commons':'Gallery walk');setAction('',null)}
  }
 }
@@ -399,7 +425,7 @@ function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
 for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
  ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
- ['','The Commons',commons],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Ride a lap',drive],
+ ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Ride a lap',drive],
  ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],['','Bay doors',()=>go(-21,-31.23,0,.148)],
  ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
@@ -442,6 +468,9 @@ function walk(dt){
  let dx=(Math.sin(yaw)*f+Math.cos(yaw)*b)*step,dz=(-Math.cos(yaw)*f+Math.sin(yaw)*b)*step;
  if(walkable(spawn.x+dx,spawn.z))spawn.x+=dx;
  if(walkable(spawn.x,spawn.z+dz))spawn.z+=dz;
+ // The gallery door joins the stair landing to the classroom floor.
+ if(level>3&&stairs.outside(level-3,spawn.x,spawn.z))level=0;
+ else if(!level&&Math.abs(spawn.y-1.64-stairs.F)<.05){const i=stairs.inside(spawn.x,spawn.z);if(i)level=i+3}
  spawn.y=height(spawn.x,spawn.z);changed=true
 }
 let last=performance.now(),lastRender=0;
@@ -451,7 +480,15 @@ function frame(now){
  const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.08,elapsed);
  last=now;
  if(!dir.open&&!document.hidden&&($('entry')?.hidden??true)){
-  if(mode==='walk')walk(dt);
+  if(ride){
+   // Step in, rise or sink with the cab, step out.
+   ride.t+=Math.min(.25,elapsed);
+   const ease=(a,b)=>{const t=Math.min(1,Math.max(0,(ride.t-a)/(b-a)));return t*t*(3-2*t)};
+   const inT=ease(0,.7),liftT=ease(.7,4.4),outT=ease(4.4,5.1),y=ride.from+(ride.to-ride.from)*liftT;
+   const from=outT>0?ride.cab:[ride.sx,ride.sz],to=outT>0?ride.end:ride.cab,k=outT>0?outT:inT;
+   spawn.set(from[0]+(to[0]-from[0])*k,1.64+y,from[1]+(to[1]-from[1])*k);ride.cab3.position.y=y;changed=true;
+   if(ride.t>=5.1){const end=ride.end;ride=null;spawn.set(end[0],height(end[0],end[1]),end[1])}
+  }else if(mode==='walk')walk(dt);
   if(mode==='inspect'||mode==='seat'){
    const dx=Number(keys.has('arrowright'))-Number(keys.has('arrowleft'));
    const dy=Number(keys.has('arrowup'))-Number(keys.has('arrowdown'));
@@ -530,6 +567,11 @@ export function openStop(key){
    case 'roof':toFloor(3);break;
    case 'campus':sky();break;
    case 'entrance':entrance();break;
+   case 'foodtruck':go(...plaza.spots[0].view);break;
+   case 'electronics':go(...plaza.spots[1].view);break;
+   case 'toolwall':go(...plaza.spots[2].view);break;
+   case 'simulators':go(...plaza.spots[3].view);break;
+   case 'stairs':stairsView();break;
    case 'bridge':bridgeView();break;
    case 'cockpit':
      if(seatAvailable(lifts[0]))go(-18.92,-34.05,-.298,.016);
@@ -548,7 +590,7 @@ export function openStop(key){
 }
 
 // Direct destinations for location links and render checks.
-export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,
+export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideElevator,
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
  ride(at){drive();lap=at;lapPaused=true;changed=true},
  // Render checks only: show or hide everything that uses one named material.

@@ -138,9 +138,14 @@ export function buildAcademy(api){
    for(const d of [-1,1]){
      for(let j=0;j<=10;j++){
        box(p,d*23.6,H/2,-33-1.96*j,.14,H,.09,steel);
-       if(j<10)pane(p,d*23.6,H/2,-33.98-1.96*j,1.87,H,pi/2)
+       // The first bay on the stair side is the doorway to the landing, with glass above it.
+       if(j===0&&d>0)pane(p,23.6,(2.5+H)/2,-33.98,1.87,H-2.5,pi/2);
+       else if(j<10)pane(p,d*23.6,H/2,-33.98-1.96*j,1.87,H,pi/2)
      }
-     for(const y of [.06,1.05,3.1,H-.06])box(p,d*23.6,y,-42.8,.12,.09,19.6,steel)
+     for(const y of [.06,1.05,3.1,H-.06]){
+       if(d>0&&y<2.5)box(p,23.6,y,-43.78,.12,.09,17.64,steel);
+       else box(p,d*23.6,y,-42.8,.12,.09,19.6,steel)
+     }
    }
    box(p,0,H/2,-52.75,47.6,H,.3,masonry(47.6/3.2,H/1.6));
    // Three glass-front classrooms with a gallery along the Commons side.

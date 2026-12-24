@@ -26,10 +26,11 @@ async function main(){
  const factory=createCarFactory(api),cars=new Set();
  api.car=(...args)=>{const car=factory(...args);cars.add(car);return car};
  environment(api,renderer); const {curve}=buildTrack(api); const {hero}=buildCommons(api);hangout(api);
+ (await import('../plaza.js')).buildPlaza(api);
  api.staticDoors=true;
  const lifts=buildGarages(api);
  (await import('../headquarters.js')).buildHQ(api);
- (await import('../academy.js')).buildAcademy(api);
+ (await import('../stairs.js')).buildStairs(api,(await import('../academy.js')).buildAcademy(api));
  (await import('../pavilion.js')).buildPavilion(api);
  const plant=buildLandscape(api)||{};
  (await import('../approach.js')).buildApproach(api,plant);

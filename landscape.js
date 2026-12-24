@@ -162,8 +162,9 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
   }
   for(const sx of [-1,1])for(const sz of [-1,1]){
     garden(sx*27,sz*27,2.18,1.18,'pink');
-    garden(sx*29,sz*43,1.69,.95,'white');
-    garden(sx*43,sz*29,1.69,1.04,'white');
+    // Three of the eight small gardens make room for the stair towers of halls B, C and D.
+    if(!(sx<0&&sz>0))garden(sx*29,sz*43,1.69,.95,'white');
+    if(sx*sz<0)garden(sx*43,sz*29,1.69,1.04,'white');
     // Grove between halls with a diagonal pedestrian route left through the center.
     for(const swap of [true,false]){
       const x=sx*(swap?48:37),z=sz*(swap?37:48);

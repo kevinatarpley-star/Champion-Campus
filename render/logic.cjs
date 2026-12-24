@@ -27,7 +27,7 @@ const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../
 fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
 let time=performance.now();function tick(n){for(let j=0;j<n;j++)frame(time+=50)}
-assert(lifts.length===32,'32 lifts');assert(exhibits.length===9,'9 exhibits');
+assert(lifts.length===32,'32 lifts');assert(exhibits.length===5,'5 exhibits');
 // Repeat at the original orientation after a full turn. Offscreen copies must
 // return, including their original order and transforms, without rebuilding.
 const testRoom=new T.Scene(),testCam=new T.PerspectiveCamera(64,1,.1,90);
@@ -106,7 +106,7 @@ for(const [i,e] of exhibits.entries()){
  go(Math.sin(a)*r,Math.cos(a)*r);tick(1);
  checkSeats('display '+i)
 }
-console.log('Nine show cars, both seats and exit passed');
+console.log('Five show cars, both seats and exit passed');
 for(let n=1;n<=32;n++){
  toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert(!canInspect(target),'no inspection when down');if(target.occupied)checkSeats('bay '+n);else assert(!parked&&$('walk').hidden,'empty bay');action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
  if(lifts[n-1].occupied){
@@ -232,6 +232,35 @@ go(0,62,0,0);tick(1);assert(spawn.y===1.64&&walkable(0,62)&&!walkable(0,67),'no 
 sky();tick(1);assert(zoom===1.8&&camera.near===3&&camera.position.z>300,'overview takes in the whole campus');
 commons();tick(1);assert(camera.near===.095,'near plane restored on the ground');
 console.log('Bridge, ramps, boulevard, main entrance and wide overview passed');
+// The Commons stations, and the stairs and elevators of the classroom buildings.
+for(const [key,title] of [['foodtruck','Food truck'],['electronics','Electronics wall'],['toolwall','Tool wall'],['simulators','Racing simulators']]){
+ openStop(key);tick(1);assert(walkable(spawn.x,spawn.z)&&$('place').textContent===title&&$('area').textContent==='The Commons','plaza stop '+key+' '+$('place').textContent);
+}
+assert(!walkable(18.56,18.56)&&walkable(16.27,17.54),'the food truck is solid and its front is open');
+openStop('stairs');tick(1);assert(walkable(spawn.x,spawn.z)&&spawn.y===1.64,'stairs stop');
+for(const i of [1,2,3]){
+ const a=academy[i].angle,w=(x,z)=>academy[i].world(x,z),at=()=>academy[i].local(spawn.x,spawn.z);
+ const away=-a,back=pi-a,inward=Math.atan2(-Math.cos(a),-Math.sin(a)),outward=Math.atan2(Math.cos(a),Math.sin(a));
+ go(...w(28.6,-34.2),away,0);tick(1);assert(spawn.y===1.64&&walkable(spawn.x,spawn.z),'foot of the stairs '+i);
+ assert(!walkable(...w(28.6,-39))&&!walkable(...w(26.8,-39)),'no jumping onto the stairs from the ground '+i);
+ keys.add('w');for(let j=0;j<260&&at()[1]>-43.1;j++)tick(1);keys.clear();
+ assert(Math.abs(spawn.y-1.64-4.125)<1e-9&&$('place').textContent==='Stairs'&&$('area').textContent===subjects[i],'half landing '+i+' '+spawn.y.toFixed(3));
+ go(...w(26.8,-43.1),back,0);tick(1);assert(Math.abs(spawn.y-1.64-4.125)<1e-9,'second flight starts at the half landing '+i);
+ keys.add('w');for(let j=0;j<260&&at()[1]<-34.2;j++)tick(1);keys.clear();
+ assert(Math.abs(spawn.y-1.64-8.25)<1e-9&&!level,'top landing '+i+' '+spawn.y.toFixed(3));
+ assert(!walkable(...w(28.6,-34.2))&&!walkable(...w(23.4,-35.2)),'no stepping off the landing or through the glass '+i);
+ yaw=inward;keys.add('w');for(let j=0;j<120&&level!==i+3;j++)tick(1);for(let j=0;j<12;j++)tick(1);keys.clear();
+ assert(level===i+3&&spawn.y===8.25+1.64&&at()[0]<23.6&&$('place').textContent==='Classroom floor','through the gallery door '+i);
+ yaw=outward;keys.add('w');for(let j=0;j<160&&(level||at()[0]<26);j++)tick(1);keys.clear();
+ assert(!level&&Math.abs(spawn.y-1.64-8.25)<1e-9&&at()[0]>=26,'back out to the landing '+i);
+ assert($('place').textContent==='Elevator'&&$('interact').textContent==='Ride down to the Commons','elevator call at the top '+i);
+ action();tick(1);assert(ride&&$('interact').hidden,'riding down '+i);tick(52);assert(spawn.y<8.25+1.64&&spawn.y>1.64,'between floors '+i);tick(56);
+ assert(!ride&&spawn.y===1.64&&!level&&Math.abs(stairs.towers[i].cab.position.y)<1e-9&&walkable(spawn.x,spawn.z),'down at the Commons '+i);
+ assert($('place').textContent==='Elevator'&&$('interact').textContent==='Ride up to the classrooms','elevator call at the ground '+i);
+ action();tick(110);assert(!ride&&Math.abs(spawn.y-1.64-8.25)<1e-9&&stairs.towers[i].cab.position.y===8.25,'up at the classrooms '+i);
+}
+commons();tick(1);
+console.log('Food truck, simulators, electronics, tools, three stairs and three elevators passed');
 openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&&!parked&&!target,'V8 visitor and plinth');
 assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');

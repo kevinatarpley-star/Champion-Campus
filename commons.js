@@ -259,10 +259,10 @@ export function buildCommons(api){
  for(let i=0;i<24;i++){let p=pivot(tau*i/24);box(p,0,5.6,5.39,.08,.87,.11,brass);
    if(i%3===0)strut(p,[0,5.99,5.61],[0,11.46,6.60],.036,.036,steel)
  }
- // Four gallery islands and four exterior exhibits.
+ // Four gallery islands. The outer ring now belongs to the food truck, simulators, electronics and tools in plaza.js.
  let shades=[0x3e959a,0xc34d31,0xabc4d5,0xebdcc4,0x24546f,0xe3af3f,0x753242,0x245442];
- for(let i=0;i<8;i++){
-   const a=(i%4+.5)*pi/2,p=pivot(a),r=i<4?12.7:24.8,variant=(i+1)%4;
+ for(let i=0;i<4;i++){
+   const a=(i%4+.5)*pi/2,p=pivot(a),r=12.7,variant=(i+1)%4;
    cyl(p,0,.093,r,3.21,3.28,.165,navy,64);
    cyl(p,0,.191,r,3.16,3.2,.047,stone,64);belt(3.241,.121,.027,led,p,0,r,64);
    ring(3.04,3.085,.217,brass,0,tau,p,0,r);shadow(p,0,r,9,9,.66,.015);
