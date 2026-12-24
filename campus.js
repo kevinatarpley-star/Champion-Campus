@@ -11,7 +11,7 @@ import {buildLandscape} from './landscape.js?v=17';
 import {buildApproach} from './approach.js?v=15';
 import {buildCommons} from './commons.js?v=17';
 import {buildPlaza} from './plaza.js?v=17';
-import {buildStairs} from './stairs.js?v=17';
+import {buildStairs} from './stairs.js?v=18';
 import {buildFacades} from './facades.js?v=18';
 import {buildGarages} from './garages.js?v=12';
 import {buildEngine} from './engine.js';

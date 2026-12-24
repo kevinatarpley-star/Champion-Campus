@@ -49,7 +49,7 @@ export function buildStairs(api,academy){
    box(root,23.62,F+2.62,(DOOR[0]+DOOR[1])/2,.04,.12,.9,warm);
    // Columns carry the landings and the roof.
    for(const [x,z,solid] of [[A1+.06,Z1-1.6,1],[B0-.06,Z1-1.6,1],[A1+.06,Z0+.1],[B1+.06,Z0+.1],[24.95,Z0+.1]]){cyl(root,x,6.05,z,.085,.085,12.1,steel,12);if(solid)block(root,x,z,.3,.3)}
-   box(root,(24.9+A1)/2+.15,12.16,(Z1-1.6+TOP)/2,A1-24.6,.16,TOP-Z1+2.1,navy);box(root,(24.9+A1)/2+.15,12.25,(Z1-1.6+TOP)/2,A1-24.5,.05,TOP-Z1+2.2,red);
+   box(root,(24.9+A1)/2+.15,12.16,(Z1-1.6+TOP)/2,A1-24.6,.16,TOP-Z1+2.1,navy);box(root,(24.9+A1)/2+.15,12.25,(Z1-1.6+TOP)/2,A1-24.5,.05,TOP-Z1+2.2,red);box(root,(24.9+A1)/2+.15,12.285,(Z1-1.6+TOP)/2,A1-24.8,.02,TOP-Z1+1.9,mat(0xc4cacf,.5,.25));
    box(root,(B0+A1)/2,12.05,(Z0+Z1)/2,.7,.03,RUN,warm);
    // Louvres screen the outer side and give the tower its face.
    for(let z=Z1-1.5;z<Z0;z+=.34)box(root,A1+.16,6.3,z,.05,11.5,.2,navy);
