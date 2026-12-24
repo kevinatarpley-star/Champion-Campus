@@ -7,8 +7,9 @@ export function buildAcademy(api){
  const F=8.25,H=4.2,pi=Math.PI,result=[null];
  const steel=mat(0x0d1116,.46,.5),charcoal=mat(0x161c23,.62,.2),band=mat(0x0b1622,.42,.34),red=mat(0x800000,.36,.3);
  const enamel=mat(0xc8141f,.27,.3),chrome=mat(0xbdc6c9,.26,.78),rubber=mat(0x14181b,.82),seat=mat(0x1b2026,.7),inox=mat(0xaeb7bd,.28,.8);
- const lamp=new T.MeshBasicMaterial({color:0xffd9a3});
+ const lamp=new T.MeshBasicMaterial({color:0xffd9a3});lamp.name='LED warm pendant';
  const glass=new T.MeshStandardMaterial({color:0x8fb4c6,opacity:.2,transparent:true,roughness:.1,metalness:.3,side:T.DoubleSide,depthWrite:false});
+ glass.name='Glass academy';
  const plane=new T.PlaneGeometry();
  const pane=(p,x,y,z,w,h,a=0)=>{const o=mesh(p,plane,glass,x,y,z,a);o.scale.set(w,h,1);return o};
  let seed=7741;
@@ -34,10 +35,10 @@ export function buildAcademy(api){
  concrete.name='Classroom floor';
  // Painted block in the charcoal navy of the reference rooms.
  const courses=texture(1024,512,(c,w,h)=>{
-   c.fillStyle='#0a0e13';c.fillRect(0,0,w,h);
+   c.fillStyle='#070d1a';c.fillRect(0,0,w,h);
    for(let j=0;j<8;j++)for(let i=-1;i<8;i++){
      const x=128*i+64*(j%2),y=64*j,n=Math.round(rand()*6);
-     c.fillStyle='rgb('+(30+n)+','+(37+n)+','+(48+n)+')';c.fillRect(x+1,y+1,126,62);
+     c.fillStyle='rgb('+(16+n)+','+(33+n)+','+(64+n)+')';c.fillRect(x+1,y+1,126,62);
      c.fillStyle='rgba(180,196,210,.10)';c.fillRect(x+2,y+2,124,1);
      c.fillStyle='rgba(0,0,0,.4)';c.fillRect(x+1,y+61,126,2)
    }
@@ -49,7 +50,7 @@ export function buildAcademy(api){
    const key=u.toFixed(2)+':'+v.toFixed(2);
    if(!tiles.has(key)){
      const map=courses.clone();map.repeat.set(u,v);map.needsUpdate=true;
-     tiles.set(key,new T.MeshStandardMaterial({map,roughness:.82,metalness:.03}))
+     const m=new T.MeshStandardMaterial({map,roughness:.82,metalness:.03});m.name='Block wall academy';tiles.set(key,m)
    }
    return tiles.get(key)
  }
@@ -62,6 +63,7 @@ export function buildAcademy(api){
    for(const [r,a] of [[0,.95],[.2,.62],[.45,.28],[.75,.08],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')');
    c.fillStyle=g;c.fillRect(-w,-h,2*w,2*h)
  })});
+ pool.name='Painted light pool';
  function wash(p,x,z){
    const o=mesh(p,plane,pool,x,2.0,z);o.scale.set(3.4,3.9,1);o.renderOrder=2;
    pendant(p,x,z+.62)
@@ -110,7 +112,7 @@ export function buildAcademy(api){
    const obstacles=[];
    const block=(x,z,w,d)=>obstacles.push([x-w/2-.23,z-d/2-.23,x+w/2+.23,z+d/2+.23]);
    // Floor plate, roof and a tall sign band that reads across the campus.
-   box(root,0,F-.33,-43,49.6,.66,21.4,band);
+   box(root,0,F-.37,-43,49.6,.66,21.4,band);
    box(root,0,F-.03,-32.29,49.62,.05,.04,red);
    box(root,0,F+H+.45,-43,49.6,.9,21.4,band);
    box(root,0,F+H+1.4,-32.45,49.6,1.0,.3,band);box(root,0,F+H+1.4,-53.55,49.6,1.0,.3,band);
@@ -125,7 +127,7 @@ export function buildAcademy(api){
    label(root,name,0,F+H+.92,-39.4,Math.min(42,name.length*1.62),2.6).rotation.x=-pi/2;
    const p=new T.Group();root.add(p);p.position.y=F;
    box(p,0,-.03,-42.8,47.8,.06,19.9,concrete);
-   box(p,0,H+.04,-42.8,47.8,.08,19.9,charcoal);
+   box(p,0,H-.03,-42.8,47.8,.08,19.9,charcoal);
    for(let k=-5;k<=5;k++)box(p,k*4.2,H-.12,-42.8,.14,.24,19.6,steel);
    // Black-framed glass on the Commons side and both ends. The rear wall is solid.
    for(let k=-12;k<=12;k++){

@@ -1,0 +1,411 @@
+// The road in from the outside world: main entrance, boulevard, roundabout,
+// the bridge over the circuit and the ramp down into campus. Meter scale.
+// Everything here is made on the device. Lettering only, no crest or logo.
+export function buildApproach(api,plant={}) {
+ const {T,scene,box,cyl,mat,mesh,label,block,texture,shadow}=api;
+ const pi=Math.PI,tau=2*pi;
+ // The offline export replaces contact shadows with nothing. Skip every painted shadow there.
+ const decals=!!shadow(new T.Group(),0,0,1,1);
+ const AX=46,DECK=6,RUN=80,slope=Math.atan(DECK/RUN);
+ const group=name=>{const g=new T.Group();g.name=name;g.userData.dynamic=true;scene.add(g);return g};
+ const span=group('Approach bridge'),outer=group('Approach boulevard'),lots=group('Approach parking'),horizon=group('Approach horizon');
+ let seed=5179;
+ const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+ function grain(c,w,h,strength){
+   const raw=c.getImageData(0,0,w,h),p=raw.data;
+   for(let i=0;i<p.length;i+=4){const a=(rnd()-.5)*strength;p[i]+=a;p[i+1]+=a;p[i+2]+=a}
+   c.putImageData(raw,0,0)
+ }
+ const steel=mat(0x0d1116,.46,.5),band=mat(0x0b1622,.42,.34),red=mat(0x800000,.36,.3);
+ const concrete=mat(0xb4b1a8,.88,.02),kerb=mat(0x9d9a92,.9,.02),rubber=mat(0x14181b,.82),soil=mat(0x33291f,.98);
+ const roofing=mat(0x8c9196,.92,.02),glassy=mat(0x0f151b,.16,.6);
+ const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm street';
+ // Asphalt with the markings painted in. One tile is twelve metres of road.
+ function pavement(kind){
+   const map=texture(256,512,(c,w,h)=>{
+     c.fillStyle='#3c3e42';c.fillRect(0,0,w,h);
+     for(let i=0;i<26;i++){
+       const x=rnd()*w,y=rnd()*h,r=20+rnd()*70,g=c.createRadialGradient(x,y,0,x,y,r);
+       g.addColorStop(0,rnd()<.5?'rgba(255,255,255,.035)':'rgba(0,0,0,.07)');g.addColorStop(1,'rgba(0,0,0,0)');
+       c.fillStyle=g;c.fillRect(x-r,y-r,2*r,2*r)
+     }
+     grain(c,w,h,24);
+     const walk=kind==='deck'?.13:0;
+     if(walk){
+       // Raised walks on both sides of a deck or ramp.
+       for(const x of [0,w*(1-walk)]){
+         c.fillStyle='#b3b0a7';c.fillRect(x,0,w*walk,h);
+         c.fillStyle='rgba(60,60,58,.5)';for(let j=0;j<6;j++)c.fillRect(x,j*h/6,w*walk,2);
+       }
+       c.fillStyle='#8f8c84';c.fillRect(w*walk-3,0,3,h);c.fillRect(w*(1-walk),0,3,h)
+     }
+     const a=walk+.03,b=1-walk-.03;
+     c.fillStyle='#e7e5dc';
+     if(kind!=='plain'){c.fillRect(w*a,0,w*.016,h);c.fillRect(w*b-w*.016,0,w*.016,h)}
+     if(kind==='lanes')c.fillRect(w*.493,0,w*.014,h*.27);
+     if(kind==='two'||kind==='deck'){c.fillStyle='#d6a326';c.fillRect(w*.484,0,w*.011,h);c.fillRect(w*.505,0,w*.011,h)}
+   });
+   map.wrapT=T.RepeatWrapping;
+   const m=new T.MeshStandardMaterial({map,roughness:.9,metalness:.02,side:T.DoubleSide});m.name='Road '+kind;return m
+ }
+ const road={plain:pavement('plain'),edge:pavement('edge'),two:pavement('two'),lanes:pavement('lanes'),deck:pavement('deck')};
+ const tarmac=(u,v)=>{
+   const map=road.plain.map.clone();map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(u,v);map.needsUpdate=true;
+   const m=new T.MeshStandardMaterial({map,roughness:.92,metalness:.02});m.name='Parking surface';return m
+ };
+ const paving=(()=>{
+   const map=texture(128,128,(c,w,h)=>{
+     c.fillStyle='#b6b3aa';c.fillRect(0,0,w,h);grain(c,w,h,14);
+     c.fillStyle='rgba(70,70,66,.55)';c.fillRect(0,0,w,2);c.fillRect(0,0,2,h)
+   });
+   map.wrapS=map.wrapT=T.RepeatWrapping;
+   const m=new T.MeshStandardMaterial({map,roughness:.86,metalness:.02,side:T.DoubleSide});m.name='Walk paving';return m
+ })();
+ const lawn=(()=>{
+   const map=texture(256,256,(c,w,h)=>{c.fillStyle='rgb(72,97,60)';c.fillRect(0,0,w,h);grain(c,w,h,34)});
+   map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3,3);
+   const m=new T.MeshStandardMaterial({map,roughness:.96,metalness:0});m.name='Median lawn';return m
+ })();
+ // Painted block in the same navy as the halls. One texture is 3.2 m by 1.6 m.
+ const courses=texture(1024,512,(c,w,h)=>{
+   c.fillStyle='#070d1a';c.fillRect(0,0,w,h);
+   for(let j=0;j<8;j++)for(let i=-1;i<8;i++){
+     const x=128*i+64*(j%2),y=64*j,n=Math.round(rnd()*6);
+     c.fillStyle='rgb('+(13+n)+','+(29+n)+','+(56+n)+')';c.fillRect(x+1,y+1,126,62);
+     c.fillStyle='rgba(180,196,210,.10)';c.fillRect(x+2,y+2,124,1);
+     c.fillStyle='rgba(0,0,0,.4)';c.fillRect(x+1,y+61,126,2)
+   }
+   grain(c,w,h,9)
+ });
+ courses.wrapS=courses.wrapT=T.RepeatWrapping;
+ const blockwork=new T.MeshStandardMaterial({map:courses,roughness:.82,metalness:.03,side:T.DoubleSide});
+ blockwork.name='Block wall approach';
+ function geometry(pos,uv,idx){
+   const g=new T.BufferGeometry();
+   g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+   g.setIndex(idx);g.computeVertexNormals();return g
+ }
+ // A ribbon of constant width along a centreline of [x,y,z] points.
+ function ribbon(parent,pts,width,material,tile=12,closed=false){
+   const pos=[],uv=[],idx=[],n=pts.length;let run=0;
+   for(let i=0;i<n+(closed?1:0);i++){
+     const p=pts[i%n],a=closed?pts[(i-1+n)%n]:pts[Math.max(0,i-1)],b=closed?pts[(i+1)%n]:pts[Math.min(n-1,i+1)];
+     let tx=b[0]-a[0],tz=b[2]-a[2];const l=Math.hypot(tx,tz)||1;tx/=l;tz/=l;
+     if(i){const q=pts[(i-1)%n];run+=Math.hypot(p[0]-q[0],p[1]-q[1],p[2]-q[2])}
+     pos.push(p[0]+tz*width/2,p[1],p[2]-tx*width/2,p[0]-tz*width/2,p[1],p[2]+tx*width/2);
+     uv.push(0,run/tile,1,run/tile);
+     if(i){const k=2*i-2;idx.push(k,k+1,k+2,k+1,k+3,k+2)}
+   }
+   const o=new T.Mesh(geometry(pos,uv,idx),material);parent.add(o);return o
+ }
+ const ring=(cx,cz,r,y,n=64)=>Array.from({length:n},(_,i)=>[cx+r*Math.cos(tau*i/n),y,cz+r*Math.sin(tau*i/n)]);
+ // A wall face from three or four corners. Texture units are metres.
+ function face(parent,pts,material=blockwork,su=3.2,sv=1.6){
+   const pos=[],uv=[],o=pts[0];
+   for(const p of pts){pos.push(...p);uv.push(Math.hypot(p[0]-o[0],p[2]-o[2])/su,p[1]/sv)}
+   const m=new T.Mesh(geometry(pos,uv,pts.length===3?[0,1,2]:[0,1,2,0,2,3]),material);parent.add(m);return m
+ }
+ // Four block faces and a cap around a rectangle.
+ function walls(parent,x0,z0,x1,z1,y0,y1,cap=concrete){
+   face(parent,[[x0,y0,z0],[x1,y0,z0],[x1,y1,z0],[x0,y1,z0]]);
+   face(parent,[[x1,y0,z0],[x1,y0,z1],[x1,y1,z1],[x1,y1,z0]]);
+   face(parent,[[x1,y0,z1],[x0,y0,z1],[x0,y1,z1],[x1,y1,z1]]);
+   face(parent,[[x0,y0,z1],[x0,y0,z0],[x0,y1,z0],[x0,y1,z1]]);
+   if(cap)box(parent,(x0+x1)/2,y1+.07,(z0+z1)/2,x1-x0+.16,.14,z1-z0+.16,cap)
+ }
+ // Sun-side shadows for the parts of campus beyond the reach of the shadow map.
+ const dusk=new T.MeshBasicMaterial({color:0x05070b,transparent:true,opacity:.32,depthWrite:false});
+ const SUN=[52/31,21/31];
+ function shade(parent,pts,y=.055){
+   if(!decals)return null;
+   const s=new T.Shape();pts.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
+   const o=new T.Mesh(new T.ShapeGeometry(s),dusk);o.rotation.x=-pi/2;o.position.y=y;o.renderOrder=1;parent.add(o);return o
+ }
+ function cast(parent,x0,z0,x1,z1,top,base=0,y=.055){
+   const a=[base*SUN[0],base*SUN[1]],b=[top*SUN[0],top*SUN[1]];
+   return shade(parent,[[x0+a[0],z0+a[1]],[x1+a[0],z0+a[1]],[x1+b[0],z0+b[1]],[x1+b[0],z1+b[1]],[x0+b[0],z1+b[1]],[x0+a[0],z1+a[1]]],y)
+ }
+ const softShadows=new T.Group();softShadows.name='Approach soft shadows';softShadows.visible=false;scene.add(softShadows);
+ const tree=(x,y,z,s)=>{if(plant.tree){plant.tree(x,y,z,s);block(outer,x,z,.7,.7)}};
+ function pole(parent,x,z,h,arms){
+   cyl(parent,x,h/2,z,.075,.11,h,steel,10);cyl(parent,x,.2,z,.2,.24,.4,steel,10);
+   for(const [dx,dz] of arms){
+     box(parent,x+dx*.75,h-.08,z+dz*.75,Math.abs(dx)*1.5+.08,.07,Math.abs(dz)*1.5+.08,steel);
+     box(parent,x+dx*1.45,h-.14,z+dz*1.45,dx?.72:.3,.07,dz?.72:.3,steel);
+     box(parent,x+dx*1.45,h-.185,z+dz*1.45,dx?.6:.22,.025,dz?.6:.22,warm)
+   }
+   block(parent,x,z,.4,.4)
+ }
+
+ // Open steel railing on a low kerb between two points, level or sloping.
+ function railing(parent,a,b){
+   const dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2],run=Math.hypot(dx,dz),len=Math.hypot(run,dy),alongX=Math.abs(dx)>Math.abs(dz);
+   const bar=(y,h,t,m)=>{
+     const o=box(parent,(a[0]+b[0])/2,(a[1]+b[1])/2+y,(a[2]+b[2])/2,alongX?len:t,h,alongX?t:len,m);
+     if(alongX)o.rotation.z=Math.atan(dy/dx);else o.rotation.x=-Math.atan(dy/dz);
+   };
+   bar(.13,.26,.3,concrete);bar(1.12,.06,.09,steel);for(const y of [.5,.72,.94])bar(y,.025,.03,steel);
+   const n=Math.max(1,Math.round(run/2.4));
+   for(let i=0;i<=n;i++){const t=i/n;box(parent,a[0]+dx*t,a[1]+dy*t+.69,a[2]+dz*t,.06,.86,.06,steel)}
+ }
+ // ---------- Inside the circuit: arrival loop, ramp and overlook ----------
+ const LX=-56,LZ=71;
+ ribbon(span,ring(LX,LZ,7.3,.03),5.4,road.edge,tau*7.3/4,true);
+ cyl(span,LX,.16,LZ,4.6,4.6,.32,kerb,40);cyl(span,LX,.33,LZ,4.35,4.35,.04,soil,40);
+ block(span,LX,LZ,6.4,6.4);
+ if(plant.tree)plant.tree(LX,.33,LZ,1.25);
+ ribbon(span,[[LX+9.6,.025,71],[-42,.025,71]],7,road.two);
+ ribbon(span,[[LX,.04,LZ-9.6],[LX,.04,55.9]],5,paving,2);
+ // Ramp: eighty metres at 7.5 percent, held by block walls.
+ ribbon(span,[[-42,.03,71],[38,DECK+.03,71]],10,road.deck);
+ for(const z of [66,76])face(span,[[-42,0,z],[38,0,z],[38,DECK,z]]);
+ for(const z of [66.17,75.83])railing(span,[-42,0,z],[38,DECK,z]);
+ // Overlook where the road turns onto the bridge.
+ walls(span,38,65.5,51.5,80,0,DECK,null);
+ ribbon(span,[[38,DECK+.03,72.75],[51.5,DECK+.03,72.75]],14.5,road.plain);
+ railing(span,[38,DECK,65.67],[51.5,DECK,65.67]);railing(span,[51.33,DECK,65.5],[51.33,DECK,80]);
+ railing(span,[38.17,DECK,76],[38.17,DECK,80]);railing(span,[38,DECK,79.83],[40.5,DECK,79.83]);
+ label(span,'CHAMPION UNIVERSITY',51.53,3.5,72.75,11.4,.98,pi/2);
+ box(span,51.53,2.82,72.75,.04,.08,12.2,red);
+ label(span,'CHAMPION UNIVERSITY',44.75,3.5,65.47,11.4,.98,pi);
+ box(span,44.75,2.82,65.47,12.2,.08,.04,red);
+ // ---------- The bridge over the circuit ----------
+ box(span,AX,DECK-.2,96.75,11,.4,33.5,concrete);
+ ribbon(span,[[AX,DECK+.035,79.9],[AX,DECK+.035,113.5]],11,road.deck);
+ for(const x of [40.8,51.2]){
+   box(span,x,5.05,95.25,.6,1.5,30.5,band);
+   box(span,x,4.33,95.25,.72,.07,30.5,red);
+   railing(span,[x<AX?40.67:51.33,DECK,80],[x<AX?40.67:51.33,DECK,113.5])
+ }
+ for(const x of [43.4,46,48.6])box(span,x,5.2,95.25,.45,1.2,30.5,steel);
+ label(span,'CHAMPION UNIVERSITY',40.49,5.12,95.13,14.6,.86,-pi/2);
+ label(span,'CHAMPION UNIVERSITY',51.51,5.12,95.13,14.6,.86,pi/2);
+ // South abutment and the ramp down to the roundabout.
+ walls(span,40.5,110.5,51.5,113.5,0,DECK,null);
+ ribbon(span,[[AX,DECK+.03,113.5],[AX,.03,193.5],[AX,.03,199]],11,road.deck);
+ for(const x of [40.5,51.5])face(span,[[x,0,193.5],[x,0,113.5],[x,DECK,113.5]]);
+ for(const x of [40.67,51.33])railing(span,[x,DECK,113.5],[x,0,193.5]);
+ // Shadows for phones, where the sun casts none.
+ cast(softShadows,40.5,80,51.5,110.5,DECK,4.3);
+ cast(softShadows,38,65.5,51.5,80,DECK);
+ shade(softShadows,[[-42,76],[38,76],[38+DECK*SUN[0],76+DECK*SUN[1]]]);
+ shade(outer,[[51.5,113.5],[51.5+DECK*SUN[0],113.5+DECK*SUN[1]],[51.5,193.5]]);
+
+ // ---------- Roundabout ----------
+ const RX=AX,RZ=216;
+ ribbon(outer,ring(RX,RZ,14,.045,96),8,road.edge,tau*14/7,true);
+ ribbon(outer,ring(RX,RZ,19.75,.05,96),2.5,paving,tau*19.75/50,true);
+ cyl(outer,RX,.17,RZ,10,10,.34,kerb,64);cyl(outer,RX,.35,RZ,9.7,9.7,.04,lawn,64);
+ const sign=(parent,x,z,w,h,deep,letter)=>{
+   walls(parent,x-w/2,z-deep/2,x+w/2,z+deep/2,0,h);
+   for(const s of [-1,1]){
+     label(parent,'CHAMPION UNIVERSITY',x,h*.56,z+s*(deep/2+.03),w*.82,w*.82/11.6,s>0?0:pi);
+     box(parent,x,h*.56-w*.058,z+s*(deep/2+.03),w*.86,.07,.03,red)
+   }
+   for(const dx of [-w*.3,0,w*.3])box(parent,x+dx,.12,z+deep/2+.9,.5,.1,.22,warm)
+ };
+ // A lettered tower closes the view up the boulevard and marks the campus from every side.
+ const TOP=46,TW=6.2;
+ walls(outer,RX-TW/2-1.3,RZ-TW/2-1.3,RX+TW/2+1.3,RZ+TW/2+1.3,0,1.2);
+ walls(outer,RX-TW/2,RZ-TW/2,RX+TW/2,RZ+TW/2,0,TOP,null);
+ box(outer,RX,TOP-7.1,RZ,TW+.16,.24,TW+.16,red);
+ box(outer,RX,TOP+.12,RZ,TW+.5,.24,TW+.5,band);
+ for(const dx of [-1,1])for(const dz of [-1,1])box(outer,RX+dx*(TW/2-.4),TOP+2.5,RZ+dz*(TW/2-.4),.8,4.6,.8,band);
+ box(outer,RX,TOP+2.4,RZ,TW-1.9,4.3,TW-1.9,warm);
+ box(outer,RX,TOP+4.95,RZ,TW+.7,.34,TW+.7,band);box(outer,RX,TOP+5.2,RZ,TW+.2,.16,TW+.2,red);
+ for(const [dx,dz,r] of [[0,1,0],[0,-1,pi],[1,0,pi/2],[-1,0,-pi/2]]){
+   const t=label(outer,'CHAMPION UNIVERSITY',RX+dx*(TW/2+.03),TOP*.5-1.5,RZ+dz*(TW/2+.03),24,2.07,r);t.rotation.z=pi/2
+ }
+ block(outer,RX,RZ,16,16);cast(outer,RX-TW/2,RZ-TW/2,RX+TW/2,RZ+TW/2,TOP+5);
+ // East and west arms lead to the parking fields.
+ for(const s of [-1,1]){
+   const lx=AX+s*98;
+   ribbon(outer,[[AX+s*17.6,.03,RZ],[lx,.03,RZ]],7,road.two);
+   ribbon(outer,[[lx,.032,RZ-3.5],[lx,.032,252]],7,road.two);
+ }
+ // ---------- Boulevard to the main entrance ----------
+ const B0=234,B1=424,END=452;
+ for(const x of [39.5,52.5])ribbon(outer,[[x,.03,B0-2.4],[x,.03,B1]],7,road.lanes);
+ for(const x of [34.25,57.75])ribbon(outer,[[x,.05,B0],[x,.05,B1-12]],3.5,paving,3.5/1);
+ box(outer,AX,.11,(B0+412)/2,6,.22,412-B0,kerb);box(outer,AX,.225,(B0+412)/2,5.6,.03,411.6-B0,lawn);
+ cyl(outer,AX,.11,B0,3,3,.22,kerb,24);cyl(outer,AX,.11,412,3,3,.22,kerb,24);
+ // Twin banners read CHAMPION | UNIVERSITY to the road in both directions.
+ const banner=(x,z,side,word)=>{
+   const bx=x+side*.68;
+   box(outer,bx,6.9,z,.9,2.6,.05,band);
+   for(const y of [8.24,5.56])box(outer,bx,y,z,.98,.06,.07,steel);
+   box(outer,bx,8.06,z,.9,.1,.06,red);
+   for(const f of [-1,1]){const t=label(outer,word,bx,6.8,z+f*.035,2.24,.4,f>0?0:pi);t.rotation.z=pi/2}
+ };
+ for(let k=0;k<11;k++){
+   const z=242+k*15.2;
+   for(const x of [29.6,62.4])tree(x,.0,z,1.0+.25*rnd());
+   if(k<10){
+     tree(AX,.22,z+3.2,.95+.2*rnd());
+     pole(outer,AX,z+10.8,9,[[-1,0],[1,0]]);banner(AX,z+10.8,-1,'CHAMPION');banner(AX,z+10.8,1,'UNIVERSITY')
+   }
+ }
+ // Main entrance: two pylons and two lettered wing walls.
+ const GZ=402;
+ for(const s of [-1,1]){
+   const px=AX+s*15;
+   walls(outer,px-1.3,GZ-1.3,px+1.3,GZ+1.3,0,8.6);
+   box(outer,px,8.2,GZ,2.72,.16,2.72,red);box(outer,px,8.95,GZ,1.5,.42,1.5,warm);box(outer,px,9.2,GZ,2.0,.1,2.0,steel);
+   block(outer,px,GZ,2.7,2.7);
+   const wing=new T.Group();wing.position.set(AX+s*26.5,0,GZ+2.2);wing.rotation.y=-s*.2;outer.add(wing);
+   sign(wing,0,0,19.5,3.0,.9);block(wing,0,0,19.5,1.2);
+   cast(outer,px-1.3,GZ-1.3,px+1.3,GZ+1.3,8.6)
+ }
+ // The road carries on through the hills to the city.
+ for(const [x,xe,y] of [[39.5,43.9,.028],[52.5,48.1,.022]])ribbon(outer,[[x,y,B1],[xe,y,B1+20]],7,road.plain);
+ ribbon(outer,[[AX,.016,413],[AX,.016,B1+22]],7,road.plain);
+ ribbon(horizon,[[AX,.034,B1+12],[AX,.034,1480]],8.6,road.two);
+ const city=texture(2048,256,(c,w,h)=>{
+   const tall=x=>{const t=(x-w*.5)/(w*.13);return Math.exp(-t*t)};
+   for(const [n,shade,low,high,lit] of [[90,'#a9b4bd',14,48,0],[70,'#8e9aa6',18,74,.5],[46,'#73808d',20,96,1]]){
+     for(let i=0;i<n;i++){
+       const x=rnd()*w,bw=10+rnd()*30,k=tall(x),bh=low+rnd()*(high-low)*(.35+.65*k)+(rnd()<.12*k?40+rnd()*70:0),y=h-22-bh;
+       c.fillStyle=shade;c.fillRect(x,y,bw,bh+24);
+       if(rnd()<.3)c.fillRect(x+bw*.3,y-5-rnd()*9,bw*.4,14);
+       if(lit)for(let j=0;j<bw*bh/26*lit;j++){
+         c.fillStyle=rnd()<.7?'rgba(255,214,160,.75)':'rgba(214,232,255,.6)';
+         c.fillRect(x+2+rnd()*(bw-4),y+3+rnd()*(bh-4),1.3,1.6)
+       }
+     }
+   }
+   // Ground haze matches the fog so the horizon closes without a seam.
+   const g=c.createLinearGradient(0,h*.34,0,h);
+   g.addColorStop(0,'rgba(192,206,210,0)');g.addColorStop(.62,'rgba(192,206,210,.55)');g.addColorStop(.9,'rgba(192,206,210,1)');
+   c.fillStyle=g;c.fillRect(0,0,w,h)
+ });
+ const skyline=mesh(horizon,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:city,transparent:true,fog:false,toneMapped:false,depthWrite:false}),AX,74,1620,pi);
+ skyline.scale.set(1500,187.5,1);skyline.renderOrder=-5;
+
+ // ---------- Six buildings on the boulevard ----------
+ function facade(floors){
+   const bays=20,first=4.8,each=4.2,H=first+each*(floors-1),lit=[];
+   const map=texture(1024,512,(c,w,h)=>{
+     c.fillStyle='#0b1420';c.fillRect(0,0,w,h);
+     let y1=h;
+     for(let f=0;f<floors;f++){
+       const fh=(f?each:first)/H*h,y0=y1-fh,sp=(f?1.0:1.15)/H*h,pw=w/bays;
+       for(let b=0;b<bays;b++){
+         const x=b*pw,on=rnd()<(f?.24:.55),g=c.createLinearGradient(0,y0+sp,0,y1);
+         if(on){g.addColorStop(0,rnd()<.5?'#f1c88d':'#e4b473');g.addColorStop(1,'#93704a');lit.push([x+2,y0+sp,pw-4,fh-sp-2,.55+.45*rnd()])}
+         else{g.addColorStop(0,'#33506c');g.addColorStop(.5,'#1c3047');g.addColorStop(1,'#111d2b')}
+         c.fillStyle=g;c.fillRect(x+2,y0+sp,pw-4,fh-sp-2);
+         if(rnd()<.3){c.fillStyle=on?'rgba(255,240,214,.5)':'rgba(170,186,200,.16)';c.fillRect(x+2,y0+sp,pw-4,(fh-sp)*(.25+.4*rnd()))}
+         c.fillStyle='#0a1118';c.fillRect(x+pw/2-1,y0+sp,2,fh-sp)
+       }
+       c.fillStyle='#0b1622';c.fillRect(0,y0,w,sp);c.fillStyle='rgba(150,170,190,.12)';c.fillRect(0,y0+sp-2,w,2);
+       y1=y0
+     }
+     grain(c,w,h,6)
+   });
+   const glow=texture(1024,512,(c,w,h)=>{
+     c.fillStyle='#000';c.fillRect(0,0,w,h);
+     for(const [x,y,a,b,k] of lit){c.fillStyle='rgba(255,190,122,'+(.62*k).toFixed(2)+')';c.fillRect(x,y,a,b)}
+   });
+   map.wrapS=glow.wrapS=T.RepeatWrapping;
+   const m=new T.MeshStandardMaterial({map,emissiveMap:glow,emissive:0xffffff,emissiveIntensity:.8,roughness:.2,metalness:.55,side:T.DoubleSide});
+   m.name='Curtain wall '+floors;return {m,H}
+ }
+ const skins=new Map([[3,facade(3)],[4,facade(4)],[5,facade(5)]]);
+ function building(x0,z0,x1,z1,floors,side,path){
+   const {m,H}=skins.get(floors),w=x1-x0,d=z1-z0,cx=(x0+x1)/2,cz=(z0+z1)/2,first=4.8,each=4.2;
+   const skin=(pts)=>face(outer,pts,m,44,H);
+   skin([[x0+.3,0,z0+.3],[x1-.3,0,z0+.3],[x1-.3,H,z0+.3],[x0+.3,H,z0+.3]]);
+   skin([[x1-.3,0,z0+.3],[x1-.3,0,z1-.3],[x1-.3,H,z1-.3],[x1-.3,H,z0+.3]]);
+   skin([[x1-.3,0,z1-.3],[x0+.3,0,z1-.3],[x0+.3,H,z1-.3],[x1-.3,H,z1-.3]]);
+   skin([[x0+.3,0,z1-.3],[x0+.3,0,z0+.3],[x0+.3,H,z0+.3],[x0+.3,H,z1-.3]]);
+   // Block piers at the corners, steel fins and floor bands give the glass depth.
+   for(const [px,pz] of [[x0,z0],[x1-1.7,z0],[x0,z1-1.7],[x1-1.7,z1-1.7]])walls(outer,px,pz,px+1.7,pz+1.7,0,H+1.3,band);
+   for(let f=0;f<floors;f++){
+     const y=first+each*f-.5;
+     box(outer,cx,y,z0+.2,w-3.4,.42,.22,band);box(outer,cx,y,z1-.2,w-3.4,.42,.22,band);
+     box(outer,x0+.2,y,cz,.22,.42,d-3.4,band);box(outer,x1-.2,y,cz,.22,.42,d-3.4,band)
+   }
+   for(let z=z0+4.4;z<z1-2;z+=4.4)for(const x of [x0+.16,x1-.16])box(outer,x,H/2,z,.24,H,.2,steel);
+   for(let x=x0+4.4;x<x1-2;x+=4.4)for(const z of [z0+.16,z1-.16])box(outer,x,H/2,z,.2,H,.24,steel);
+   box(outer,cx,H+.06,cz,w-.3,.12,d-.3,roofing);box(outer,cx,H-.05,cz,w+.12,.08,d+.12,red);
+   for(const [bx,bz,bw,bd] of [[cx,z0+.45,w-3.4,.3],[cx,z1-.45,w-3.4,.3],[x0+.45,cz,.3,d-3.4],[x1-.45,cz,.3,d-3.4]])box(outer,bx,H+.7,bz,bw,1.16,bd,band);
+   box(outer,cx+2,H+1.5,cz-5,7,2.8,9,band);box(outer,cx+2,H+2.96,cz-5,7.3,.12,9.3,steel);
+   for(const [ux,uz] of [[-6,8],[-6,13],[4,12]])box(outer,cx+ux,H+.75,cz+uz,2.6,1.2,1.9,concrete);
+   for(let k=0;k<4;k++)box(outer,cx-6.5,H+.3,cz-14+k*3.4,2.2,.3,2.4,glassy);
+   // Entrance canopy on the boulevard side.
+   const ex=side>0?x1:x0;
+   box(outer,ex+side*2.2,3.72,cz,4.6,.26,9.4,band);box(outer,ex+side*2.2,3.56,cz,4.4,.05,9.2,warm);
+   box(outer,ex+side*4.38,3.72,cz,.06,.3,9.4,red);
+   for(const dz of [-4.3,4.3])box(outer,ex+side*4.2,1.8,cz+dz,.16,3.6,.16,steel);
+   box(outer,ex+side*.9,H*.5+1.4,cz-6.1,.5,H+2.8,.28,red);
+   ribbon(outer,[[ex+side*.3,.05,cz],[path,.05,cz]],4,paving,2);
+   block(outer,cx,cz,w,d);cast(outer,x0,z0,x1,z1,H+1.1)
+ }
+ for(const [z0,z1,f] of [[244,288,4],[298,342,5],[352,396,4]]){building(-6,z0,20,z1,f,1,32.6);building(72,z0,98,z1,f,-1,59.4)}
+ // Four more stand along the ramp, so the campus runs unbroken from the circuit to the entrance.
+ for(const [z0,z1,f,g] of [[118,160,4,3],[166,208,3,5]]){building(0,z0,26,z1,f,1,33.2);building(66,z0,92,z1,g,-1,58.8)}
+ // Walks tie the buildings, the parking fields and the grandstand together.
+ for(const [a,b] of [[[32.5,293],[-12,293]],[[32.5,347],[-12,347]],[[59.5,293],[104,293]],[[59.5,347],[104,347]],
+   [[34.5,113],[34.5,200.4]],[[57.5,113],[57.5,200.4]],[[-1,114.4],[36,114.4]]])
+   ribbon(outer,[[a[0],.045,a[1]],[b[0],.045,b[1]]],3,paving,3);
+
+ // ---------- Parking fields behind the buildings ----------
+ const paint=mat(0xdedcd3,.8,.02);
+ const profile=pts=>{const s=new T.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return s};
+ const solid=(pts,width)=>{const g=new T.ExtrudeGeometry(profile(pts),{depth:width,bevelEnabled:false});g.translate(0,0,-width/2);g.rotateY(pi/2);return g};
+ const lower=solid([[-2.3,.3],[-2.3,.72],[-2.08,.84],[-1.15,.93],[1.2,.97],[2.05,.9],[2.3,.7],[2.3,.3]],1.78);
+ const cabin=solid([[-1.15,.93],[-.72,1.38],[.52,1.42],[1.2,.97]],1.56);
+const paints=[0xe9e9e4,0xb9bdc1,0x4a4f55,0x14171b,0x0b1f3b,0x800000,0x8f8a80,0xdadbd6].map(c=>mat(c,.34,.42));
+ function parked(x,z,rot){
+   const p=paints[Math.floor(rnd()*paints.length)],tall=rnd()<.42?1.17:1,long=.94+.12*rnd(),f=Math.cos(rot);
+   const a=mesh(lots,lower,p,x,.04,z,rot);a.scale.set(1,tall,long);
+   const b=mesh(lots,cabin,glassy,x,.04,z,rot);b.scale.set(1,tall,long);
+   box(lots,x,.04+1.425*tall,z+f*.1*long,1.5,.035,1.2*long,p);
+   for(const e of [-1.42,1.42])cyl(lots,x,.37,z+f*e*long,.33,.33,1.76,rubber,12).rotation.z=pi/2;
+   if(shadow)shadow(lots,x,z,3.5,6.35,.6,.052)
+ }
+ for(const s of [-1,1]){
+   const cx=AX+s*98,x0=cx-40,x1=cx+40,z0=252,deep=17.8,n=6,z1=z0+deep*n;
+   box(lots,cx,.02,(z0+z1)/2,80,.04,z1-z0,tarmac(10,13.5));
+   for(const [bx,bz,bw,bd] of [[cx-22.2,z0-.2,36.4,.4],[cx+22.2,z0-.2,36.4,.4],[cx,z1+.2,80.8,.4],[x0-.2,(z0+z1)/2,.4,z1-z0],[x1+.2,(z0+z1)/2,.4,z1-z0]])
+     box(lots,bx,.09,bz,bw,.18,bd,kerb);
+   for(let m=0;m<n;m++)for(const [row,rot] of [[z0+m*deep+2.7,pi],[z0+(m+1)*deep-2.7,0]]){
+     for(const half of [-1,1])for(let i=0;i<=13;i++){
+       const x=cx+half*(3.9+i*2.7);
+       box(lots,x,.045,row,.1,.012,5.4,paint);
+       if(i<13&&rnd()<.56)parked(x+half*1.35,row+(rnd()-.5)*.3,rnd()<.14?pi-rot:rot)
+     }
+   }
+   for(const half of [-1,1])for(let m=1;m<n;m+=2)pole(lots,cx+half*20.1,z0+m*deep,10,[[0,-1],[0,1]]);
+   for(let k=0;k<10;k++)tree(AX+s*55,0,250+k*13,1.05+.3*rnd());
+ }
+ // Lawn trees soften the ramps.
+ for(const [x,z] of [[30.4,112],[61.6,112],[30.4,163],[61.6,163],[-30,60.5],[-10,61],[12,60.5],[30,61]])tree(x,0,z,1+.3*rnd());
+ // Groves fill the lawns between the circuit, the buildings and the hills.
+ if(plant.grove){
+   const spots=[];
+   const scatter=(x0,z0,x1,z1,n)=>{
+     for(let tries=0,made=0;made<n&&tries<n*30;tries++){
+       const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);
+       if(spots.some(([a,b])=>Math.hypot(a-x,b-z)<9.5))continue;
+       spots.push([x,z]);plant.grove(x,0,z,1.05+.6*rnd());made++
+     }
+   };
+   scatter(-104,122,-14,206,24);scatter(104,118,170,206,20);scatter(-100,372,-16,418,9);scatter(106,372,186,418,9);
+   scatter(-118,226,-98,360,7);scatter(192,226,212,360,7)
+ }
+
+ // ---------- Where a visitor can walk ----------
+ const zones=[
+   [-42,66.45,38,75.55,(x)=>DECK*(x+42)/RUN,'Bridge ramp'],
+   [38,65.95,51.05,79.6,()=>DECK,'Bridge over the race track'],
+   [40.95,79.6,51.05,113.5,()=>DECK,'Bridge over the race track'],
+   [40.95,113.5,51.05,193.5,(x,z)=>DECK*(193.5-z)/RUN,'Road to the outside world'],
+   [22,193.5,70,END,()=>0,'Road to the outside world']
+ ];
+ function zone(x,z){for(const s of zones)if(x>=s[0]&&x<=s[2]&&z>=s[1]&&z<=s[3])return s;return null}
+ function surface(x,z){const s=zone(x,z);return s?s[4](x,z):null}
+ function name(x,z){const s=zone(x,z);return !s?null:(s[4](x,z)===0&&z>386?'Main entrance':s[5])}
+ return {surface,name,softShadows,bridgeView:[24,81.5,2.2,.13],bridge:[44.1,96.6,-.74,.02],entrance:[AX,447,0,.06],roots:[span,outer,lots,horizon]}
+}

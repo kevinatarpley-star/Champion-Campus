@@ -31,7 +31,8 @@ async function main(){
  (await import('../headquarters.js')).buildHQ(api);
  (await import('../academy.js')).buildAcademy(api);
  (await import('../pavilion.js')).buildPavilion(api);
- buildLandscape(api);
+ const plant=buildLandscape(api)||{};
+ (await import('../approach.js')).buildApproach(api,plant);
  // Match the precise starting pose in campus.js drive() before any time step.
  const lap=.965,length=curve.getLength(),f=curve.getTangentAt(lap);
  const pace=new T.Group();scene.add(pace);pace.position.copy(curve.getPointAt(lap));

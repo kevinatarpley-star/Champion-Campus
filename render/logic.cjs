@@ -188,6 +188,31 @@ for(let i=0;i<32;i++){
  door.step(4,null);
 }
 console.log('All 32 overhead doors passed approach, collision, inside release and reversal checks');
+// The road out: both tour stops, the walk over the bridge and the limits beside it.
+openStop('bridge');tick(1);
+assert(spawn.y===1.64&&walkable(spawn.x,spawn.z)&&$('place').textContent==='Bridge over the race track'&&$('interact').textContent==='Walk onto the bridge','bridge seen from the lawn');
+action();tick(1);
+assert(spawn.y===6+1.64&&walkable(spawn.x,spawn.z)&&$('place').textContent==='Bridge over the race track','on the bridge');
+assert(!walkable(39.9,96)&&!walkable(52.2,96),'bridge parapets');
+assert($('interact').textContent==='Main entrance'&&$('walk').hidden,'bridge action');
+action();tick(1);
+assert(spawn.y===1.64&&spawn.z>400&&$('place').textContent==='Main entrance'&&walkable(spawn.x,spawn.z),'main entrance stop');
+assert(walkable(46,430)&&!walkable(46,460)&&!walkable(10,300)&&!walkable(80,300),'limits at the entrance and the buildings');
+assert($('interact').textContent==='Bridge over the race track','entrance action');
+go(-44,71,pi/2,0);tick(1);assert(spawn.y===1.64&&walkable(spawn.x,spawn.z),'foot of the ramp');
+keys.add('w');keys.add('shift');
+for(let j=0;j<400&&spawn.x<45;j++)tick(1);
+assert(spawn.x>=45&&Math.abs(spawn.y-7.64)<1e-9&&$('place').textContent==='Bridge over the race track','walk up the ramp '+spawn.x.toFixed(1)+' '+spawn.y.toFixed(2));
+keys.clear();yaw=pi;keys.add('w');keys.add('shift');
+for(let j=0;j<900&&spawn.z<200;j++)tick(1);
+assert(spawn.z>=200&&spawn.y===1.64&&$('place').textContent==='Road to the outside world','walk down to the roundabout '+spawn.z.toFixed(1)+' '+spawn.y.toFixed(2));
+keys.clear();
+go(0,71,0,0);tick(1);assert(Math.abs(spawn.y-(1.64+6*42/80))<1e-9&&$('place').textContent==='Bridge ramp','height halfway up the ramp');
+assert(!walkable(0,64)&&!walkable(0,78),'no stepping off the side of the ramp');
+go(0,62,0,0);tick(1);assert(spawn.y===1.64&&walkable(0,62)&&!walkable(0,67),'no climbing the ramp wall');
+sky();tick(1);assert(zoom===1.8&&camera.near===3&&camera.position.z>300,'overview takes in the whole campus');
+commons();tick(1);assert(camera.near===.095,'near plane restored on the ground');
+console.log('Bridge, ramps, boulevard, main entrance and wide overview passed');
 openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&&!parked&&!target,'V8 visitor and plinth');
 assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');

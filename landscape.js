@@ -86,6 +86,13 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     mesh(planter,form[0],timber,x,y,z,r).scale.setScalar(s);
     mesh(planter,form[1],leaf,x,y,z,r).scale.setScalar(s);
   }
+  // A lighter tree for groves seen from a distance: a plain trunk under the same canopy.
+  const bole=new T.CylinderGeometry(.09,.2,5.3,6,1,true);bole.translate(0,2.65,0);
+  function grove(x,y,z,s) {
+    const form=trees[rnd()<.5?0:1],r=rnd()*tau;
+    mesh(planter,bole,timber,x,y,z,r).scale.setScalar(s);
+    mesh(planter,form[1],leaf,x,y,z,r).scale.setScalar(s);
+  }
   function sedgeGeometry(){
     const v=[],rgb=[],i=[];
     for(let j=0;j<22;j++){
@@ -139,13 +146,40 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
       }
     }
   }
-  // Hills and two overlapping tree lines wrap around the full circuit.
+  // Hills and two overlapping tree lines wrap around the whole valley. The valley
+  // runs long to the south, where the road leaves through a cut in the ridge.
   function elevation(a){return 6+3.4*Math.sin(5*a)+2.7*Math.sin(9*a)+2.8*Math.cos(3*a)}
-  const pv=[],pi=[],pc=[];
-  for(let j=0;j<=144;j++){
-    const a=tau*j/144;
-    for(const [r,h,c] of [[132,-.36,.8],[149,1.5,.75],[178,14+elevation(a),.95],[212,18+elevation(2*a+1.3),1.2],[235,1,.82]]){
-      pv.push(r*Math.cos(a),h,r*Math.sin(a));pc.push(c*.085,c*.145,c*.084);
+  const MID=130,EAST=182,SOUTH=304,RIM=320;
+  const outline=(()=>{
+    const raw=[];let run=0;
+    for(let j=0;j<=4000;j++){
+      const a=tau*j/4000,c=Math.cos(a),s=Math.sin(a);
+      const p=[EAST*Math.sign(c)*Math.sqrt(Math.abs(c)),SOUTH*Math.sign(s)*Math.sqrt(Math.abs(s))];
+      // Narrow around the circuit to the north, wide around the boulevard to the south.
+      if(p[1]<0)p[1]*=.86;
+      let t=Math.min(1,Math.max(0,(p[1]+160)/280));t=t*t*(3-2*t);
+      p[0]*=.74+.26*t;
+      if(j)run+=Math.hypot(p[0]-raw[j-1][0],p[1]-raw[j-1][1]);
+      p.push(run,40*t);raw.push(p)
+    }
+    // Even spacing along the rim keeps the cut and the corners smooth.
+    return n=>{
+      const out=[];let k=0;
+      for(let j=0;j<=n;j++){
+        const d=run*j/n;while(k<3999&&raw[k+1][2]<d)k++;
+        const a=raw[k],b=raw[k+1],t=(d-a[2])/Math.max(1e-6,b[2]-a[2]);
+        out.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[3]+(b[3]-a[3])*t])
+      }
+      out.perimeter=run;return out
+    }
+  })();
+  const pass=(x,z)=>{if(z<MID)return 1;const t=Math.min(1,Math.max(0,(Math.abs(x-46)-18)/34));return t*t*(3-2*t)};
+  const ridge=outline(RIM),pv=[],pi=[],pc=[];
+  for(let j=0;j<=RIM;j++){
+    const a=tau*j/RIM;
+    for(const [k,h,c] of [[1,-.36,.8],[1.129,1.5,.75],[1.348,1.6*(14+elevation(a)),.95],[1.606,1.6*(18+elevation(2*a+1.3)),1.2],[1.78,1,.82]]){
+      const x=ridge[j][2]+k*ridge[j][0],z=MID+k*ridge[j][1],open=pass(x,z);
+      pv.push(x,-.36+(h+.36)*open,z);pc.push(c*.085,c*.145,c*.084);
     }
     if(j>0)for(let k=0;k<4;k++){
       const n=j*5+k;pi.push(n-5,n,n-4,n-4,n,n+1);
@@ -181,10 +215,31 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
   });
   forest.anisotropy=1;
   const treeLine=new T.MeshBasicMaterial({map:forest,alphaTest:.32,side:T.DoubleSide}),panel=new T.PlaneGeometry();
-  for(const [n,r] of [[17,141],[19,155]]){
+  for(const [k,lift] of [[1.068,0],[1.174,4]]){
+    const n=Math.round(k*ridge.perimeter/53),edge=outline(n);
     for(let j=0;j<n;j++){
-      const a=tau*(j+.75)/n,h=15+elevation(a)*.47+rnd()*6;
-      mesh(planter,panel,treeLine,r*Math.sin(a),h*.5-1+(r===155?4:0),r*Math.cos(a),a+Math.PI).scale.set(r*tau/n*1.17,h,1);
+      const [x0,z0,s0]=edge[j],[x1,z1,s1]=edge[j+1],x=(s0+s1)/2+k*(x0+x1)/2,z=MID+k*(z0+z1)/2;
+      if(pass(x,z)<.72)continue;
+      const a=tau*(j+.75)/n,h=15+elevation(a)*.47+rnd()*6,dx=s1-s0+k*(x1-x0),dz=k*(z1-z0);
+      mesh(planter,panel,treeLine,x,h*.5-1+lift,z,Math.atan2(-dz,dx)).scale.set(Math.hypot(dx,dz)*1.17,h,1);
     }
   }
+  // From above, the same belt reads as a band of tree crowns.
+  canopy.wrapS=canopy.wrapT=T.RepeatWrapping;
+  const crown=new T.MeshStandardMaterial({map:canopy,color:0x9cc270,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
+  for(const [k,y,tile,wide] of [[1.05,12.5,8.2,26],[1.19,17.5,9.4,30]]){
+    const edge=outline(360);let pos=[],uv=[],ind=[],open=false;
+    for(let j=0;j<=360;j++){
+      const [x0,z0,s0]=edge[j],[x1,z1,s1]=edge[(j+1)%360],x=s0+k*x0,z=MID+k*z0;
+      let nx=k*(z1-z0),nz=-(s1-s0+k*(x1-x0));const l=Math.hypot(nx,nz)||1;nx/=l;nz/=l;
+      if(pass(x,z)<.72){open=false;continue}
+      const n=pos.length/3,v=j*ridge.perimeter*k/360/tile;
+      pos.push(x-nx*wide/2,y+1.4*Math.sin(j*.9),z-nz*wide/2,x+nx*wide/2,y+1.4*Math.cos(j*.7),z+nz*wide/2);
+      uv.push(0,v,wide/tile,v);
+      if(open)ind.push(n-2,n-1,n,n-1,n+1,n);
+      open=true
+    }
+    mesh(planter,makeGeo(pos,uv,null,ind),crown,0,0,0)
+  }
+  return {tree,grove};
 }

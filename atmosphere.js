@@ -17,7 +17,7 @@ export function environment(api,renderer) {
   #include <colorspace_fragment>
   }`}));
  sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
- scene.fog=new T.FogExp2(0xc0ced2,.00455);
+ scene.fog=new T.FogExp2(0xc0ced2,.0024);
  let env=texture(512,256,(c,w,h)=>{
    c.scale(.5,.5);w*=2;h*=2;let g=c.createLinearGradient(0,0,0,h);
    for(let [v,k] of [[0,'#47688a'],[.31,'#aacdef'],[.465,'#ffe4c9'],[.49,'#f2efea'],[.505,'#454750'],[.56,'#343b3b'],[1,'#666566']])g.addColorStop(v,k);
@@ -29,7 +29,7 @@ export function environment(api,renderer) {
  const sun=new T.DirectionalLight(0xffd5a4,2.5);
  sun.position.set(-52,31,-21);sun.castShadow=true;
  const n=matchMedia('(pointer:coarse)').matches?1024:1536;
- sun.shadow.mapSize.set(n,n);Object.assign(sun.shadow.camera,{left:-65,right:65,top:65,bottom:-65,near:.5,far:165});
+ sun.shadow.mapSize.set(n,n);Object.assign(sun.shadow.camera,{left:-65,right:92,top:65,bottom:-65,near:.5,far:165});
  sun.shadow.normalBias=.035;sun.shadow.bias=-.00013;sun.shadow.radius=3;
  scene.add(sun,new T.HemisphereLight(0xc7ddff,0xe5b993,.82));
  let seed=891,rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
@@ -50,7 +50,7 @@ export function environment(api,renderer) {
  let geo=new T.ShapeGeometry(shape,96);let plaza=mesh(scene,geo,paving([150,149,142],1/6,true),0,0,0);plaza.rotation.x=-Math.PI/2;
  // Keep the terrain outside the recessed lounge.
  
- let ground=new T.Shape();ground.moveTo(-780,-780);ground.lineTo(780,-780);ground.lineTo(780,780);ground.lineTo(-780,780);ground.closePath();
+ let ground=new T.Shape();ground.moveTo(-2600,-2600);ground.lineTo(2600,-2600);ground.lineTo(2600,2600);ground.lineTo(-2600,2600);ground.closePath();
  let cut=new T.Path();cut.absarc(0,0,7.96,0,2*Math.PI,true);ground.holes.push(cut);
  g.geometry=new T.ShapeGeometry(ground,96);grass.map.repeat.set(.15,.15);base.dispose();
  // Raised borders are flush where the four pedestrian routes cross.

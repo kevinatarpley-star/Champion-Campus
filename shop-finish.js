@@ -70,7 +70,7 @@ export function shopFinish({T, scene}, onUpdate = () => {}) {
         m.map = tile(tex,u,v);
         if (m.bumpMap === original) m.bumpMap = m.map;
         original.dispose();
-        m.color.setHex(0x1b2a3a);
+        m.color.setHex(0x1f3862);
         m.roughness = .75;
         m.metalness = .025;
         m.needsUpdate = true;
