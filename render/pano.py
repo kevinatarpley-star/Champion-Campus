@@ -10,6 +10,7 @@
 #   python3 render/pano.py 4096 15 pool
 #   python3 render/pano.py 4096 40 roof
 #   python3 render/pano.py 4096 18 office
+#   python3 render/pano.py 4096 14 commons
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -156,11 +157,14 @@ STOPS={
  # stop lower: here the sun lies across the carpet a few steps from the visitor, and at the lower
  # floor's exposure that patch burned white and the sky through the glass went pale. 18 samples.
  'office':dict(eye=(-12.1,14.58,-42.32),ahead=(-18.2831,14.58,-34.4607),sun_height=22,exposure=1.55,strips=24.,weave=(2.2,4.5),navy=(3.8,3.8,5.2),wood=(.5,.48,.52),leather=(.6,.5,.5)),
- # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
- # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
- # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
- # buildings.
- 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
+ # The Commons, outdoors under the dome and the walk's own sun: a few steps from the lounge, looking
+ # across it and the turntable car to Headquarters. All four halls show from here, so their bays
+ # are lit by their own lamps, as at Headquarters, and the pool behind the visitor mirrors the
+ # stage. The sun falls through the dome and lays the shadows of its ribs on the paving. 14 samples.
+ 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # Places tried at 2048 wide with 6 samples only. Neither has a picture in pano/ yet (see
+ # log/views.md). The main entrance, which waits for hills that hold up when the visitor turns
+ # round. The bridge view, which waits for the grass and the boulevard buildings.
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
