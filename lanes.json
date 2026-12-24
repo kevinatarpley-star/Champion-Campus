@@ -1,0 +1,23 @@
+{
+  "until": null,
+  "budget": {
+    "commons": {"triangles": 700000, "calls": 820, "textures": 260},
+    "campus": {"triangles": 1050000, "calls": 1900},
+    "entrance": {"triangles": 1060000, "calls": 1900},
+    "garage": {"triangles": 350000, "calls": 300},
+    "stairs": {"triangles": 450000, "calls": 420},
+    "advisor": {"triangles": 410000, "calls": 690}
+  },
+  "lanes": [
+    {"id": "views", "minute": 1, "name": "Look-around pictures", "owns": ["around.js", "pano/**", "views/**", "thumbs/**", "render/pano.py", "render/full.py", "render/look.cjs", "render/README.md", "render/oidn/**"]},
+    {"id": "vr", "minute": 7, "name": "VR mode", "owns": ["panorama*.js", "vr*.js"]},
+    {"id": "courtyard", "minute": 13, "name": "Courtyard life", "owns": ["plaza*.js", "commons*.js", "hangout*.js", "pavilion*.js", "life*.js"]},
+    {"id": "buildings", "minute": 19, "name": "Buildings and arrival", "owns": ["facades*.js", "stairs*.js", "approach*.js"]},
+    {"id": "grounds", "minute": 25, "name": "Trees, grass, water, sky and circuit", "owns": ["landscape*.js", "atmosphere*.js", "track*.js"]},
+    {"id": "shops", "minute": 31, "name": "Training garages", "owns": ["garages*.js", "doors*.js", "shop-finish*.js", "engine*.js"]},
+    {"id": "cars", "minute": 37, "name": "Cars and the helicopter", "owns": ["cars*.js", "vehicle-surfaces*.js", "helicopter*.js", "exhibits/**", "render/pack-v8.cjs"]},
+    {"id": "light", "minute": 43, "name": "Light and materials", "owns": ["reflections*.js", "recovery*.js", "light*.js", "mats/**", "render/bake*"]},
+    {"id": "rooms", "minute": 49, "name": "Classrooms and headquarters rooms", "owns": ["academy*.js", "headquarters*.js"]},
+    {"id": "director", "minute": 55, "name": "Director", "owns": ["campus.js", "campus.css", "entry.js", "entry.css", "index.html", "campus.html", "studio.js", "lanes.json", "LANES.md", "README.md", "CAMPUS_BUILD_LOG.md", "views/**", "thumbs/**", "render/logic.cjs", "render/capture.cjs", "render/export.cjs", "render/stamp.cjs", "render/land.cjs", "render/lane.cjs", "render/smoke.cjs", "render/stills.cjs", "log/*.md"]}
+  ]
+}

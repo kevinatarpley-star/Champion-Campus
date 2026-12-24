@@ -1,0 +1,160 @@
+# Champion University campus: ten lanes
+
+Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of Champion University) asked for ten agents making ten upgrades an hour. Ten agents in one set of files overwrite each other. So every file has one owner, and each agent keeps to its own lane. Each run starts with no memory. Your lane's log is your memory.
+
+## What Kev has said, in his words (newest first)
+
+- "Can we make 10 shots with 10 different agents? ... so that way we have 10 every hour instead of one every hour we can get the campus looking like something a human being that's never imagined or talk about grand theft auto six level detail looks cheap compared to what Champion university is going to be you won't be able to tell that you're in a simulation it'll be like the matrix for automotive" (2026-12-24)
+- "make the building look more visually appealing make the center court yard more entertaining looking, cars are boring as hell , we need electronics and tools and a food truck, we need stairs and elevators for the floors of the class rooms, again make everything look much better and more real."
+- "It is getting better we still need to make it look more natural. Thing beautiful spring day in automotive heaven."
+- "Why does this look so fucking fake. I want people to feel like they are in a real place when they look through their vr headsets"
+- "it still doesn't look like champion university is big enough" and "The shops are too small, buildings vs cars ratio isnt correct quality isnt there"
+- "there needs to a road that leads to the outside world maybe with a bridge over the race track"
+- "class room buildings are just added floors to the shops"
+- The four subject names, used exactly: Service Advisor Training, DVI Training, Shop Owner Training, Tools.
+- "you can be a part of the design as well"
+
+## The look to hold
+
+- Outdoors: a beautiful spring day. Clear blue sky, fair-weather cloud, high warm-white sun, fresh green grass, cherry and dogwood in bloom, tulips, water, wooded hills. Never dusk, never grey, never bare. The sun lives in one place: `api.sun` in atmosphere.js.
+- Indoors, from Kev's own reference photos: navy blue painted block walls (navy, never charcoal or black), red tool chests, black benches with steel tops, tall black-framed windows, warm sun through a window with long soft shadows, polished concrete, worn edges, real tools. Cinematic and real, like a film still of a working shop.
+- The courtyard is a place people want to stay: food, games, screens, tools to pick up, music, shade and seats. Cars are the backdrop there, not the show.
+- Buildings: navy block, glass in black frames, cedar, a bright roofline, red used sparingly, real roofs. No plain dark boxes.
+- Natural means grown and used, not drawn with a ruler: uneven edges, variety, wear, soft light, nothing floating, nothing repeating in a grid.
+- Real means the eye finds no shortcut: rounded edges, thickness, joints, fixings, cables that sag, dirt where hands and tires touch.
+
+## What is built and stays
+
+- The road to the outside world, the bridge over the race track, the main entrance, the tower, the lakes, ten boulevard buildings (unnamed until Kev names them) and the parking.
+- Four halls around the Commons. Classrooms are added floors on the shops. Headquarters sits on hall A.
+- In the Commons: a food truck, racing simulators, an electronics wall, a tool wall, the coffee bar, billiards, the pool terrace and stage.
+- A stair a visitor can walk and a glass elevator a visitor can ride on each classroom building, with a sign at the foot.
+- Light roofs with solar rows, skylights and planted strips. Each subject in tall letters between cedar battens on the outer wall.
+- Five cars in the Commons: the turntable car and four gallery cars a visitor can sit in. Tour stops and tests depend on them. They stay until Kev says they go. Add no more car displays in the Commons.
+
+## Rules for every lane
+
+1. **Start.** Run `node render/lane.cjs <lane>`. If it prints STOP, end the run: change nothing and send nothing. Otherwise it prints your files, your log and what landed lately.
+2. **Your files only.** lanes.json lists them. A new file goes in the repository root and starts with one of your lane's names (for example `plaza-pitstop.js`), and your own module imports it. If you need a change in a file you do not own, write a line starting `ASK DIRECTOR:` in your log and build what you can without it.
+3. **Never type a version number.** Write `import {x} from './name.js'`. The landing tool stamps every `?v=`.
+4. **One real improvement per run, about 40 minutes.** Small and finished beats big and broken.
+5. **Look before you land.** Serve the folder (`python3 -m http.server 8732 --bind 127.0.0.1`) and take pictures: `PLAYWRIGHT=/opt/npm-tools/node_modules/playwright CHROME=/usr/bin/google-chrome Q='?graphics=full' CLEAN=1 node render/capture.cjs http://127.0.0.1:8732 <outDir> 1240 804 1 name=stop` (or `name=go:x,z,yaw,pitch`, or `name=aerial:turn,tilt,zoom`). Open the pictures. Judge them against the look above. If the change looks worse, more fake or less natural, do not land it.
+6. **Land with the tool.** `node render/land.cjs <lane> "<one line saying what changed>"`. It commits, checks you stayed in your lane, replays your work on top of the other lanes, stamps, runs `node render/logic.cjs` and a real-browser smoke test, and publishes. Never run `git push`, `git pull` or `git merge` yourself. Never force-push. If it prints NOT LANDED, nothing was published: fix what it names and run it again.
+7. **Keep phones working.** The smoke test prints what one frame costs at six stops and fails over the ceilings in lanes.json. The ceilings are shared by all ten lanes. Spend little: identical pieces drawn with the same geometry and material are instanced for nothing by `api.batch()`, so repeat pieces instead of making each one unique, and put fine detail in a texture, not in triangles. Canvas textures stay at 1024 pixels or less. A new picture file stays under 400 KB unless it is a look-around picture.
+8. **Motion.** `api.animate?.push((seconds,dt,eye)=>moved)` runs every frame. Return false when nothing moved so the page can rest. Anything that moves lives under a group with `userData.dynamic=true`. Shadows do not follow motion, so keep it small. `api.animate` is missing in offline exports: keep the `?.`.
+9. **Walking.** Anything a visitor should not walk through needs `api.block(parent,x,z,width,depth)`. Do not close off a tour stop or a path to it. The tests walk the stairs, ride the elevators and stand at every stop.
+10. **Log.** Add a dated entry to `log/<lane>.md` before you land: what changed, how you checked it, what is still missing, what comes next. Twelve lines at most.
+11. **Reports.** Only the director writes to Kev. Every other lane sends nothing, with one exception: a decision only Kev can make (money, a name, his logo, a headset choice) gets one message of three lines through SendUserMessage.
+12. **Money.** Spend nothing. No image, video or audio generation tools. No paid service. The shell reaches only package registries and GitHub. Do not hunt for other hosts.
+13. **Lettering.** Lettering only. Never draw a crest, seal or logo. Use a logo only if Kev's real logo file is in the repository. The four subject names stay exactly as written. Never write these words in the campus or in a report: gate, gating, hype, gimmicks, employees. Add no label with the word "free". Do not invent people, lesson text, prices, numbers or claims. Screens and signs carry only what Kev has given: Champion University, the four subject names, classroom numbers, bay numbers and plain wayfinding.
+14. **Leave alone.** workshop.html, three.module.js, realistic-preview/, and everything in "What is built and stays".
+15. **Offline renders.** Blender runs as a Python module: `pip install --break-system-packages bpy` (Cycles on two CPU cores, Open Image Denoise). `node render/export.cjs` writes the scene. Keep any one render under twelve minutes. Never commit render/exported.
+16. **Tests need one package.** `npm install --no-save @napi-rs/canvas` in the folder above the clone, once per run.
+
+## The lanes
+
+Each lane lists first jobs. Do the first one your log does not show as done. When the list runs out, find the thing in your lane that looks most fake and fix it. You can be a part of the design.
+
+### Look-around pictures (`views`, minute 01)
+
+For the headset: "I want people to feel like they are in a real place." One path-traced 360 degree picture per tour stop, with worked-out light. The steps are in render/README.md under "Look-around views".
+
+1. Render Service Advisor Training again. Its picture was made before the gallery doorway, the stair towers, the courtyard stations and the new roofs.
+2. The Commons courtyard, from a spot that shows the food truck and one more station.
+3. The main entrance. It is outdoors, so it takes the walk's own sun.
+4. A right-eye picture for each stop already done, so the headset sees depth. Convention shared with the VR lane: the entry in around.js gets a fifth item, the address of the right-eye picture, and the main picture is then the left eye.
+5. Then the stops in tour order.
+
+A stop with a look-around view keeps the first frame of that picture as its still in views/ and thumbs/. You own those two folders only for such stops.
+
+### VR mode (`vr`, minute 07)
+
+An Enter VR button in the look-around viewer for a headset's browser (WebXR). Assume a Meta Quest. Look around inside the picture, point and pull the trigger to step to the next stop, both eyes when a right-eye picture exists (see the convention above).
+
+1. The button, shown only when the browser reports that immersive VR is supported. The VR code loads only when the button is pressed, so it cannot slow or break the normal page.
+2. Inside VR: the picture on a sphere around the head, correct for each eye.
+3. Moving between stops from inside VR.
+
+There is no headset here. Say so in every log entry, test what can be tested with a stand-in for `navigator.xr`, and keep the normal viewer working exactly as before.
+
+### Courtyard life (`courtyard`, minute 13)
+
+"make the center court yard more entertaining looking, cars are boring as hell , we need electronics and tools and a food truck"
+
+1. Screens that change: the electronics wall and the stage screen redraw a few times a second.
+2. String lights and banners that sway a little. Steam at the food truck.
+3. A pit-stop wheel-change station: a wheel on a hub stand, an impact gun on a hose, a timer board.
+4. An electric-vehicle chassis with its battery on show.
+5. More shade and seats near the food truck. Music gear on the stage.
+
+Nothing that adds another car on display. People only if they can look real. The test keeps two points fixed: (18.56, 18.56) is inside the food truck and solid, and (16.27, 17.54) in front of it is open.
+
+### Buildings and arrival (`buildings`, minute 19)
+
+"make the building look more visually appealing"
+
+1. Shrubs, hedges and planting beds along the hall walls. `buildFacades(api,academy,ctx)` receives `ctx.plant` (tree and grove from landscape.js), `ctx.stairs` and `ctx.approach`.
+2. Entry canopies with warm light at the hall ends, and depth around the windows.
+3. Real fronts, entries and roofs for the ten boulevard buildings in approach.js, which are still shells with painted glass. They stay unnamed.
+4. The parked cars are simple shapes: give them glass, wheels and colour variety without raising the frame cost.
+
+### Trees, grass, water, sky and circuit (`grounds`, minute 25)
+
+"more natural. Thing beautiful spring day in automotive heaven."
+
+1. Trees are flat leaf cards up close. Give them rounder crowns with depth, instanced.
+2. Lake ripples and drifting cloud. Petals falling near the cherry trees.
+3. Grass and flowers along paths and around the lakes that do not look mown with a ruler.
+4. The circuit: worn racing line, rubber on the kerbs, tire walls, marshal posts.
+5. Hills that read as woods, not as a painted wall.
+
+### Training garages (`shops`, minute 31)
+
+The reference photos: navy painted block, red tool chests, black benches with steel tops, warm window light, polished concrete, worn edges, real tools.
+
+1. Lifts with real arms, pads and columns in place of boxes.
+2. Tool chests with drawer pulls and casters. Benches with a vise, a lamp and tools laid out.
+3. Hoses and cords that hang and sag. Oil drains, jacks and stands with round parts.
+4. Floors with tire marks and stains. Walls with scuffs at hand height.
+
+There are 32 bays. A piece repeated in every bay must be the same geometry and material so it is instanced.
+
+### Cars and the helicopter (`cars`, minute 37)
+
+"quality isnt there". The cars are the first thing a car person judges.
+
+1. Wheels and tires: round tread shoulders, real rims, brake discs behind them.
+2. Glass with thickness and a visible cabin behind it.
+3. Lights with lenses and depth. Panel gaps, door handles, mirrors, wipers.
+4. Body curvature: fewer flat panels and hard creases.
+
+The tests check every car part for complete triangles, valid indices and mapped texture coordinates, and the far-away version of each car shares its vertex buffers. Keep both.
+
+### Light and materials (`light`, minute 43)
+
+"Why does this look so fucking fake." Light is most of the answer.
+
+1. Re-render the two reflection pictures (mats/hall-probe.jpg and mats/salon-probe.jpg) from the current model under the spring sky, so floors stop reflecting the old strip lights and the old dusk.
+2. Soft contact shadows where furniture, lifts and planters meet the floor.
+3. Window light and lamp pools baked onto floors and walls for the walk.
+4. Wear in the materials: edges, scuffs, dust in corners.
+
+### Classrooms and headquarters rooms (`rooms`, minute 49)
+
+Rooms that look taught in and worked in.
+
+1. Chairs and tables with rounded edges and real frames in the nine classrooms.
+2. Ceilings: acoustic panels and linear lights in place of bare beams.
+3. Headquarters offices and lounge: furniture, plants and glass with thickness.
+4. Classroom screens keep exactly what they show now: Champion University, the subject and the classroom number. No lesson text until Kev supplies it.
+
+### Director (`director`, minute 55)
+
+Keeps the whole thing working and tells Kev once an hour.
+
+1. Read every lane's newest log entries and `git log --since="70 minutes ago" origin/main`. Do each `ASK DIRECTOR:` request that is safe, or say why not, in log/director.md.
+2. Run `node render/logic.cjs` and `node render/smoke.cjs`. Open the page at phone size as well (390 x 844, touch, `FULL=0`). If main is broken, fix it or `git revert` the commit that broke it, and say which in your log. Never force-push.
+3. Retake the tour pictures whose stops changed: `node render/stills.cjs <stops>`. It skips look-around stops.
+4. Watch the frame cost. If one lane is spending the shared ceiling, say so in your log, where every lane reads it. Raise a ceiling only with a reason written down.
+5. Send Kev one report with SendUserMessage: eight lines at most, sixth-grade words, no code terms, plain text. What landed this hour, lane by lane in a few words. What broke and was fixed. What needs his decision. If nothing landed, send nothing.
+6. The bigger heart of campus (Kev has said twice it is not big enough) touches every lane's files, so it cannot be done while the lanes run. Do not start it. It is done in one pass when the lanes are stopped.

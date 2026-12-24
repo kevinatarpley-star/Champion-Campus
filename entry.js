@@ -1,12 +1,10 @@
 // The pre-rendered stops use the same models as the interactive walkthrough.
+// Look-around views are listed in around.js.
+import {around} from './around.js?v=3b712dcf';
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
 const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['v8','V8 exhibit'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['cockpit','Driver’s seat'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
 let page=0,touchStart,app,busy=false,failed=false;
-// Where a stop has a look-around view, one path-traced picture wraps around the visitor.
-// [picture, first heading to the right, first tilt up, first heading on a tall phone screen],
-// in radians from the stop's own heading.
-const around={advisor:['./pano/advisor.jpg',1.42,-.03,1.78],garage:['./pano/garage.jpg',.35,-.03,0]};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let view=null,asked=0,drag=null,hintTimer=0;
 function endLook(){
@@ -19,7 +17,7 @@ async function look(key){
  const want=asked,spec=around[key];
  if(!spec||entry.hidden)return;
  try{
-   const {lookAround}=await import('./panorama.js?v=1');
+   const {lookAround}=await import('./panorama.js?v=3da9e5c8');
    const next=await lookAround(get('around'),spec[0],{yaw:innerWidth<innerHeight?spec[3]:spec[1],pitch:spec[2],drift:reduced?0:.03,lost:endLook});
    if(want!==asked||entry.hidden){next.close();return}
    view=next;entry.classList.add('around');get('tourKind').textContent='Look-around view';
@@ -108,10 +106,10 @@ async function launch(){
    if(!loaded){
      // Keep the lightweight still tour independent. Only fetch the engine and
      // model code once the visitor actually asks to walk.
-     for(const file of ['three.module.js','cars.js?v=6','vehicle-surfaces.js?v=6','studio.js?v=11','garages.js?v=12','headquarters.js?v=12','academy.js?v=18','approach.js?v=15','plaza.js?v=17','stairs.js?v=18','facades.js?v=18','pavilion.js']){
+     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=0689c162','garages.js?v=4a08c72f','headquarters.js?v=ad91fd52','academy.js?v=01de647b','approach.js?v=ed3c66f1','plaza.js?v=34725431','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=5816d495']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=19');
+     app=await import('./campus.js?v=a6966d94');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;

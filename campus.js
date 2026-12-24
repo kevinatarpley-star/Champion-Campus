@@ -1,23 +1,23 @@
-import {recoveryMaterials} from './recovery.js';
-import {reflections} from './reflections.js?v=12';
-import {shopFinish} from './shop-finish.js?v=13';
+import {recoveryMaterials} from './recovery.js?v=f297ea93';
+import {reflections} from './reflections.js?v=dd1558b8';
+import {shopFinish} from './shop-finish.js?v=566b0027';
 import * as T from './three.module.js';
-import {hangout} from './hangout.js';
-import {studio,cameraBatches} from './studio.js?v=11';
-import {environment} from './atmosphere.js?v=15';
-import {createCarFactory,carDetail} from './cars.js?v=6';
-import {buildTrack} from './track.js';
-import {buildLandscape} from './landscape.js?v=17';
-import {buildApproach} from './approach.js?v=15';
-import {buildCommons} from './commons.js?v=17';
-import {buildPlaza} from './plaza.js?v=17';
-import {buildStairs} from './stairs.js?v=18';
-import {buildFacades} from './facades.js?v=18';
-import {buildGarages} from './garages.js?v=12';
-import {buildEngine} from './engine.js';
-import {buildHQ} from './headquarters.js?v=12';
-import {buildAcademy,subjects} from './academy.js?v=18';
-import {buildPavilion,lightWater} from './pavilion.js';
+import {hangout} from './hangout.js?v=aaa56f57';
+import {studio,cameraBatches} from './studio.js?v=0689c162';
+import {environment} from './atmosphere.js?v=91998f7c';
+import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
+import {buildTrack} from './track.js?v=f24c22f3';
+import {buildLandscape} from './landscape.js?v=738cc571';
+import {buildApproach} from './approach.js?v=ed3c66f1';
+import {buildCommons} from './commons.js?v=647e02f4';
+import {buildPlaza} from './plaza.js?v=34725431';
+import {buildStairs} from './stairs.js?v=6d3272f5';
+import {buildFacades} from './facades.js?v=917ca7ce';
+import {buildGarages} from './garages.js?v=4a08c72f';
+import {buildEngine} from './engine.js?v=342d3329';
+import {buildHQ} from './headquarters.js?v=ad91fd52';
+import {buildAcademy,subjects} from './academy.js?v=01de647b';
+import {buildPavilion,lightWater} from './pavilion.js?v=5816d495';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
 const bootTime=performance.now();
@@ -28,6 +28,8 @@ const renderer=new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreferen
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
 renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
 const api=studio(renderer),{scene,solids}=api;
+// Motion: a module adds api.animate.push((seconds,dt,eye)=>moved). Return false when nothing moved.
+api.animate=[];
 const pi=Math.PI,tau=pi*2,camera=new T.PerspectiveCamera(63,1,.095,2700);
 const keys=new Set(),stick={x:0,y:0},look={id:null};
 let mode='walk',yaw=0,pitch=.074,spawn=new T.Vector3(0,1.64,9.68),zoom=1,orbit=.31,elevation=.96,dir=$('directory'),action=null,target=null,playing=!reduced,changed=true;
@@ -72,7 +74,7 @@ lightWater(terrace,poolTime);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
 // Roofs, outer walls and wayfinding signs of the classroom buildings.
-const facades=buildFacades(api,academy);
+const facades=buildFacades(api,academy,{plant,stairs,approach});
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
@@ -518,6 +520,8 @@ function frame(now){
     poolTime.value=now*.001;if(now-lastRender>49)changed=true
   }
   if(playing&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
+  // Moving pieces are drawn at 30 pictures a second at most, 15 on phones.
+  if(api.animate.length&&!reduced){let moved=false;for(const f of api.animate)if(f(now*.001,dt,spawn)!==false)moved=true;if(moved&&now-lastRender>(compact?66:33))changed=true}
   if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
  }
  requestAnimationFrame(frame)
@@ -594,6 +598,7 @@ export function openStop(key){
 
 // Direct destinations for location links and render checks.
 export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideElevator,
+ info(){changed=true;project();renderer.render(scene,camera);changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
  ride(at){drive();lap=at;lapPaused=true;changed=true},
  // Render checks only: show or hide everything that uses one named material.

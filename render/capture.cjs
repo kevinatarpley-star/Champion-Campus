@@ -18,11 +18,11 @@ const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
   await page.click('#walk3d');
   await page.waitForFunction(()=>document.getElementById('entry').hidden&&document.getElementById('load').hidden,null,{timeout:240000});
   if(process.env.CLEAN==='1')await page.addStyleTag({content:'header,#hint,#stick,#location,#actions,#zoom{display:none!important}'});
-  const version=await page.evaluate(()=>[...document.querySelectorAll('link[rel=modulepreload]')].map(l=>l.href).join(' ').match(/campus\.js\?v=\d+/)?.[0]||null);
+  const version=await page.evaluate(()=>[...document.querySelectorAll('link[rel=modulepreload]')].map(l=>l.href).join(' ').match(/campus\.js\?v=\w+/)?.[0]||null);
   for(const shot of shots){
     const [name,what]=shot.split('=');
     await page.evaluate(async what=>{
-      const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\d+$/.test(n));
+      const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\w+$/.test(n));
       const m=await import(src);
       if(what.includes(':')){const [fn,args]=what.split(':');m.guide[fn](...args.split(',').map(Number))}
       else m.openStop(what)

@@ -1,5 +1,5 @@
 // Four radial training halls. Local +Z points toward the commons. Units are meters.
-import {doorShop} from './doors.js';
+import {doorShop} from './doors.js?v=32cbc02f';
 export function buildGarages(api) {
   const {T,scene,box,cyl,label,mat,block,shadow,car}=api;
   const buildDoors=doorShop(api);

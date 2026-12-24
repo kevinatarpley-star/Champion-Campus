@@ -6,9 +6,9 @@ globalThis.document={getElementById:element,createElement:(n)=>n==='canvas'?crea
 globalThis.requestAnimationFrame=fn=>{if(fn.name==='frame')update=fn;else setTimeout(fn,1)};
 // Look-around pictures: each one belongs to a tour stop, is a full 360 by 180 degree
 // picture with a power-of-two width, and was rendered from that stop's own eye position.
-const entrySource=fs.readFileSync('entry.js','utf-8'),panoSource=fs.readFileSync('render/pano.py','utf-8');
+const entrySource=fs.readFileSync('entry.js','utf-8'),aroundSource=fs.readFileSync('around.js','utf-8'),panoSource=fs.readFileSync('render/pano.py','utf-8');
 const tourStops=[...entrySource.match(/const stops=\[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m=>m[1]);
-const lookAround=[...entrySource.match(/const around=\{([^}]*)\}/)[1].matchAll(/(\w+):\['([^']+)'/g)].map(m=>{
+const lookAround=[...aroundSource.match(/const around=\{([^}]*)\}/)[1].matchAll(/(\w+):\['([^']+)'/g)].map(m=>{
  const [,key,file]=m,b=fs.readFileSync(file);
  if(!tourStops.includes(key))throw Error('Look-around view without a tour stop: '+key);
  let i=2,size;

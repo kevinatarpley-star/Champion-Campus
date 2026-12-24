@@ -169,3 +169,10 @@ The eight rendered stops in index.html and campus.html use the actual geometry a
 
 - From the air the three stair towers showed a solid red slab. Each now has a light top inside a thin red rim, like the classroom roofs beside it (stairs.js, v=18; campus.js v=19; entry.js v=20).
 - node render/logic.cjs passed. Checked on one aerial capture and the Stairs and elevator stop. No still changed: the tower roofs are not visible from any tour stop at eye level.
+
+## 2026-12-24 · Ten lanes
+
+- Kev asked for ten agents and ten upgrades an hour. From here on the campus is built in ten lanes, each with its own files and its own log in log/. LANES.md has the rules and each lane's jobs. lanes.json says who owns which file and holds the frame-cost ceilings.
+- Version numbers are no longer typed by hand. render/stamp.cjs stamps every `?v=` from the contents of the file it points to, and render/land.cjs runs it on every landing.
+- The look-around table moved from entry.js to around.js. campus.js gained `api.animate` for motion and `guide.info()` for the frame cost. facades.js now receives the planting helpers.
+- This file is history. New entries go in the lane logs.

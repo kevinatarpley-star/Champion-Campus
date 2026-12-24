@@ -1,4 +1,4 @@
-import {vehicleSurfaces} from './vehicle-surfaces.js?v=6';
+import {vehicleSurfaces} from './vehicle-surfaces.js?v=95af61fd';
 // Original full-scale study models. All coordinates are metres, nose toward +Z.
 // The geometry is built just once per body style and shared by all its finishes.
 export function createCarFactory({ T }) {

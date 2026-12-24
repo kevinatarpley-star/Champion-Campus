@@ -1,0 +1,7 @@
+# Buildings and arrival: lane log
+
+## 2026-12-24 · Where this lane stands (written when the ten lanes were set up)
+- facades.js works in each hall's own space on halls B, C and D (local +Z faces the Commons, the hall spans x -24.8 to 24.8 and z -53.7 to -32.3): roofs, outer-wall lettering, cedar, the sign at each stair. It is built after the reflection pass so outdoor metal and glass reflect the sky, and it now receives `ctx` with the planting helpers.
+- stairs.js holds the three stair and elevator towers. The walk reads its `surface`, `call` and `path` functions, and the tests walk both flights and ride each elevator, so keep the tread positions and the landing heights (4.125 m and 8.25 m).
+- approach.js holds the road, ramps, bridge, roundabout and tower, boulevard, main entrance, ten unnamed buildings with painted glass, two parking fields with 355 simple cars, and two lakes. Its `surface` function is what the walk stands on.
+- The headquarters floors on hall A have no stair tower outside. A tower there would need walking rules in campus.js: ask the director first.

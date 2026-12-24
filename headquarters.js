@@ -1,4 +1,4 @@
-import {helicopter} from './helicopter.js';
+import {helicopter} from './helicopter.js?v=d8641afb';
 // Ground level stays a clear-span eight-bay teaching garage. Vertical
 // circulation uses a separate collision plan for each upper floor.
 export function buildHQ(api){

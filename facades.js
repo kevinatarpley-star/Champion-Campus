@@ -1,6 +1,7 @@
 // Roofs, outer walls and wayfinding for the three classroom buildings.
 // Hall space, as in academy.js: local +Z faces the Commons. Units are metres.
-export function buildFacades(api,academy){
+// ctx carries what the campus has already built: {plant, stairs, approach}. It is empty in offline exports.
+export function buildFacades(api,academy,ctx={}){
  const {T,scene,box,mat,label,texture,block}=api;
  const F=8.25,H=4.2,DECK=F+H+.9,CAP=F+H+1.9,pi=Math.PI;
  let seed=60125;
