@@ -12,6 +12,7 @@
 #   python3 render/pano.py 4096 18 office
 #   python3 render/pano.py 4096 14 commons
 #   python3 render/pano.py 4096 14 simulators
+#   python3 render/pano.py 4096 10 electronics
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -170,12 +171,18 @@ STOPS={
  # the left and hall B with its lit bays is to the right. It is the step after the Food truck and
  # stands in the same courtyard, so it takes the same settings as The Commons stop. 14 samples.
  'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
- # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
- # log/views.md). The main entrance, which waits for hills that hold up when the visitor turns
- # round. The bridge view, which waits for the grass and the boulevard buildings. The Electronics
- # wall, the next stop of the tour after the Racing simulators: it stands in the Commons, so it
- # takes the same settings as The Commons stop.
+ # Electronics wall, outdoors in the Commons under the walk's own sun: on the east side under the
+ # canopy ring, about 10 m from the wall with its counter and stools. Headquarters with its lit
+ # bays stands behind the wall and hall D is to the right. It is the step after the Racing
+ # simulators and stands in the same courtyard, so it takes the same settings as The Commons
+ # stop. 10 samples: a sample costs about a third more here than at the simulators.
  'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # Places with no picture in pano/ yet (see log/views.md). The Tool wall, the next stop of the
+ # tour after the Electronics wall: it stands in the Commons, so it takes the same settings as
+ # The Commons stop, and it has not been tried yet. The main entrance and the bridge view were
+ # tried at 2048 wide with 6 samples: the entrance waits for hills that hold up when the visitor
+ # turns round, and the bridge waits for the grass and the boulevard buildings.
+ 'toolwall':dict(eye=(-15.7281,1.64,-7.8985),ahead=(-17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
