@@ -5,6 +5,7 @@
 #   node render/export.cjs                         (writes render/exported/campus.glb)
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
 #   python3 render/pano.py 4096 11 garage
+#   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
 # Writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr for regrading.
@@ -85,6 +86,9 @@ def pos(x,y,z): return Vector((x,-z,y))
 # lamp (strength of the lamp discs, which also makes the shop's dome pendants light sources),
 # deck (the shop's steel roof deck as painted steel) and lines (with lamp, for a hall seen from
 # outdoors: the strength of the thin light lines that share the lamps' material, so they stay warm).
+# For a classroom lit by its own lamps: pendant (strength of the classroom lamp discs alone),
+# wood (a tint for the walnut tables), polish (how rough the classroom floor is where it is dull
+# and where it shines) and ceiling (the lift of the classroom ceiling alone).
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
@@ -97,15 +101,17 @@ STOPS={
  # by their own lamps, as in the training garage, and the thin light lines on the hall fronts keep
  # a low warm glow. 13 samples.
  'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1),
+ # DVI Training, inside Classroom 2 facing the screen. The room looks east over the Commons and
+ # the sun stands in the west, so no sun reaches it: the eight lamp discs light the room, and the
+ # sunlit Commons shows through the glass behind the visitor under the walk's own sun. 14 samples.
+ 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),exposure=2.55,pendant=45.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
- # buildings. DVI Training inside Classroom 2, which is too dark at these settings because no sun
- # reaches the room.
+ # buildings.
  'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
  'entrance':dict(eye=(46,1.64,447),ahead=(46,1.64,437),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
- 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),sun_height=24,exposure=2.15),
 }
 stop=STOPS[name]
 
@@ -213,8 +219,9 @@ for m in b.data.materials:
  if m.name.startswith('LED warm street'):
   val('Emission Strength',1.)
  if m.name.startswith('LED warm pendant'):
-  # The lamp discs under the black shades are the real light sources indoors.
-  val('Emission Strength',env('LAMP',stop.get('lamp',14.)));m.cycles.emission_sampling='FRONT'
+  # The lamp discs under the black shades are the real light sources indoors. A stop can give the
+  # classroom discs their own strength with `pendant` and leave the shop lamps as they are.
+  val('Emission Strength',env('PENDANT',stop['pendant']) if 'pendant' in stop else env('LAMP',stop.get('lamp',14.)));m.cycles.emission_sampling='FRONT'
  if m.name.startswith('LED ffe1b0') and stop.get('lamp'):
   # The shop's own dome pendants: their lamp discs light the bays.
   val('Emission Strength',env('LAMP',stop['lamp']));m.cycles.emission_sampling='FRONT'
@@ -245,6 +252,16 @@ for m in b.data.materials:
    rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=polish
    nt.links.new(mapto('floor-rough',True),rough.inputs[0]);nt.links.new(rough.outputs[0],bs.inputs['Roughness'])
  t=next((n for n in nt.nodes if n.type=='TEX_IMAGE'),None)
+ if t and stop.get('wood') and m.name.startswith('Surface') and tuple(t.image.size)==(128,512):
+  # The walnut of the classroom tables is drawn bright for the walk's simple lights. Right under a
+  # sampled lamp it turns orange, so a stop can tint it down to a deeper wood. The walnut is found
+  # by its own picture: 128 x 512 and red-brown.
+  import numpy as np
+  px=np.empty(128*512*4,np.float32);t.image.pixels.foreach_get(px);r,g,bl=px.reshape(-1,4)[:,:3].mean(0)
+  if r>1.4*g and g>1.2*bl:
+   tint=nt.nodes.new('ShaderNodeVectorMath');tint.operation='MULTIPLY';tint.inputs[1].default_value=stop['wood']
+   nt.links.new(bs.inputs['Base Color'].links[0].from_socket,tint.inputs[0]);nt.links.new(tint.outputs[0],bs.inputs['Base Color'])
+   print('WOOD',m.name,'tinted',stop['wood'],flush=True)
  if t and m.name.startswith(('Terrazzo','Block wall')):
   school=m.name.startswith('Block wall academy')
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.5 if school else .42
@@ -253,7 +270,7 @@ for m in b.data.materials:
  if t and m.name.startswith('Classroom floor'):
   # Polished concrete: the trowel clouds in the picture also vary the shine a little.
   shine=nt.nodes.new('ShaderNodeMapRange');shine.inputs['From Min'].default_value=.35;shine.inputs['From Max'].default_value=.62
-  shine.inputs['To Min'].default_value=.30;shine.inputs['To Max'].default_value=.13
+  shine.inputs['To Min'].default_value,shine.inputs['To Max'].default_value=stop.get('polish',(.30,.13))
   nt.links.new(t.outputs[0],shine.inputs['Value']);nt.links.new(shine.outputs[0],bs.inputs['Roughness'])
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.08;bump.inputs['Distance'].default_value=.004
   nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
@@ -272,6 +289,18 @@ if stop.get('lamp') and stop.get('lines'):
    if (turn@p.normal).z<-.9 and (o.matrix_world@p.center).z>3.5:lamps+=1
    else:p.material_index=1
   print('LAMPS',o.name,lamps,'faces stay lamps of',len(o.data.polygons),flush=True)
+
+if stop.get('ceiling'):
+ # The classroom ceilings share their charcoal with the bench bodies. A stop can lift the ceiling
+ # alone, so the deck and its beams show above the lamps while the benches stay dark.
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 161c23'):continue
+  top=o.data.materials[0].copy();top.name='Classroom ceiling';paint=next(n for n in top.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Base Color']
+  k=stop['ceiling']/env('CEILING',5.);paint.default_value=(paint.default_value[0]*k,paint.default_value[1]*k,paint.default_value[2]*k,1.)
+  o.data.materials.append(top);lifted=0
+  for p in o.data.polygons:
+   if (o.matrix_world@p.center).z>11.5:p.material_index=1;lifted+=1
+  print('CEILING',o.name,lifted,'faces lifted of',len(o.data.polygons),flush=True)
 
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
