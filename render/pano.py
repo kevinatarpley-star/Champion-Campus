@@ -6,6 +6,7 @@
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
 #   python3 render/pano.py 4096 11 garage
 #   python3 render/pano.py 4096 16 owner
+#   python3 render/pano.py 4096 11 tools
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -121,6 +122,11 @@ STOPS={
  # the light lines under the ceiling light the floor and a lower sun reaches in through the west
  # glass and the gap beside the core. 16 samples.
  'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),sun_height=22,exposure=2.55,strips=12.,weave=(2.2,4.5),navy=(3.8,3.8,5.2),wood=(.5,.48,.52)),
+ # Tools, inside Classroom 2 facing the screen. The room looks west over the Commons, toward the
+ # sun, so a low sun comes through the gallery glass and the glass front behind the visitor, lies
+ # across the floor as far as the first tables and climbs the side wall. The lamp discs are turned
+ # down so the sun stays the brightest thing in the room. 11 samples.
+ 'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),sun_height=16,exposure=2.15,pendant=18.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
