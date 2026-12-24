@@ -193,10 +193,13 @@ cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.colle
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
 obj.location=pos(*stop['eye']);obj.rotation_euler=(pos(*stop['ahead'])-obj.location).to_track_quat('-Z','Y').to_euler()
 if eye_side in ('left','right'):
- # One eye of a headset pair: the camera circles a 64 mm head, merged toward the poles.
+ # One eye of a headset pair, merged toward the poles. The stop's main picture is the other eye
+ # (the headset shows it to the left eye) and it was taken from the middle of the head. Blender
+ # stands each eye half the spacing from the middle, so twice 64 mm puts this eye a full 64 mm
+ # from the main picture. EYES sets another spacing in metres.
  s.render.use_multiview=True;s.render.views_format='STEREO_3D'
  s.render.views['left'].use=eye_side=='left';s.render.views['right'].use=eye_side=='right'
- cam.stereo.convergence_mode='PARALLEL';cam.stereo.interocular_distance=.064
+ cam.stereo.convergence_mode='PARALLEL';cam.stereo.interocular_distance=env('EYES',.128)
  cam.stereo.use_spherical_stereo=True;cam.stereo.use_pole_merge=True
  cam.stereo.pole_merge_angle_from=math.radians(60);cam.stereo.pole_merge_angle_to=math.radians(80)
  s.render.image_settings.views_format='INDIVIDUAL'

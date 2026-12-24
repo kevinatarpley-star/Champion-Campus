@@ -1,4 +1,5 @@
 // Look-around views. Where a tour stop has one, a single path-traced picture wraps around the visitor.
 // stop: [picture, first heading to the right, first tilt up, first heading on a tall phone screen],
-// in radians from the stop's own heading. render/README.md has the steps for a new picture.
-export const around={advisor:['./pano/advisor.jpg',1.42,-.03,1.78],garage:['./pano/garage.jpg',.35,-.03,0],foodtruck:['./pano/foodtruck.jpg',.14,-.03,-.11]};
+// in radians from the stop's own heading. A fifth item is the right-eye picture for a headset: the
+// main picture is then the left eye. render/README.md has the steps for a new picture.
+export const around={advisor:['./pano/advisor.jpg',1.42,-.03,1.78],garage:['./pano/garage.jpg',.35,-.03,0],foodtruck:['./pano/foodtruck.jpg',.14,-.03,-.11,'./pano/foodtruck-right.jpg']};
