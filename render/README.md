@@ -12,6 +12,18 @@ From the repository root, use Node 22 or newer with @napi-rs/canvas, Blender 4.3
 4. For the two reflection maps, run `blender -b -t 7 --factory-startup -P render/full.py -- 542 3 hall-probe salon-probe`. Run `bash render/oidn/denoise.sh render/hall-probe.jpg mats/hall-probe.jpg` and repeat for salon-probe. Reflections represent the rooms as captured, so moving lifts and the visitor are not reflected dynamically.
 5. Check `node render/logic.cjs` from the root, serve the site locally, and verify the actual walk, all stops, lift motion, collision, and the lap. Verify both touch and mouse navigation. Keep workshop.html intact.
 
+## Look-around views
+
+A look-around view is one 360 × 180 degree Cycles picture taken from a tour stop's eye position. panorama.js wraps it around the visitor on the entry page. Light, shadows and reflections are path traced, so the picture differs from the WebGL walk that Walk in 3D opens.
+
+1. `pip install --break-system-packages bpy` installs Blender 5.3 as a Python module with Cycles and Open Image Denoise. `node render/export.cjs` writes the scene.
+2. `python3 render/pano.py 4096 16 advisor` renders the Service Advisor Training stop to render/advisor-pano.jpg and a linear render/advisor-pano.exr. Allow about eleven minutes on two CPU cores. The arguments are width, samples and stop. Add `left` or `right` for one eye of a headset pair.
+3. Copy the JPEG to pano/<stop>.jpg and list the stop in `around` in entry.js with its first heading. `node render/logic.cjs` checks that the picture is twice as wide as tall with a power-of-two width and that the eye position in render/pano.py still matches the tour stop.
+
+4. Serve the site and run `node render/look.cjs http://127.0.0.1:8732 <outDir> 1240 804 1 advisor` to open the view, drag it and step to the next stop and back. With `CLEAN=1 REDUCED=1` it also saves the first frame without the interface. That frame is the stop's still in views/ and, at 248 × 160, its thumbnail in thumbs/.
+
+The sun keeps the compass bearing of SUN in atmosphere.js and sits lower indoors (24 degrees for the classroom floor) so the windows throw long shadows. The sky repeats the blue and the cumulus of the walk. The classroom floor, the navy block and the ceiling are lifted for the offline light only, because the walk's colours are tuned for its simple lights. The painted glow behind the wall pendants is hidden and the lamp discs give the light. A new stop needs an entry in STOPS at the top of render/pano.py.
+
 ## Material credits
 
 All four shop maps are derived from CC0 scans. Shop floor uses [Garage Floor by Jenelle van Heerden](https://polyhaven.com/a/garage_floor). The painted blocks use [Concrete Block Wall by Charlotte Baglioni](https://polyhaven.com/a/concrete_block_wall). The sky used to light offline renders is from the CC0 set bundled with Blender by Greg Zaal at [Poly Haven](https://polyhaven.com). The cars and building models are original procedural geometry.

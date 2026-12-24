@@ -1,0 +1,207 @@
+# Path-traced look-around views for the tour stops. Developer build only.
+# The browser loads the finished JPEG from pano/, never this script or the GLB.
+#
+#   pip install --break-system-packages bpy        (Blender 5.3 as a Python module)
+#   node render/export.cjs                         (writes render/exported/campus.glb)
+#   python3 render/pano.py 4096 32 advisor         (width, samples, stop, then optional left|right)
+#
+# Writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr for regrading.
+# One sun and one sky light everything. The sun keeps the compass bearing of the walk
+# (SUN in atmosphere.js) and can sit lower for interiors, so windows throw long shadows.
+import bpy as b, sys, os, re, math, time
+from mathutils import Vector
+args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]
+W,spp,name=int(args[0]),int(args[1]),args[2]
+eye_side=args[3] if len(args)>3 else 'mono'
+base=os.getcwd()
+env=lambda k,d:float(os.getenv(k,d))
+def pos(x,y,z): return Vector((x,-z,y))
+
+# Eye position and the point straight ahead, in the walk's coordinates (metres, y up).
+# These match the tour stops in campus.js so the page can open the view facing the same way.
+STOPS={
+ # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
+ 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
+}
+stop=STOPS[name]
+
+b.ops.wm.read_factory_settings(use_empty=True)
+b.ops.import_scene.gltf(filepath=base+'/render/exported/campus.glb',merge_vertices=False)
+s=b.context.scene
+s.render.engine='CYCLES'
+c=s.cycles
+c.device='CPU';c.samples=spp;c.use_adaptive_sampling=False
+c.use_denoising=True;c.denoiser='OPENIMAGEDENOISE';c.denoising_input_passes='RGB_ALBEDO_NORMAL'
+c.max_bounces=6;c.diffuse_bounces=2;c.glossy_bounces=2;c.transmission_bounces=2;c.transparent_max_bounces=10
+c.sample_clamp_indirect=6.;c.sample_clamp_direct=0.;c.blur_glossy=.6
+c.caustics_reflective=False;c.caustics_refractive=False
+c.use_light_tree=True
+s.render.threads_mode='AUTO'
+s.render.resolution_x=W;s.render.resolution_y=W//2;s.render.resolution_percentage=100
+s.render.use_persistent_data=True
+
+# The sun: same bearing as the walk, optional lower height in degrees.
+src=open(base+'/atmosphere.js').read()
+sx,sy,sz=[float(v) for v in re.search(r'const SUN=\[([^\]]+)\]',src).group(1).split(',')]
+flat=math.hypot(sx,sz)
+height=math.radians(env('SUN_HEIGHT',stop['sun_height'])) if stop.get('sun_height') else math.atan2(sy,flat)
+sun_dir=Vector((sx/flat*math.cos(height),-sz/flat*math.cos(height),math.sin(height)))
+sun=b.data.lights.new('Sun','SUN');sun.energy=env('SUN',4.6);sun.color=(1.,.93,.82);sun.angle=math.radians(env('SUN_SOFT',1.6))
+so=b.data.objects.new('Sun',sun);s.collection.objects.link(so)
+so.rotation_euler=(-sun_dir).to_track_quat('-Z','Y').to_euler()
+
+# Sky: the clear spring blue of the walk, brighter toward the horizon and around the sun,
+# with fair-weather cumulus. The camera sees it at full value, the scene is lit by a share.
+w=b.data.worlds.new('Spring day');s.world=w;w.use_nodes=True;nt=w.node_tree;N=nt.nodes;L=nt.links
+bg=N['Background'];co=N.new('ShaderNodeTexCoord');xyz=N.new('ShaderNodeSeparateXYZ');L.new(co.outputs['Generated'],xyz.inputs[0])
+def mix(kind,fac,one,two):
+ n=N.new('ShaderNodeMix');n.data_type='RGBA';n.blend_type=kind
+ for k,v in ((0,fac),(6,one),(7,two)):
+  if isinstance(v,b.types.NodeSocket):L.new(v,n.inputs[k])
+  else:n.inputs[k].default_value=v
+ return n.outputs[2]
+def maths(kind,one,two):
+ n=N.new('ShaderNodeMath');n.operation=kind
+ for k,v in ((0,one),(1,two)):
+  if isinstance(v,b.types.NodeSocket):L.new(v,n.inputs[k])
+  else:n.inputs[k].default_value=v
+ return n.outputs[0]
+def ramp(value,*stops):
+ n=N.new('ShaderNodeValToRGB');e=n.color_ramp.elements;L.new(value,n.inputs[0])
+ e[0].position,e[0].color=stops[0];e[1].position,e[1].color=stops[-1]
+ for at,colour in stops[1:-1]:e.new(at).color=colour
+ return n.outputs['Color']
+blue=ramp(xyz.outputs['Z'],(0.,(.74,.86,.97,1)),(.34,(.30,.56,.93,1)),(1.,(.10,.31,.76,1)))
+dot=N.new('ShaderNodeVectorMath');dot.operation='DOT_PRODUCT';L.new(co.outputs['Generated'],dot.inputs[0]);dot.inputs[1].default_value=sun_dir
+glow=maths('POWER',maths('MAXIMUM',dot.outputs['Value'],0.),9.)
+warm=mix('ADD',glow,blue,(.5,.46,.38,1))
+# Cumulus: stretch the view vector toward the horizon so clouds flatten with distance.
+flatv=N.new('ShaderNodeVectorMath');flatv.operation='MULTIPLY';L.new(co.outputs['Generated'],flatv.inputs[0]);flatv.inputs[1].default_value=(1.5,2.3,0.)
+dome=N.new('ShaderNodeVectorMath');dome.operation='DIVIDE';L.new(flatv.outputs[0],dome.inputs[0])
+spread=N.new('ShaderNodeCombineXYZ');lift=maths('ADD',maths('MAXIMUM',xyz.outputs['Z'],0.),.2)
+for k in range(3):L.new(lift,spread.inputs[k])
+L.new(spread.outputs[0],dome.inputs[1])
+puff=N.new('ShaderNodeTexNoise');puff.inputs['Scale'].default_value=1.15;puff.inputs['Detail'].default_value=5.;puff.inputs['Roughness'].default_value=.56
+L.new(dome.outputs[0],puff.inputs['Vector'])
+cover=ramp(puff.outputs[0],(.56,(0,0,0,1)),(.70,(1,1,1,1)))
+body=ramp(puff.outputs[0],(.57,(.70,.76,.86,1)),(.84,(1.25,1.25,1.25,1)))
+low=N.new('ShaderNodeMapRange');low.inputs['From Min'].default_value=.03;low.inputs['From Max'].default_value=.22;L.new(xyz.outputs['Z'],low.inputs['Value'])
+thin=maths('MULTIPLY',maths('MULTIPLY',cover,low.outputs[0]),.92 if os.getenv('CLOUDS','1')=='1' else 0.)
+clouds=mix('MIX',thin,warm,body)
+path=N.new('ShaderNodeLightPath');share=N.new('ShaderNodeMapRange')
+share.inputs['To Min'].default_value=env('SKY_LIGHT',.42);share.inputs['To Max'].default_value=env('SKY_SEEN',1.)
+L.new(path.outputs['Is Camera Ray'],share.inputs['Value'])
+L.new(clouds,bg.inputs['Color']);L.new(share.outputs[0],bg.inputs['Strength'])
+
+def load(file):
+ return b.data.images.load(os.path.join(base,'mats',file),check_existing=True)
+hidden=('Painted light pool',)
+for o in b.data.objects:
+ if o.name.startswith(hidden):o.hide_render=True
+for m in b.data.materials:
+ if not m.use_nodes:continue
+ nt=m.node_tree
+ bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
+ if bs is None:continue
+ def val(k,f):bs.inputs[k].default_value=f
+ col=bs.inputs['Base Color'].default_value
+ m.cycles.emission_sampling='NONE'
+ def lift(k):
+  # The walk's colours are tuned for its simple lights. Real paint and concrete return more light.
+  if bs.inputs['Base Color'].is_linked:
+   src=bs.inputs['Base Color'].links[0].from_socket
+   up=nt.nodes.new('ShaderNodeVectorMath');up.operation='MULTIPLY';up.inputs[1].default_value=(k,k,k)
+   nt.links.new(src,up.inputs[0]);nt.links.new(up.outputs[0],bs.inputs['Base Color'])
+  else:bs.inputs['Base Color'].default_value=(col[0]*k,col[1]*k,col[2]*k,1.)
+ if m.name.startswith('Classroom floor'):lift(env('FLOOR',3.))
+ if m.name.startswith('Block wall academy'):lift(env('NAVY',3.2))
+ if m.name.startswith('Finish 161c23'):lift(env('CEILING',5.))
+ if m.name.startswith('Car paint'):
+  val('Coat Weight',.84);val('Coat Roughness',.082);val('Roughness',.205)
+ if m.name.startswith('Car glass'):
+  val('Alpha',.57);val('Metallic',.28);val('Roughness',.07);val('Coat Weight',.97);val('Coat Roughness',.022)
+ # Window glass is blue-grey. The fallen petals share the see-through kind and stay as they are.
+ if m.name.startswith('Glass') and col[2]>col[0]:
+  val('Alpha',.16);val('Metallic',.5);val('Roughness',.04)
+ if m.name.startswith('LED'):
+  val('Emission Strength',4.)
+ if m.name.startswith('LED warm street'):
+  val('Emission Strength',1.)
+ if m.name.startswith('LED warm pendant'):
+  # The lamp discs under the black shades are the real light sources indoors.
+  val('Emission Strength',env('LAMP',14.));m.cycles.emission_sampling='FRONT'
+ if m.name.startswith('Sign'):val('Emission Strength',1.)
+ if m.name.startswith(('Champion cinderblock','Shop floor')):
+  floor=m.name.startswith('Shop floor')
+  v=nt.nodes.new('ShaderNodeTexCoord');scale=nt.nodes.new('ShaderNodeVectorMath');scale.operation='MULTIPLY'
+  nt.links.new(v.outputs['UV'],scale.inputs[0]);scale.inputs[1].default_value=(2.5,2.5,1) if floor else (1.6,1.,1.)
+  def mapto(filename,linear=False):
+   t=nt.nodes.new('ShaderNodeTexImage');t.image=load(filename+'.jpg')
+   if linear:t.image.colorspace_settings.name='Non-Color'
+   nt.links.new(scale.outputs[0],t.inputs[0])
+   return t.outputs[0]
+  shade=mapto('garage-floor' if floor else 'painted-block')
+  mul=nt.nodes.new('ShaderNodeVectorMath');mul.operation='MULTIPLY';nt.links.new(shade,mul.inputs[0]);mul.inputs[1].default_value=(.854,.89,.90) if floor else (.016,.046,.088)
+  nt.links.new(mul.outputs[0],bs.inputs['Base Color'])
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.23 if floor else .55;bump.inputs['Distance'].default_value=.018
+  nt.links.new(shade if floor else mapto('block-height',True),bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+  if floor:
+   rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=.79
+   nt.links.new(mapto('floor-rough',True),rough.inputs[0]);nt.links.new(rough.outputs[0],bs.inputs['Roughness'])
+ t=next((n for n in nt.nodes if n.type=='TEX_IMAGE'),None)
+ if t and m.name.startswith(('Terrazzo','Block wall')):
+  school=m.name.startswith('Block wall academy')
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.5 if school else .42
+  bump.inputs['Distance'].default_value=.012 if school else .13 if not m.name.startswith('Terrazzo') else .005
+  nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+ if t and m.name.startswith('Classroom floor'):
+  # Polished concrete: the trowel clouds in the picture also vary the shine a little.
+  shine=nt.nodes.new('ShaderNodeMapRange');shine.inputs['From Min'].default_value=.35;shine.inputs['From Max'].default_value=.62
+  shine.inputs['To Min'].default_value=.30;shine.inputs['To Max'].default_value=.13
+  nt.links.new(t.outputs[0],shine.inputs['Value']);nt.links.new(shine.outputs[0],bs.inputs['Roughness'])
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.08;bump.inputs['Distance'].default_value=.004
+  nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+
+cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
+cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
+obj.location=pos(*stop['eye']);obj.rotation_euler=(pos(*stop['ahead'])-obj.location).to_track_quat('-Z','Y').to_euler()
+if eye_side in ('left','right'):
+ # One eye of a headset pair: the camera circles a 64 mm head, merged toward the poles.
+ s.render.use_multiview=True;s.render.views_format='STEREO_3D'
+ s.render.views['left'].use=eye_side=='left';s.render.views['right'].use=eye_side=='right'
+ cam.stereo.convergence_mode='PARALLEL';cam.stereo.interocular_distance=.064
+ cam.stereo.use_spherical_stereo=True;cam.stereo.use_pole_merge=True
+ cam.stereo.pole_merge_angle_from=math.radians(60);cam.stereo.pole_merge_angle_to=math.radians(80)
+ s.render.image_settings.views_format='INDIVIDUAL'
+
+def grade(view,look,exposure):
+ s.view_settings.view_transform=view
+ try:s.view_settings.look=look
+ except TypeError:s.view_settings.look='None'
+ s.view_settings.exposure=exposure
+out=base+'/render/'+name+'-pano'+('' if eye_side=='mono' else '-'+eye_side)
+started=time.time()
+# GRADES lists looks to save, as tag|view|look|stops separated by commas. The first has no tag.
+grades=[x.split('|') for x in os.getenv('GRADES','|Khronos PBR Neutral|None|0').split(',')]
+quality=int(env('QUALITY',90))
+if eye_side=='mono':
+ b.ops.render.render(write_still=False)
+ img=b.data.images['Render Result']
+ s.render.image_settings.file_format='OPEN_EXR';s.render.image_settings.color_depth='16'
+ img.save_render(out+'.exr',scene=s)
+ s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=quality
+ for tag,view,look,stops in grades:
+  grade(view,look,stop['exposure']+float(stops)+env('EXPOSURE',0))
+  img.save_render(out+(('-'+tag) if tag else '')+'.jpg',scene=s)
+  print('SAVED',out+(('-'+tag) if tag else '')+'.jpg',flush=True)
+else:
+ # One eye: Blender writes the picture itself and adds _L or _R to the name. Only the first look applies.
+ tag,view,look,stops=grades[0]
+ grade(view,look,stop['exposure']+float(stops)+env('EXPOSURE',0))
+ s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=quality
+ s.render.filepath=out+'.jpg'
+ b.ops.render.render(write_still=True)
+ for f in os.listdir(base+'/render'):
+  if f.startswith(os.path.basename(out)+'_') and f.endswith('.jpg'):os.replace(base+'/render/'+f,out+'.jpg')
+ print('SAVED',out+'.jpg',flush=True)
+print('RENDERED',name,eye_side,W,spp,round(time.time()-started),'s',flush=True)

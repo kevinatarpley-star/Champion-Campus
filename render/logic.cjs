@@ -4,6 +4,25 @@ let ids=new Map(),update;
 function element(id){if(!ids.has(id))ids.set(id,{style:{},addEventListener(){},append(){},add(){},setAttribute(){},querySelector(){return element('label')},focus(){},close(){this.open=false},showModal(){this.open=true}});return ids.get(id)}
 globalThis.document={getElementById:element,createElement:(n)=>n==='canvas'?createCanvas(100,100):element(n),querySelector:element};
 globalThis.requestAnimationFrame=fn=>{if(fn.name==='frame')update=fn;else setTimeout(fn,1)};
+// Look-around pictures: each one belongs to a tour stop, is a full 360 by 180 degree
+// picture with a power-of-two width, and was rendered from that stop's own eye position.
+const entrySource=fs.readFileSync('entry.js','utf-8'),panoSource=fs.readFileSync('render/pano.py','utf-8');
+const tourStops=[...entrySource.match(/const stops=\[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m=>m[1]);
+const lookAround=[...entrySource.match(/const around=\{([^}]*)\}/)[1].matchAll(/(\w+):\['([^']+)'/g)].map(m=>{
+ const [,key,file]=m,b=fs.readFileSync(file);
+ if(!tourStops.includes(key))throw Error('Look-around view without a tour stop: '+key);
+ let i=2,size;
+ while(i<b.length&&!size){
+   if(b[i]!==255)throw Error('Unreadable picture '+file);
+   const kind=b[i+1];
+   if(kind>=0xc0&&kind<=0xcf&&kind!==0xc4&&kind!==0xc8&&kind!==0xcc)size=[b.readUInt16BE(i+7),b.readUInt16BE(i+5)];
+   i+=2+b.readUInt16BE(i+2)
+ }
+ if(!size||size[0]!==2*size[1]||size[0]&(size[0]-1))throw Error('Look-around picture must be twice as wide as tall, with a power-of-two width: '+file+' is '+size);
+ const pose=panoSource.match(new RegExp("'"+key+"':dict\\(eye=\\(([^)]+)\\),ahead=\\(([^)]+)\\)"));
+ if(!pose)throw Error('No render pose in render/pano.py for '+key);
+ return [key,pose[1].split(',').map(Number),pose[2].split(',').map(Number)]
+});
 const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../").replace('new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:\'high-performance\',alpha:false})','{shadowMap:{},capabilities:{getMaxAnisotropy(){return 4}},setPixelRatio(){},setSize(){},render(){},getContext(){return {readPixels(){},isContextLost(){return false}}}}').replace("document.querySelector('progress').value=p","console.log(t,performance.now().toFixed(0));document.querySelector('progress').value=p");
 fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
@@ -217,6 +236,12 @@ openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&
 assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');
 recoverGraphics();openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection');
+for(const [key,eye,ahead] of ${JSON.stringify(lookAround)}){
+ openStop(key);tick(1);const dx=ahead[0]-eye[0],dz=ahead[2]-eye[2],far=Math.hypot(dx,dz);
+ assert(Math.hypot(spawn.x-eye[0],spawn.y-eye[1],spawn.z-eye[2])<.02,'look-around picture stands at the '+key+' stop');
+ assert(Math.hypot(Math.sin(yaw)-dx/far,-Math.cos(yaw)-dz/far)<.002,'look-around picture faces the way the '+key+' stop faces');
+}
+console.log('Look-around pictures match their tour stops: '+${JSON.stringify(lookAround.map(v=>v[0]).join(', '))});
 console.log('Lap, pause, resume, endpoint passed');console.log('elapsed',performance.now());process.exit(0)
 `);
 import('./verify.mjs').catch(e=>{console.error(e);process.exit(1)})

@@ -7,7 +7,7 @@
 <meta name="theme-color" content="#0c1923">
 <title>Champion University | Walk the campus</title>
 <link rel="stylesheet" href="./campus.css?v=11">
-<link rel="stylesheet" href="./entry.css?v=10">
+<link rel="stylesheet" href="./entry.css?v=11">
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="Champion University. Drag to look, use the joystick or arrow keys to walk."></canvas>
@@ -34,6 +34,7 @@
 <div id="error" hidden><h2>3D view unavailable</h2><p>This browser couldn’t open the campus. Try a browser with WebGL enabled, or use the original workshop.</p><a href="./workshop.html">Open the workshop →</a></div>
 <div id="entry" aria-label="Rendered campus tour">
  <img id="photograph" src="./views/headquarters.jpg" alt="Headquarters" fetchpriority="high" draggable="false">
+ <canvas id="around" aria-hidden="true"></canvas>
  <div class="introline">
   <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
   <div class="browse">
@@ -42,9 +43,10 @@
    <button id="next" aria-label="Next view"><svg viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></svg></button>
   </div>
  </div>
+ <div id="lookHint" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8 3 12l4 4M17 8l4 4-4 4M3 12h18"/></svg>Drag to look around</div>
  <div class="tourbar">
   <div class="introfoot">
-   <div class="lead"><span class="eyebrow">Rendered tour</span><h1 id="stopName" aria-live="polite">Headquarters</h1></div>
+   <div class="lead"><span class="eyebrow" id="tourKind">Rendered tour</span><h1 id="stopName" aria-live="polite">Headquarters</h1></div>
    <div class="fallback">
     <button id="walk3d"><span>Walk in 3D</span><svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg></button>
     <div id="status" role="status"></div>
@@ -54,5 +56,5 @@
   <div id="tape" class="tape" role="group" aria-label="Campus views"></div>
  </div>
 </div>
-<script type="module" src="./entry.js?v=15"></script>
+<script type="module" src="./entry.js?v=16"></script>
 </body></html>
