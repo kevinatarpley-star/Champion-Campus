@@ -29,10 +29,14 @@ STOPS={
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
  # Training garage: just inside the door of Bay 01, looking down the shop to the rear windows.
  'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
- # The Commons and the food truck, outdoors under the walk's own sun. Tried at 2048 wide with
- # 6 samples only: neither has a picture in pano/ yet. Outdoors, 13 samples fit in twelve minutes.
- 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
+ # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
+ # the stage screen and the pool terrace to its right and the lounge behind. 13 samples.
  'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4),
+ # The Commons under the dome and the main entrance on the road in. Tried at 2048 wide with
+ # 6 samples only: neither has a picture in pano/ yet. The entrance waits for hills that hold
+ # up when the visitor turns round (see log/views.md).
+ 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
+ 'entrance':dict(eye=(46,1.64,447),ahead=(46,1.64,437),exposure=.4),
 }
 stop=STOPS[name]
 
@@ -146,6 +150,10 @@ for m in b.data.materials:
   # The shop's own dome pendants: their lamp discs light the bays.
   val('Emission Strength',env('LAMP',stop['lamp']));m.cycles.emission_sampling='FRONT'
  if m.name.startswith('Sign'):val('Emission Strength',1.)
+ if m.name.startswith('Curtain wall'):
+  # The boulevard buildings glow only at their lit windows in the walk. The exported scene has no
+  # glow picture, so the whole wall would shine white. Here it is dark glass that mirrors the sky.
+  val('Emission Strength',0.)
  if m.name.startswith('Finish 475661') and env('DECK',stop.get('deck',0)):
   # The shop's steel roof deck and brackets read as painted steel, not as a dark mirror.
   val('Metallic',.15);val('Roughness',.72)
