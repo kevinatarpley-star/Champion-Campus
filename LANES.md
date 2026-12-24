@@ -4,6 +4,7 @@ Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of
 
 ## What Kev has said, in his words (newest first)
 
+- "This of these for a reference in quality and realness" (2026-12-24, sent with his own thirty-second Champion University film; see "Kev's reference film" below)
 - "Can we make 10 shots with 10 different agents? ... so that way we have 10 every hour instead of one every hour we can get the campus looking like something a human being that's never imagined or talk about grand theft auto six level detail looks cheap compared to what Champion university is going to be you won't be able to tell that you're in a simulation it'll be like the matrix for automotive" (2026-12-24)
 - "make the building look more visually appealing make the center court yard more entertaining looking, cars are boring as hell , we need electronics and tools and a food truck, we need stairs and elevators for the floors of the class rooms, again make everything look much better and more real."
 - "It is getting better we still need to make it look more natural. Thing beautiful spring day in automotive heaven."
@@ -22,6 +23,23 @@ Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of
 - Buildings: navy block, glass in black frames, cedar, a bright roofline, red used sparingly, real roofs. No plain dark boxes.
 - Natural means grown and used, not drawn with a ruler: uneven edges, variety, wear, soft light, nothing floating, nothing repeating in a grid.
 - Real means the eye finds no shortcut: rounded edges, thickness, joints, fixings, cables that sag, dirt where hands and tires touch.
+
+## Kev's reference film (the bar for quality and realness)
+
+Kev sent a thirty-second film of Champion University and said to think of it as the reference for quality and realness. It is finished footage, not a place a visitor walks, so the live walk will not match it frame for frame. Every lane still builds toward it. What is in it:
+
+- **Shop halls:** two storeys tall, black steel trusses and long thin lights overhead, a walkway with a glass rail looking down on the shop floor, and one whole wall of glass in black frames with wooded hills and mist behind it.
+- **Walls:** navy blue panels with tall panels and columns in Champion red (#800000). In other shots, concrete that shows the grain of the boards it was poured against, with the same red.
+- **Floors:** polished concrete that mirrors the room: lamps, lifts, cars and windows all show in it.
+- **Light:** low and warm from lamps and wall washers inside, cool evening light through the glass. Thin lines of warm light along wall edges and under counters.
+- **Equipment:** black two-post lifts with yellow arms, red tool chests and red benches along the wall, cars with hoods up and people working on them.
+- **Rooms:** a lounge with black leather chairs, a brass lamp and a glass wall onto the shop. A black stone counter under a wall screen that shows a photo of a brake next to gauges. A meeting room with a black table, brass lamps and a window onto the shop.
+- **Outside:** a low building of concrete and glass lit warm from inside, a curved road that shines as if wet, small post lights along it, beds of red flowers, tall evergreens, a red sports car.
+- **Lecture hall:** curved rows of seats around a round stage with a car on it, under a round opening in the roof.
+- **People:** in every shot, at work, in dark clothes. In the walk, add people only if they can look real.
+- **Last frame:** the words CHAMPION UNIVERSITY over "Raise the Standard". That line is Kev's own and may be used as lettering exactly as written.
+
+The film is at sunset and blue hour. Kev's standing direction for the campus is a beautiful spring day. Keep the spring day. What to take from the film is the quality of the light, not the hour: long warm sun, soft shadows, warm lamps against cool sky, and floors that mirror.
 
 ## What is built and stays
 
@@ -102,11 +120,12 @@ Nothing that adds another car on display. People only if they can look real. The
 
 "more natural. Thing beautiful spring day in automotive heaven."
 
-1. Trees are flat leaf cards up close. Give them rounder crowns with depth, instanced.
-2. Lake ripples and drifting cloud. Petals falling near the cherry trees.
-3. Grass and flowers along paths and around the lakes that do not look mown with a ruler.
-4. The circuit: worn racing line, rubber on the kerbs, tire walls, marshal posts.
-5. Hills that read as woods, not as a painted wall.
+1. Try a lower, warmer sun: the same spring day about two hours before sunset, sun still well up, sky still blue. Kev's film gets much of its realness from long warm light. Change `SUN` and the light colour in atmosphere.js, take pictures at the campus, entrance, bridge, commons and stairs stops, and land it only if those pictures are clearly better. Say in your log what you tried, so the director can retake the tour pictures.
+2. Trees are flat leaf cards up close. Give them rounder crowns with depth, instanced.
+3. Lake ripples and drifting cloud. Petals falling near the cherry trees.
+4. Grass and flowers along paths and around the lakes that do not look mown with a ruler.
+5. The circuit: worn racing line, rubber on the kerbs, tire walls, marshal posts.
+6. Hills that read as woods, not as a painted wall. Tall evergreens among the flowering trees, as in the film.
 
 ### Training garages (`shops`, minute 31)
 
@@ -157,4 +176,4 @@ Keeps the whole thing working and tells Kev once an hour.
 3. Retake the tour pictures whose stops changed: `node render/stills.cjs <stops>`. It skips look-around stops.
 4. Watch the frame cost. If one lane is spending the shared ceiling, say so in your log, where every lane reads it. Raise a ceiling only with a reason written down.
 5. Send Kev one report with SendUserMessage: eight lines at most, sixth-grade words, no code terms, plain text. What landed this hour, lane by lane in a few words. What broke and was fixed. What needs his decision. If nothing landed, send nothing.
-6. The bigger heart of campus (Kev has said twice it is not big enough) touches every lane's files, so it cannot be done while the lanes run. Do not start it. It is done in one pass when the lanes are stopped.
+6. The bigger heart of campus (Kev has said twice it is not big enough) touches every lane's files, so it cannot be done while the lanes run. Do not start it. It is done in one pass when the lanes are stopped. The film shows where it should go: shop halls two storeys tall with a walkway above and a wall of glass.
