@@ -5,6 +5,7 @@
 #   node render/export.cjs                         (writes render/exported/campus.glb)
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
 #   python3 render/pano.py 4096 11 garage
+#   python3 render/pano.py 4096 16 owner
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -32,6 +33,13 @@ def pair(stop):
  Lc=read(base+'/pano/'+stop+'.jpg');Rc=read(base+'/pano/'+stop+'-right.jpg')
  if Lc.shape!=Rc.shape:print('PAIR SUSPECT: the two pictures differ in size',Lc.shape[:2],Rc.shape[:2]);sys.exit(1)
  L,R=Lc.mean(2),Rc.mean(2);H,W=L.shape;B=W//128;ny,nx=H//B,W//B
+ # A weave finer than a few pixels repeats, so a block of it fits at many shifts, and it differs
+ # between the eyes pixel by pixel wherever the floor is near. Both pictures are smoothed over
+ # five pixels first, which leaves the edges and the lettering to follow.
+ def soft(a):
+  a=sum(np.roll(a,k,axis=1) for k in range(-2,3))/5.;p=np.pad(a,((2,2),(0,0)),mode='edge')
+  return sum(p[k:k+a.shape[0]] for k in range(5))/5.
+ L,R=soft(L),soft(R)
  blocks=lambda a:a.reshape(B,nx,B)
  shift=np.zeros((ny,nx),np.int32);rise=np.zeros((ny,nx),np.int32);rest=np.zeros((ny,nx),np.float32);detail=np.zeros((ny,nx),np.float32)
  for j in range(ny):
@@ -53,7 +61,7 @@ def pair(stop):
   d=shift[m];mid=float(np.median(d))
   print(' %4d..%4d  %6d   %5.1f  %5.1f..%5.1f   %19s   %6.2f'%(hi,lo,m.sum(),mid,np.percentile(d,10),np.percentile(d,90),('%.0f m'%(px_m/mid) if mid>=1 and abs(hi)<70 and abs(lo)<70 else 'far or merged'),np.median(rest[m])))
  back=int((seen&(shift<-1)).sum());up,down=int((seen&(rise<0)).sum()),int((seen&(rise>0)).sum());lost=int((seen&(rest>14)).sum())
- D=np.abs(Lc-Rc).mean(2);top,bottom=float(D[:H//10].mean()),float(D[-(H//10):].mean())
+ D=np.abs(L-R);top,bottom=float(D[:H//10].mean()),float(D[-(H//10):].mean())
  print(' shift the wrong way:',back,' match at no shift:',lost,' match better a row up:',up,'or down:',down,'(slanted edges and near floors do that)')
  print(' top tenth differs by %.2f, bottom tenth by %.2f grey levels'%(top,bottom))
  # Check pictures: what is left over after each block's own shift, and red (left eye) over cyan (right eye).
@@ -89,6 +97,9 @@ def pos(x,y,z): return Vector((x,-z,y))
 # For a classroom lit by its own lamps: pendant (strength of the classroom lamp discs alone),
 # wood (a tint for the walnut tables), polish (how rough the classroom floor is where it is dull
 # and where it shines) and ceiling (the lift of the classroom ceiling alone).
+# For a Headquarters office floor: strips (strength of the long light lines under the ceiling,
+# which become the room's lamps), weave (the two distances in metres between which the carpet's
+# fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
@@ -105,6 +116,11 @@ STOPS={
  # the sun stands in the west, so no sun reaches it: the eight lamp discs light the room, and the
  # sunlit Commons shows through the glass behind the visitor under the walk's own sun. 14 samples.
  'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),exposure=2.55,pendant=45.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
+ # Shop Owner Training, the first floor of Headquarters above hall A: beside the long table,
+ # looking across it to the glass front and the Commons. The sun stands behind the building, so
+ # the light lines under the ceiling light the floor and a lower sun reaches in through the west
+ # glass and the gap beside the core. 16 samples.
+ 'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),sun_height=22,exposure=2.55,strips=12.,weave=(2.2,4.5),navy=(3.8,3.8,5.2),wood=(.5,.48,.52)),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
@@ -207,6 +223,10 @@ for m in b.data.materials:
  if m.name.startswith('Classroom floor'):lift(env('FLOOR',3.))
  if m.name.startswith('Block wall academy'):lift(env('NAVY',3.2))
  if m.name.startswith('Finish 161c23'):lift(env('CEILING',5.))
+ if m.name.startswith('Finish 0c1923') and stop.get('navy'):
+  # Headquarters' own navy is near black for the walk's simple lights. Under real lamps a stop can
+  # lift it, each colour by its own factor, so the core wall and the glass frames read navy.
+  bs.inputs['Base Color'].default_value=(col[0]*stop['navy'][0],col[1]*stop['navy'][1],col[2]*stop['navy'][2],1.)
  if m.name.startswith('Car paint'):
   val('Coat Weight',.84);val('Coat Roughness',.082);val('Roughness',.205)
  if m.name.startswith('Car glass'):
@@ -301,6 +321,42 @@ if stop.get('ceiling'):
   for p in o.data.polygons:
    if (o.matrix_world@p.center).z>11.5:p.material_index=1;lifted+=1
   print('CEILING',o.name,lifted,'faces lifted of',len(o.data.polygons),flush=True)
+
+if stop.get('strips'):
+ # Headquarters: the long light lines under the ceiling are the lamps of an office floor. They
+ # share their material with the glowing band round every floor edge, a slab as wide as the
+ # building that must not be sampled as a light. So only the faces that look straight down from
+ # between table-lamp and ceiling height on the visitor's own floor become lamps.
+ low,high=stop['eye'][1]+1.1,stop['eye'][1]+2.45
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('LED ffdfa9'):continue
+  strip=o.data.materials[0].copy();strip.name='Ceiling light line';strip.cycles.emission_sampling='FRONT'
+  glow=next(n for n in strip.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs
+  glow['Emission Strength'].default_value=env('STRIPS',stop['strips']);glow['Emission Color'].default_value=(1.,.86,.70,1.)
+  o.data.materials.append(strip);turn=o.matrix_world.to_3x3();lamps=0
+  for p in o.data.polygons:
+   if (turn@p.normal).z<-.9 and low<(o.matrix_world@p.center).z<high:p.material_index=1;lamps+=1
+  print('STRIPS',o.name,lamps,'faces are lamps of',len(o.data.polygons),flush=True)
+
+if stop.get('weave'):
+ # The floor under the visitor has a weave a few millimetres wide. A step away it is finer than
+ # a pixel of the picture and would draw rings across the floor, so between the two distances
+ # given (metres from the eye) it fades into its own average colour, as cloth does to the eye.
+ import numpy as np
+ b.context.view_layer.update()
+ hit,_,_,_,under,_=s.ray_cast(b.context.evaluated_depsgraph_get(),pos(*stop['eye']),Vector((0,0,-1)))
+ cloth=under.data.materials[0] if hit and under.data.materials else None
+ t=next((n for n in cloth.node_tree.nodes if n.type=='TEX_IMAGE'),None) if cloth else None
+ if t:
+  bs=next(n for n in cloth.node_tree.nodes if n.type=='BSDF_PRINCIPLED');nt=cloth.node_tree
+  px=np.empty(t.image.size[0]*t.image.size[1]*4,np.float32);t.image.pixels.foreach_get(px);px=px.reshape(-1,4)[:,:3]
+  mean=np.where(px>.04045,((px+.055)/1.055)**2.4,px/12.92).mean(0)
+  seen=nt.nodes.new('ShaderNodeCameraData');far=nt.nodes.new('ShaderNodeMapRange');far.interpolation_type='SMOOTHSTEP'
+  far.inputs['From Min'].default_value,far.inputs['From Max'].default_value=stop['weave'];nt.links.new(seen.outputs['View Distance'],far.inputs['Value'])
+  plain=nt.nodes.new('ShaderNodeMix');plain.data_type='RGBA';nt.links.new(far.outputs[0],plain.inputs[0])
+  nt.links.new(bs.inputs['Base Color'].links[0].from_socket,plain.inputs[6]);plain.inputs[7].default_value=(mean[0],mean[1],mean[2],1.)
+  nt.links.new(plain.outputs[2],bs.inputs['Base Color'])
+  print('WEAVE',cloth.name,'fades to',[round(float(v),3) for v in mean],'between',stop['weave'],'m',flush=True)
 
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
