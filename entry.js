@@ -6,7 +6,7 @@ let page=0,touchStart,app,busy=false,failed=false;
 // Where a stop has a look-around view, one path-traced picture wraps around the visitor.
 // [picture, first heading to the right, first tilt up, first heading on a tall phone screen],
 // in radians from the stop's own heading.
-const around={advisor:['./pano/advisor.jpg',1.42,-.03,1.78]};
+const around={advisor:['./pano/advisor.jpg',1.42,-.03,1.78],garage:['./pano/garage.jpg',.35,-.03,0]};
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let view=null,asked=0,drag=null,hintTimer=0;
 function endLook(){

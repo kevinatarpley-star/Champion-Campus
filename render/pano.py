@@ -3,7 +3,8 @@
 #
 #   pip install --break-system-packages bpy        (Blender 5.3 as a Python module)
 #   node render/export.cjs                         (writes render/exported/campus.glb)
-#   python3 render/pano.py 4096 32 advisor         (width, samples, stop, then optional left|right)
+#   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
+#   python3 render/pano.py 4096 11 garage
 #
 # Writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr for regrading.
 # One sun and one sky light everything. The sun keeps the compass bearing of the walk
@@ -19,9 +20,15 @@ def pos(x,y,z): return Vector((x,-z,y))
 
 # Eye position and the point straight ahead, in the walk's coordinates (metres, y up).
 # These match the tour stops in campus.js so the page can open the view facing the same way.
+# Optional per stop: sun_height in degrees (the walk's own height when left out), exposure in stops,
+# block (the tint of the shop's painted block), concrete (shop floor lightness and roughness factor),
+# lamp (strength of the lamp discs, which also makes the shop's dome pendants light sources) and
+# deck (the shop's steel roof deck as painted steel).
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
+ # Training garage: just inside the door of Bay 01, looking down the shop to the rear windows.
+ 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
 }
 stop=STOPS[name]
 
@@ -44,7 +51,8 @@ s.render.use_persistent_data=True
 src=open(base+'/atmosphere.js').read()
 sx,sy,sz=[float(v) for v in re.search(r'const SUN=\[([^\]]+)\]',src).group(1).split(',')]
 flat=math.hypot(sx,sz)
-height=math.radians(env('SUN_HEIGHT',stop['sun_height'])) if stop.get('sun_height') else math.atan2(sy,flat)
+asked=os.getenv('SUN_HEIGHT') or stop.get('sun_height')
+height=math.radians(float(asked)) if asked else math.atan2(sy,flat)
 sun_dir=Vector((sx/flat*math.cos(height),-sz/flat*math.cos(height),math.sin(height)))
 sun=b.data.lights.new('Sun','SUN');sun.energy=env('SUN',4.6);sun.color=(1.,.93,.82);sun.angle=math.radians(env('SUN_SOFT',1.6))
 so=b.data.objects.new('Sun',sun);s.collection.objects.link(so)
@@ -129,8 +137,14 @@ for m in b.data.materials:
   val('Emission Strength',1.)
  if m.name.startswith('LED warm pendant'):
   # The lamp discs under the black shades are the real light sources indoors.
-  val('Emission Strength',env('LAMP',14.));m.cycles.emission_sampling='FRONT'
+  val('Emission Strength',env('LAMP',stop.get('lamp',14.)));m.cycles.emission_sampling='FRONT'
+ if m.name.startswith('LED ffe1b0') and stop.get('lamp'):
+  # The shop's own dome pendants: their lamp discs light the bays.
+  val('Emission Strength',env('LAMP',stop['lamp']));m.cycles.emission_sampling='FRONT'
  if m.name.startswith('Sign'):val('Emission Strength',1.)
+ if m.name.startswith('Finish 475661') and env('DECK',stop.get('deck',0)):
+  # The shop's steel roof deck and brackets read as painted steel, not as a dark mirror.
+  val('Metallic',.15);val('Roughness',.72)
  if m.name.startswith(('Champion cinderblock','Shop floor')):
   floor=m.name.startswith('Shop floor')
   v=nt.nodes.new('ShaderNodeTexCoord');scale=nt.nodes.new('ShaderNodeVectorMath');scale.operation='MULTIPLY'
@@ -141,12 +155,13 @@ for m in b.data.materials:
    nt.links.new(scale.outputs[0],t.inputs[0])
    return t.outputs[0]
   shade=mapto('garage-floor' if floor else 'painted-block')
-  mul=nt.nodes.new('ShaderNodeVectorMath');mul.operation='MULTIPLY';nt.links.new(shade,mul.inputs[0]);mul.inputs[1].default_value=(.854,.89,.90) if floor else (.016,.046,.088)
+  mul=nt.nodes.new('ShaderNodeVectorMath');mul.operation='MULTIPLY';nt.links.new(shade,mul.inputs[0]);lighter,polish=stop.get('concrete',(1.,.79))
+  mul.inputs[1].default_value=(.854*lighter,.89*lighter,.90*lighter) if floor else stop.get('block',(.016,.046,.088))
   nt.links.new(mul.outputs[0],bs.inputs['Base Color'])
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.23 if floor else .55;bump.inputs['Distance'].default_value=.018
   nt.links.new(shade if floor else mapto('block-height',True),bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
   if floor:
-   rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=.79
+   rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=polish
    nt.links.new(mapto('floor-rough',True),rough.inputs[0]);nt.links.new(rough.outputs[0],bs.inputs['Roughness'])
  t=next((n for n in nt.nodes if n.type=='TEX_IMAGE'),None)
  if t and m.name.startswith(('Terrazzo','Block wall')):
