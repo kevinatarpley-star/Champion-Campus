@@ -29,6 +29,10 @@ STOPS={
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
  # Training garage: just inside the door of Bay 01, looking down the shop to the rear windows.
  'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
+ # The Commons and the food truck, outdoors under the walk's own sun. Tried at 2048 wide with
+ # 6 samples only: neither has a picture in pano/ yet. Outdoors, 13 samples fit in twelve minutes.
+ 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
+ 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4),
 }
 stop=STOPS[name]
 

@@ -14,4 +14,5 @@
 - Not checked: a real phone or a headset.
 - Still soft for a headset: one eye, about 11 pixels a degree, and 16 samples leave the trees a little painterly. The viewer caps a picture at 4096 wide (panorama.js, VR lane), so a wider picture would not show yet.
 - render/README.md: step 3 now names around.js (it said entry.js), and step 2 gives the times of two quick test sizes.
-- Next: job 2, the Commons courtyard. It needs a new entry in STOPS in render/pano.py whose eye and ahead match the tour stop (render/logic.cjs compares them), then its line in around.js. It is outdoors, so leave out sun_height and find the exposure with a `1024 4` test first.
+- Next: job 2, the Commons courtyard. Two outdoor places are already in STOPS in render/pano.py, tried at 2048 wide with 6 samples and not yet made into pictures. `foodtruck` stands 11 m from the truck and also shows the stage screen and the pool terrace. `commons` shows the lounge and the turntable, but the truck is 20 m off and small. Exposure .4 under the walk's own sun read as a sunny day in both.
+- Outdoors a sample costs about 50 s at 4096 wide (42 s indoors), so use 13 samples: `python3 render/pano.py 4096 13 foodtruck`. Then copy the picture to pano/, add the stop to around.js with a first heading, and take its still with render/look.cjs.
