@@ -38,7 +38,7 @@ if(require.main===module){
   }
   const tail=(file,n)=>{const p=path.join(root,file);return fs.existsSync(p)?fs.readFileSync(p,'utf-8').trim().split('\n').slice(-n).join('\n'):'(empty)'};
   console.log(['LANE '+id+' · '+lane.name,
-    all.until?'Rounds run until '+all.until+'.':'No end time is set.',
+    all.until?'Rounds run until '+all.until+'.'+(Date.parse(all.until)-Date.now()<3600000?' LAST ROUND: this is this lane\'s last run before the rounds end.':''):'No end time is set.',
     '','YOUR FILES (change nothing else): log/'+id+'.md, '+lane.owns.join(', '),
     '','READ NEXT: LANES.md, the part "Rules for every lane" and the part "'+lane.name+'".',
     '','YOUR LOG, NEWEST LINES (log/'+id+'.md):',tail('log/'+id+'.md',60),
