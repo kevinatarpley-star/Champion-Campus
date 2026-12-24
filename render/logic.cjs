@@ -260,7 +260,12 @@ for(const i of [1,2,3]){
  action();tick(110);assert(!ride&&Math.abs(spawn.y-1.64-8.25)<1e-9&&stairs.towers[i].cab.position.y===8.25,'up at the classrooms '+i);
 }
 commons();tick(1);
-console.log('Food truck, simulators, electronics, tools, three stairs and three elevators passed');
+// A sign at the foot of each stair names the subject and points upstairs.
+for(const i of [1,2,3]){
+ const [sx,sz]=facades.signs[i],[fx,fz]=academy[i].world(31.7-2.4*Math.sin(.7),-33.9+2.4*Math.cos(.7));
+ assert(!walkable(sx,sz)&&walkable(fx,fz)&&walkable(...academy[i].world(28.6,-34.2)),'classroom sign is solid, its face and the foot of the stairs are open '+i);
+}
+console.log('Food truck, simulators, electronics, tools, three stairs, three elevators and three classroom signs passed');
 openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&&!parked&&!target,'V8 visitor and plinth');
 assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');

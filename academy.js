@@ -120,11 +120,10 @@ export function buildAcademy(api){
    const wide=Math.min(40,name.length*.72);
    label(root,name,0,F+H+.95,-32.28,wide,1.15);
    box(root,0,F+H+.2,-32.28,wide+1.4,.07,.03,red);
-   label(root,name,0,F+H+.95,-53.72,wide,1.15,pi);
    for(const d of [-1,1])label(root,name,d*24.82,F+H+.95,-43,Math.min(19.4,name.length*.6),.95,d*pi/2);
    for(const x of [-12,11])box(root,x,F+H+1.5,-46,3.2,1.2,1.6,steel);
    // The subject also lies flat on the roof so it reads in the aerial view.
-   label(root,name,0,F+H+.92,-39.4,Math.min(42,name.length*1.62),2.6).rotation.x=-pi/2;
+   label(root,name,0,F+H+.98,-39.4,Math.min(42,name.length*1.62),2.6).rotation.x=-pi/2;
    const p=new T.Group();root.add(p);p.position.y=F;
    box(p,0,-.03,-42.8,47.8,.06,19.9,concrete);
    box(p,0,H-.03,-42.8,47.8,.08,19.9,charcoal);

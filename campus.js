@@ -12,10 +12,11 @@ import {buildApproach} from './approach.js?v=15';
 import {buildCommons} from './commons.js?v=17';
 import {buildPlaza} from './plaza.js?v=17';
 import {buildStairs} from './stairs.js?v=17';
+import {buildFacades} from './facades.js?v=18';
 import {buildGarages} from './garages.js?v=12';
 import {buildEngine} from './engine.js';
 import {buildHQ} from './headquarters.js?v=12';
-import {buildAcademy,subjects} from './academy.js?v=17';
+import {buildAcademy,subjects} from './academy.js?v=18';
 import {buildPavilion,lightWater} from './pavilion.js';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
@@ -70,6 +71,8 @@ const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,
 lightWater(terrace,poolTime);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
+// Roofs, outer walls and wayfinding signs of the classroom buildings.
+const facades=buildFacades(api,academy);
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.

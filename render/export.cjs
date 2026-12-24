@@ -30,10 +30,12 @@ async function main(){
  api.staticDoors=true;
  const lifts=buildGarages(api);
  (await import('../headquarters.js')).buildHQ(api);
- (await import('../stairs.js')).buildStairs(api,(await import('../academy.js')).buildAcademy(api));
+ const academy=(await import('../academy.js')).buildAcademy(api);
+ (await import('../stairs.js')).buildStairs(api,academy);
  (await import('../pavilion.js')).buildPavilion(api);
  const plant=buildLandscape(api)||{};
  (await import('../approach.js')).buildApproach(api,plant);
+ (await import('../facades.js')).buildFacades(api,academy);
  // Match the precise starting pose in campus.js drive() before any time step.
  const lap=.965,length=curve.getLength(),f=curve.getTangentAt(lap);
  const pace=new T.Group();scene.add(pace);pace.position.copy(curve.getPointAt(lap));
