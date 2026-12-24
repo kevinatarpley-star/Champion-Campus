@@ -82,8 +82,9 @@ def pos(x,y,z): return Vector((x,-z,y))
 # These match the tour stops in campus.js so the page can open the view facing the same way.
 # Optional per stop: sun_height in degrees (the walk's own height when left out), exposure in stops,
 # block (the tint of the shop's painted block), concrete (shop floor lightness and roughness factor),
-# lamp (strength of the lamp discs, which also makes the shop's dome pendants light sources) and
-# deck (the shop's steel roof deck as painted steel).
+# lamp (strength of the lamp discs, which also makes the shop's dome pendants light sources),
+# deck (the shop's steel roof deck as painted steel) and lines (with lamp, for a hall seen from
+# outdoors: the strength of the thin light lines that share the lamps' material, so they stay warm).
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
@@ -92,15 +93,18 @@ STOPS={
  # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
  # the stage screen and the pool terrace to its right and the lounge behind. 13 samples.
  'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4),
+ # Headquarters, seen from the Commons 10 m from hall A under the walk's own sun. The bays are lit
+ # by their own lamps, as in the training garage, and the thin light lines on the hall fronts keep
+ # a low warm glow. 13 samples.
+ 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
- # buildings. Headquarters seen from the Commons, which reads well. DVI Training inside
- # Classroom 2, which is too dark at these settings because no sun reaches the room.
+ # buildings. DVI Training inside Classroom 2, which is too dark at these settings because no sun
+ # reaches the room.
  'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
  'entrance':dict(eye=(46,1.64,447),ahead=(46,1.64,437),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
- 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4),
  'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),sun_height=24,exposure=2.15),
 }
 stop=STOPS[name]
@@ -253,6 +257,21 @@ for m in b.data.materials:
   nt.links.new(t.outputs[0],shine.inputs['Value']);nt.links.new(shine.outputs[0],bs.inputs['Roughness'])
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.08;bump.inputs['Distance'].default_value=.004
   nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+
+if stop.get('lamp') and stop.get('lines'):
+ # The shop lamps share their colour, and so their material, with the thin light lines on the hall
+ # fronts and under the benches. Seen from outdoors at lamp strength those lines burn white. Here
+ # only the faces that look straight down from above head height stay lamps, and every other face
+ # glows at the strength given in `lines`, so the lines keep their warm colour.
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('LED ffe1b0'):continue
+  line=o.data.materials[0].copy();line.name='Light line';line.cycles.emission_sampling='NONE'
+  next(n for n in line.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs['Emission Strength'].default_value=stop['lines']
+  o.data.materials.append(line);turn=o.matrix_world.to_3x3();lamps=0
+  for p in o.data.polygons:
+   if (turn@p.normal).z<-.9 and (o.matrix_world@p.center).z>3.5:lamps+=1
+   else:p.material_index=1
+  print('LAMPS',o.name,lamps,'faces stay lamps of',len(o.data.polygons),flush=True)
 
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
