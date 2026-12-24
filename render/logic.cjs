@@ -23,6 +23,13 @@ const lookAround=[...aroundSource.match(/const around=\{([^}]*)\}/)[1].matchAll(
  if(!pose)throw Error('No render pose in render/pano.py for '+key);
  return [key,pose[1].split(',').map(Number),pose[2].split(',').map(Number)]
 });
+// Report links: each lane's usual place can be opened, and the link maker, the entry page and
+// the walk agree on the words a link may carry.
+const lanesFile=JSON.parse(fs.readFileSync('lanes.json','utf-8')),seeTool=require('./see.cjs');
+if(!/^https:\/\/[\w.-]+\/[\w.\/-]*$/.test(lanesFile.site||''))throw Error('lanes.json needs "site", the address of the published campus');
+for(const lane of lanesFile.lanes)if(lane.see&&seeTool.wrong(lane.see))throw Error('lanes.json: a link cannot open the usual place of the '+lane.id+' lane: '+lane.see);
+if(entrySource.match(/const spot=\/\^\(([\w|]+)\)/)?.[1]!==seeTool.names.join('|')||seeTool.names.some(n=>!fs.readFileSync('campus.js','utf-8').includes("name==='"+n+"'")))throw Error('entry.js, campus.js and render/see.cjs must open the same places from a link');
+for(const [where,fine] of [['garage',true],['tour:advisor',true],['go:-18.92,-34.05,-.298,.016',true],['aerial:.5,.74,1.2',true],['toClass:2,1',true],['nowhere',false],['toggle:1',false],['go:1',false],['tour:nowhere',false]])if(!seeTool.wrong(where)!==fine)throw Error('render/see.cjs judged this place wrongly: '+where);
 const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../").replace('new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:\'high-performance\',alpha:false})','{shadowMap:{},capabilities:{getMaxAnisotropy(){return 4}},setPixelRatio(){},setSize(){},render(){},getContext(){return {readPixels(){},isContextLost(){return false}}}}').replace("document.querySelector('progress').value=p","console.log(t,performance.now().toFixed(0));document.querySelector('progress').value=p");
 fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
@@ -276,6 +283,16 @@ for(const [key,eye,ahead] of ${JSON.stringify(lookAround)}){
  assert(Math.hypot(Math.sin(yaw)-dx/far,-Math.cos(yaw)-dz/far)<.002,'look-around picture faces the way the '+key+' stop faces');
 }
 console.log('Look-around pictures match their tour stops: '+${JSON.stringify(lookAround.map(v=>v[0]).join(', '))});
+// Report links: every place a link can name opens, and anything else is refused and moves nothing.
+assert(see('go:-18.92,-34.05,-.298,.016')&&mode==='walk'&&Math.abs(spawn.x+18.92)<1e-9&&Math.abs(spawn.z+34.05)<1e-9&&Math.abs(yaw+.298)<1e-9&&Math.abs(pitch-.016)<1e-9,'a link opens one exact spot');tick(1);
+assert(see('aerial:.5,.74,1.2')&&mode==='aerial'&&orbit===.5&&zoom===1.2,'a link opens the view from the air');tick(1);
+assert(see('toClass:2,1')&&level===5,'a link opens a classroom');tick(1);
+assert(see('toFloor:2')&&level===2,'a link opens a headquarters floor');tick(1);
+assert(see('toBay:9')&&mode==='walk'&&!level,'a link opens a lift');tick(1);
+assert(see('toGarage:1')&&see('ride:.5')&&mode==='lap'&&lap===.5,'a link opens a hall and the circuit');tick(1);
+assert(see('garage')&&mode==='walk'&&Math.abs(spawn.x+18.92)<1e-9,'a link opens a tour stop');tick(1);
+for(const bad of ['toggle:1','info:','go:1','go:a,b','go:1,2,3,4,5','go:1e9,2','go:9000,0','aerial:1,2','toBay:99','toFloor:0','toClass:4','ride:2','','a b']){const was=[mode,spawn.x,spawn.z,yaw].join();assert(!see(bad)&&was===[mode,spawn.x,spawn.z,yaw].join(),'a link refuses "'+bad+'" and moves nothing')}
+console.log('Report links open '+${JSON.stringify(seeTool.names.join(', '))}+' and every tour stop, and refuse the rest');
 console.log('Lap, pause, resume, endpoint passed');console.log('elapsed',performance.now());process.exit(0)
 `);
 import('./verify.mjs').catch(e=>{console.error(e);process.exit(1)})

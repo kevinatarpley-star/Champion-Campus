@@ -9,3 +9,12 @@
 ## 2026-12-24 04:45 · Kev sent a reference film
 - Kev sent a thirty-second Champion University film as the reference for quality and realness. LANES.md now describes it for every lane ("Kev's reference film"). The film itself is not in the repository: the repository is public and Kev has not asked for the film to be published.
 - New first job for the grounds lane: try a lower, warmer sun on the same spring day. If it lands, retake every tour picture that is not a look-around view.
+
+## 2026-12-24 · A link for every landing, and no pictures in the chat
+- Kev: "I'd like a link after each pass so I can see the changes. Putting pictures in the chat is useless."
+- A link can now open the walk at one place: `#see=garage` (a tour stop), `#see=go:x,z,yaw,pitch`, `#see=aerial:turn,tilt,zoom`, `#see=toClass:hall,room`, `toFloor`, `toBay`, `toGarage`, `ride`. `#garage` still opens the stop in the tour. A second link opened in the same tab moves the visitor without loading the page again. entry.js reads the link and `see()` in campus.js opens the place.
+- `node render/land.cjs <lane> "<what changed>" <where>` keeps the place with the landing. With no place it uses the lane's usual one (`see` in lanes.json). A wrong place is refused before anything is saved.
+- `node render/see.cjs report` lists what landed in the last 70 minutes, lane by lane, each with its link. The director's report is built from it: one line per lane, ending `[See it](link)`. `node render/see.cjs <where>` gives one link.
+- Checked: node render/logic.cjs (new checks on every place a link can name, and on the words entry.js, campus.js and see.cjs share). render/smoke.cjs now hops between two links in the same tab. By hand in Chromium at 1240 x 804 and at 390 x 844 with touch: fresh loads of a stop link, an exact spot, a classroom, the air view, a tour link, a link with coded characters and two wrong links (those open the campus overview). The landing tool was rehearsed in a scratch copy: with a place, without one, with a wrong one, with work saved by hand, and as director.
+- Not checked: a real phone or headset. Links were not opened on the published site before this entry was written.
+- Next: the director's stored prompt should repeat step 5 as it now reads. Lanes started before this landed will have no place saved, so their links go to the lane's usual place for one round.

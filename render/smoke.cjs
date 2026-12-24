@@ -46,6 +46,14 @@ function playwright(){
     for(const what of ['triangles','calls','textures'])if(budget[key][what]&&cost[key][what]>budget[key][what])
       faults.push('over budget at the '+key+' stop: '+cost[key][what]+' '+what+', ceiling '+budget[key][what]+'. Use instancing, texture detail or fewer pieces in your own files.');
   }
+  // A report link opened in the same tab moves the visitor without loading the page again.
+  const linked=await page.evaluate(async()=>{
+    const label=()=>document.querySelector('#aerial span').textContent,wait=()=>new Promise(r=>setTimeout(r,500));
+    location.hash='#see=aerial:.5,.74,1.2';await wait();const up=label();
+    location.hash='#see=go:0,9.68,0,.074';await wait();const down=label();
+    return up==='Return to ground'&&down==='Aerial view'&&document.getElementById('entry').hidden
+  });
+  if(!linked)faults.push('a report link (#see=...) did not move the visitor. entry.js reads the link and see() in campus.js opens the place.');
   console.log('Cost of one frame (triangles / draw calls, with the ceiling): '+Object.keys(cost).map(k=>k+' '+cost[k].triangles+'/'+cost[k].calls+' ('+budget[k].triangles+'/'+budget[k].calls+')').join(', ')+'. Textures '+(Object.values(cost)[0]?.textures??'?')+'.');
   await browser.close();server.close();
   if(faults.length){console.error('SMOKE TEST FAILED\n'+[...new Set(faults)].slice(0,20).join('\n'));process.exit(1)}

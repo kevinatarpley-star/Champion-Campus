@@ -533,7 +533,8 @@ function frame(now){
 await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
 if(requestLight)recoverGraphics();
 export const firstStop=$('entry').dataset?.view || 'commons';
-openStop(firstStop);
+// A report link can ask for one exact place. entry.js passes it in data-see.
+if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
 if(firstStop==='v8')await Promise.race([engine.ensure(),new Promise(r=>setTimeout(r,4500))]);
 const drawStarted=performance.now();
 progress();project();renderer.render(scene,camera);changed=false;
@@ -594,6 +595,26 @@ export function openStop(key){
  }
  $('hint').style.opacity=key==='commons'?1:0;
  setTimeout(hideHint,5200)
+}
+
+// One place, named in words a link can carry. Report links (render/see.cjs) and render/capture.cjs
+// use the same words: a tour stop ("garage"), "go:x,z,turn,tilt", "aerial:turn,tilt,zoom",
+// "toClass:hall,room", "toFloor:n", "toBay:n", "toGarage:n", "ride:lap".
+// Returns false and moves nothing when the words are not understood.
+export function see(where){
+ const [name,list]=String(where).split(':');
+ if(list===undefined){if(!/^\w+$/.test(name))return false;openStop(name);return true}
+ const parts=list.split(','),n=parts.map(Number),whole=(v,low,high)=>Number.isInteger(v)&&v>=low&&v<=high;
+ if(parts.some(p=>!/^-?(\d+\.?\d*|\.\d+)$/.test(p))||n.some(v=>Math.abs(v)>4000))return false;
+ if(name==='go'&&n.length>=2&&n.length<=4)go(...n);
+ else if(name==='aerial'&&n.length===3){sky();orbit=n[0];elevation=T.MathUtils.clamp(n[1],.15,1.54);zoom=T.MathUtils.clamp(n[2],.21,1.8)}
+ else if(name==='toClass'&&n.length<=2&&whole(n[0],1,3)&&(n.length===1||whole(n[1],0,3)))toClass(...n);
+ else if(name==='toFloor'&&n.length===1&&whole(n[0],1,3))toFloor(n[0]);
+ else if(name==='toBay'&&n.length===1&&whole(n[0],1,lifts.length))toBay(n[0]);
+ else if(name==='toGarage'&&n.length===1&&whole(n[0],0,3))toGarage(n[0]);
+ else if(name==='ride'&&n.length===1&&n[0]>=0&&n[0]<1){drive();lap=n[0];lapPaused=true}
+ else return false;
+ hideHint();changed=true;return true
 }
 
 // Direct destinations for location links and render checks.

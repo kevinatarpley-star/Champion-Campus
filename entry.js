@@ -30,17 +30,31 @@ const buttons=stops.map(([key,title],i)=>{
  button.title=title;button.setAttribute('aria-label',title);button.onclick=()=>show(i);
  get('tape').append(button);return button
 });
-function show(i){
+function show(i,still){
  page=(i+stops.length)%stops.length;
  const [key,title]=stops[page];photo.src=source(key);photo.alt=title;get('stopName').textContent=title;
  entry.dataset.view=key;
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)));
  const row=get('tape'),b=buttons[page];
  row.scrollTo({left:b.offsetLeft-row.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:'instant'});
- look(key)
+ if(still)endLook();else look(key)
 }
-const direct=stops.findIndex(([k])=>k===location.hash.slice(1));
-show(Math.max(0,direct));
+// A link can name one place. #garage opens that stop in the tour. #see=garage opens it in the
+// walk. #see=go:x,z,turn,tilt, #see=aerial:turn,tilt,zoom and the like open one exact spot
+// (see() in campus.js has the list). render/see.cjs writes these links for the reports to Kev.
+const spot=/^(go|aerial|toClass|toFloor|toBay|toGarage|ride):-?(\d+\.?\d*|\.\d+)(,-?(\d+\.?\d*|\.\d+)){0,3}$/;
+const behind={go:'commons',aerial:'campus',toClass:'advisor',toFloor:'headquarters',toBay:'garage',toGarage:'garage',ride:'track'};
+function linked(){
+ let hash=location.hash.slice(1);
+ try{hash=decodeURIComponent(hash)}catch(e){}
+ const see=hash.startsWith('see=')?hash.slice(4):null,exact=see!==null&&spot.test(see)?see:null;
+ const key=exact?behind[exact.split(':')[0]]:see??hash;
+ return {stop:stops.findIndex(([k])=>k===key),exact,walk:see!==null||hash==='walk'}
+}
+const first=linked();
+let place=first.exact;
+if(place)entry.dataset.see=place;
+show(Math.max(0,first.stop),first.walk);
 const fit=get('fit');
 function framePhoto(value){
   entry.classList.toggle('fit',value);
@@ -109,7 +123,7 @@ async function launch(){
      for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=0689c162','garages.js?v=4a08c72f','headquarters.js?v=ad91fd52','academy.js?v=01de647b','approach.js?v=ed3c66f1','plaza.js?v=34725431','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=5816d495']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=a6966d94');
+     app=await import('./campus.js?v=4429b356');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;
@@ -120,10 +134,26 @@ async function launch(){
      app.recoverGraphics();
      interrupted=false;get('simLink').hidden=true;
    }
-   if(loaded||app.firstStop!==stops[page][0])app.openStop(stops[page][0]);
+   // A link's exact spot is used once. On a first load campus.js opened it before its first frame.
+   const exact=place;place=null;delete entry.dataset.see;
+   if(exact)app.see(exact);
+   else if(loaded||app.firstStop!==stops[page][0])app.openStop(stops[page][0]);
    entry.hidden=true;endLook();get('world').focus({preventScroll:true});status.textContent='';
  }catch(e){console.error(e);fallback()}
  finally{observer.disconnect();busy=false;walk.disabled=false;walk.querySelector('span').textContent='Walk in 3D';if(interrupted)offerResume()}
 }
 walk.onclick=launch;
-if(location.hash==='#walk')launch();
+if(first.walk)launch();
+// A second link opened in the same tab moves the visitor without loading the page again.
+addEventListener('hashchange',()=>{
+ const next=linked();
+ if(next.walk){
+   place=next.exact;
+   if(place&&!app)entry.dataset.see=place;
+   if(next.stop>=0)show(next.stop,true);
+   launch()
+ }else if(next.stop>=0){
+   if(entry.hidden)showGallery();
+   show(next.stop)
+ }
+});

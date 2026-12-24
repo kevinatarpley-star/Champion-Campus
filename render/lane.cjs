@@ -44,5 +44,6 @@ if(require.main===module){
     '','YOUR LOG, NEWEST LINES (log/'+id+'.md):',tail('log/'+id+'.md',60),
     '','THE DIRECTOR\'S LOG, NEWEST LINES (log/director.md):',tail('log/director.md',25),
     '','LANDED IN THE LAST THREE HOURS:',git('log','--since=3 hours ago','--format=%h %cr · %s','origin/main')||'(nothing)',
-    '','WHEN YOUR WORK IS READY: node render/land.cjs '+id+' "<one line saying what changed>"'].join('\n'))
+    '','WHEN YOUR WORK IS READY: node render/land.cjs '+id+' "<one line saying what changed>" <where>',
+    '<where> is the place Kev should stand to see it, in the words you gave render/capture.cjs: a tour stop, go:x,z,yaw,pitch, aerial:turn,tilt,zoom or tour:<stop>. His report links to it. Send no pictures.'].join('\n'))
 }
