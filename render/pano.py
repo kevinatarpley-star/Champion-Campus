@@ -7,6 +7,7 @@
 #   python3 render/pano.py 4096 11 garage
 #   python3 render/pano.py 4096 16 owner
 #   python3 render/pano.py 4096 11 tools
+#   python3 render/pano.py 4096 15 pool
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -101,6 +102,8 @@ def pos(x,y,z): return Vector((x,-z,y))
 # For a Headquarters office floor: strips (strength of the long light lines under the ceiling,
 # which become the room's lamps), weave (the two distances in metres between which the carpet's
 # fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
+# For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
+# which lays a clear surface that mirrors over the pool's painted floor.
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
@@ -127,6 +130,10 @@ STOPS={
  # across the floor as far as the first tables and climbs the side wall. The lamp discs are turned
  # down so the sun stays the brightest thing in the room. 11 samples.
  'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),sun_height=16,exposure=2.15,pendant=18.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
+ # Pool terrace & stage, outdoors in the Commons under the walk's own sun: on the paving in front
+ # of the pool, looking across the water to the stage and its screen. The hall behind the stage is
+ # lit by its own lamps, as at Headquarters, and the pool mirrors what stands behind it. 15 samples.
+ 'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
@@ -135,7 +142,12 @@ STOPS={
  'entrance':dict(eye=(46,1.64,447),ahead=(46,1.64,437),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
-stop=STOPS[name]
+stop=dict(STOPS[name])
+# Two helpers for trying a setting. WITHOUT=water,lamp renders the stop without those settings, to
+# compare. PIECE=left,right,bottom,top (shares of the picture, 0 to 1, top is 1) renders only that
+# piece at full size, in seconds, and saves it as render/<stop>-pano-piece.jpg.
+for k in os.getenv('WITHOUT','').split(','):stop.pop(k,None)
+piece=[float(v) for v in os.getenv('PIECE').split(',')] if os.getenv('PIECE') else None
 
 b.ops.wm.read_factory_settings(use_empty=True)
 b.ops.import_scene.gltf(filepath=base+'/render/exported/campus.glb',merge_vertices=False)
@@ -237,6 +249,19 @@ for m in b.data.materials:
   val('Coat Weight',.84);val('Coat Roughness',.082);val('Roughness',.205)
  if m.name.startswith('Car glass'):
   val('Alpha',.57);val('Metallic',.28);val('Roughness',.07);val('Coat Weight',.97);val('Coat Roughness',.022)
+ if m.name.startswith('Pool water') and stop.get('water'):
+  # The pool is painted water for the walk. Under traced light a stop can lay a clear surface over
+  # that painted floor: it mirrors the sky, the stage and its screen, faintly from above and
+  # strongly at a flat angle, as water does, and small ripples break the mirror into streaks.
+  # `water` gives the strength of those ripples and how many lie in a metre.
+  val('Metallic',0.);val('Roughness',.6);val('Specular IOR Level',0.)
+  val('Coat Weight',1.);val('Coat IOR',1.33);val('Coat Roughness',.02)
+  where=nt.nodes.new('ShaderNodeNewGeometry');wave=nt.nodes.new('ShaderNodeTexNoise')
+  wave.inputs['Scale'].default_value=stop['water'][1];wave.inputs['Detail'].default_value=2.;wave.inputs['Roughness'].default_value=.5
+  nt.links.new(where.outputs['Position'],wave.inputs['Vector'])
+  ripple=nt.nodes.new('ShaderNodeBump');ripple.inputs['Strength'].default_value=env('RIPPLE',stop['water'][0]);ripple.inputs['Distance'].default_value=.02
+  nt.links.new(wave.outputs[0],ripple.inputs['Height']);nt.links.new(ripple.outputs[0],bs.inputs['Coat Normal'])
+  print('WATER',m.name,'mirrors with ripples',stop['water'],flush=True)
  # Window glass is blue-grey. The fallen petals share the see-through kind and stay as they are.
  if m.name.startswith('Glass') and col[2]>col[0]:
   val('Alpha',.16);val('Metallic',.5);val('Roughness',.04)
@@ -385,6 +410,9 @@ def grade(view,look,exposure):
  except TypeError:s.view_settings.look='None'
  s.view_settings.exposure=exposure
 out=base+'/render/'+name+'-pano'+('' if eye_side=='mono' else '-'+eye_side)
+if piece:
+ s.render.use_border=True;s.render.use_crop_to_border=True;out+='-piece'
+ s.render.border_min_x,s.render.border_max_x,s.render.border_min_y,s.render.border_max_y=piece
 started=time.time()
 # GRADES lists looks to save, as tag|view|look|stops separated by commas. The first has no tag.
 grades=[x.split('|') for x in os.getenv('GRADES','|Khronos PBR Neutral|None|0').split(',')]
