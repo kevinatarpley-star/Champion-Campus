@@ -5,6 +5,7 @@
 #   node render/export.cjs                         (writes render/exported/campus.glb)
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
 #   python3 render/pano.py 4096 11 garage
+#   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
 # Writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr for regrading.
 # One sun and one sky light everything. The sun keeps the compass bearing of the walk
@@ -12,9 +13,68 @@
 import bpy as b, sys, os, re, math, time
 from mathutils import Vector
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]
+base=os.getcwd()
+
+def pair(stop):
+ # Do the two eyes of a stop belong together? Cuts the main picture (the left eye) into blocks and
+ # finds each one in the right-eye picture. Near things must sit further left for the right eye,
+ # far things must not move, nothing may sit a pixel higher or lower, and the poles must match.
+ # What is left over after the shift shows anything that is in one eye only: a scene that changed
+ # between the two renders, or lettering drawn with another font.
+ import numpy as np
+ def read(path):
+  im=b.data.images.load(path);w,h=im.size;px=np.empty(w*h*4,np.float32);im.pixels.foreach_get(px)
+  return px.reshape(h,w,4)[::-1,:,:3]*255.
+ def write(path,rgb):
+  h,w=rgb.shape[:2];im=b.data.images.new('check',w,h);px=np.ones((h,w,4),np.float32);px[...,:3]=rgb[::-1]/255.
+  im.pixels.foreach_set(px.ravel());im.filepath_raw=path;im.file_format='JPEG';im.save();print('SAVED',path)
+ Lc=read(base+'/pano/'+stop+'.jpg');Rc=read(base+'/pano/'+stop+'-right.jpg')
+ if Lc.shape!=Rc.shape:print('PAIR SUSPECT: the two pictures differ in size',Lc.shape[:2],Rc.shape[:2]);sys.exit(1)
+ L,R=Lc.mean(2),Rc.mean(2);H,W=L.shape;B=W//128;ny,nx=H//B,W//B
+ blocks=lambda a:a.reshape(B,nx,B)
+ shift=np.zeros((ny,nx),np.int32);rise=np.zeros((ny,nx),np.int32);rest=np.zeros((ny,nx),np.float32);detail=np.zeros((ny,nx),np.float32)
+ for j in range(ny):
+  a=L[j*B:j*B+B];best=np.full(nx,1e9,np.float32);detail[j]=blocks(a).std(axis=(0,2))
+  for dy in (0,-1,1,-2,2):
+   if j*B+dy<0 or j*B+dy+B>H:continue
+   r=R[j*B+dy:j*B+dy+B]
+   for s in range(-B//5,2*B+1):
+    # A thing at x in the left eye sits at x - s in the right eye. An equal match prefers no rise and the smaller shift.
+    e=np.abs(a-np.roll(r,s,axis=1));e=blocks(e).mean(axis=(0,2))+(.15 if dy else 0.)+.002*abs(s);m=e<best
+    best[m]=e[m];shift[j][m]=s;rise[j][m]=dy
+  rest[j]=best
+ seen=detail>7.;lat=90-(np.arange(ny)+.5)*180/ny;px_m=W/(2*math.pi)*.064
+ print('PAIR',stop,W,'x',H,': blocks of',B,'pixels,',int(seen.sum()),'of',ny*nx,'have detail to follow')
+ print(' looking      blocks  shift in pixels (middle, low..high)   about how far    left over')
+ for hi,lo in ((90,72),(72,30),(30,10),(10,-10),(-10,-30),(-30,-72),(-72,-90)):
+  m=seen&((lat<=hi)&(lat>lo))[:,None]
+  if not m.any():continue
+  d=shift[m];mid=float(np.median(d))
+  print(' %4d..%4d  %6d   %5.1f  %5.1f..%5.1f   %19s   %6.2f'%(hi,lo,m.sum(),mid,np.percentile(d,10),np.percentile(d,90),('%.0f m'%(px_m/mid) if mid>=1 and abs(hi)<70 and abs(lo)<70 else 'far or merged'),np.median(rest[m])))
+ back=int((seen&(shift<-1)).sum());up,down=int((seen&(rise<0)).sum()),int((seen&(rise>0)).sum());lost=int((seen&(rest>14)).sum())
+ D=np.abs(Lc-Rc).mean(2);top,bottom=float(D[:H//10].mean()),float(D[-(H//10):].mean())
+ print(' shift the wrong way:',back,' match at no shift:',lost,' match better a row up:',up,'or down:',down,'(slanted edges and near floors do that)')
+ print(' top tenth differs by %.2f, bottom tenth by %.2f grey levels'%(top,bottom))
+ # Check pictures: what is left over after each block's own shift, and red (left eye) over cyan (right eye).
+ over=np.zeros((H,W),np.float32);cols=np.arange(W)
+ for j in range(ny):
+  for i in range(nx):
+   y=min(max(j*B+int(rise[j,i]),0),H-B);over[j*B:j*B+B,i*B:i*B+B]=np.abs(L[j*B:j*B+B,i*B:i*B+B]-R[y:y+B][:,(cols[i*B:i*B+B]-int(shift[j,i]))%W])
+ write(base+'/render/'+stop+'-pair-leftover.jpg',np.repeat(np.clip(over*4,0,255)[...,None],3,2))
+ write(base+'/render/'+stop+'-pair-redcyan.jpg',np.stack([Lc[...,0],Rc[...,1],Rc[...,2]],-1))
+ n=max(int(seen.sum()),1);why=[]
+ if back>.01*n:why.append('things shift the wrong way (eyes swapped?)')
+ if lost>.05*n:why.append('much of one picture is not in the other')
+ if abs(up-down)>.25*n:why.append('one picture sits higher than the other')
+ if top>6 or bottom>6:why.append('the poles do not match')
+ if not seen.any():why.append('there is no detail to follow')
+ elif np.percentile(shift[seen],98)<1:why.append('nothing shifts, so there is no depth (the same picture twice?)')
+ print('PAIR OK' if not why else 'PAIR SUSPECT: '+'; '.join(why)+'. Open render/'+stop+'-pair-leftover.jpg and look where it is bright.')
+ sys.exit(1 if why else 0)
+if args[0]=='pair':pair(args[1])
+
 W,spp,name=int(args[0]),int(args[1]),args[2]
 eye_side=args[3] if len(args)>3 else 'mono'
-base=os.getcwd()
 env=lambda k,d:float(os.getenv(k,d))
 def pos(x,y,z): return Vector((x,-z,y))
 
@@ -32,11 +92,16 @@ STOPS={
  # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
  # the stage screen and the pool terrace to its right and the lounge behind. 13 samples.
  'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4),
- # The Commons under the dome and the main entrance on the road in. Tried at 2048 wide with
- # 6 samples only: neither has a picture in pano/ yet. The entrance waits for hills that hold
- # up when the visitor turns round (see log/views.md).
+ # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
+ # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
+ # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
+ # buildings. Headquarters seen from the Commons, which reads well. DVI Training inside
+ # Classroom 2, which is too dark at these settings because no sun reaches the room.
  'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
  'entrance':dict(eye=(46,1.64,447),ahead=(46,1.64,437),exposure=.4),
+ 'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
+ 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4),
+ 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),sun_height=24,exposure=2.15),
 }
 stop=STOPS[name]
 
