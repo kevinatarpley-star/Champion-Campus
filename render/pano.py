@@ -9,6 +9,7 @@
 #   python3 render/pano.py 4096 11 tools
 #   python3 render/pano.py 4096 15 pool
 #   python3 render/pano.py 4096 40 roof
+#   python3 render/pano.py 4096 18 office
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -45,6 +46,11 @@ def pair(stop):
  L,R=soft(L),soft(R)
  blocks=lambda a:a.reshape(B,nx,B)
  shift=np.zeros((ny,nx),np.int32);rise=np.zeros((ny,nx),np.int32);rest=np.zeros((ny,nx),np.float32);detail=np.zeros((ny,nx),np.float32)
+ # A block of a long straight light line, or of a weave that repeats, fits at many shifts, the
+ # wrong way among them. `fair` keeps each block's best fit among the shifts that are not the
+ # wrong way, and a block counts as shifting the wrong way only when its wrong-way fit is better
+ # than that by more than half a grey level.
+ fair=np.full((ny,nx),1e9,np.float32)
  for j in range(ny):
   a=L[j*B:j*B+B];best=np.full(nx,1e9,np.float32);detail[j]=blocks(a).std(axis=(0,2))
   for dy in (0,-1,1,-2,2):
@@ -54,6 +60,7 @@ def pair(stop):
     # A thing at x in the left eye sits at x - s in the right eye. An equal match prefers no rise and the smaller shift.
     e=np.abs(a-np.roll(r,s,axis=1));e=blocks(e).mean(axis=(0,2))+(.15 if dy else 0.)+.002*abs(s);m=e<best
     best[m]=e[m];shift[j][m]=s;rise[j][m]=dy
+    if s>=-1:fair[j]=np.minimum(fair[j],e)
   rest[j]=best
  seen=detail>7.;lat=90-(np.arange(ny)+.5)*180/ny;px_m=W/(2*math.pi)*.064
  print('PAIR',stop,W,'x',H,': blocks of',B,'pixels,',int(seen.sum()),'of',ny*nx,'have detail to follow')
@@ -63,9 +70,9 @@ def pair(stop):
   if not m.any():continue
   d=shift[m];mid=float(np.median(d))
   print(' %4d..%4d  %6d   %5.1f  %5.1f..%5.1f   %19s   %6.2f'%(hi,lo,m.sum(),mid,np.percentile(d,10),np.percentile(d,90),('%.0f m'%(px_m/mid) if mid>=1 and abs(hi)<70 and abs(lo)<70 else 'far or merged'),np.median(rest[m])))
- back=int((seen&(shift<-1)).sum());up,down=int((seen&(rise<0)).sum()),int((seen&(rise>0)).sum());lost=int((seen&(rest>14)).sum())
+ back=int((seen&(shift<-1)&(fair-rest>.5)).sum());up,down=int((seen&(rise<0)).sum()),int((seen&(rise>0)).sum());lost=int((seen&(rest>14)).sum())
  D=np.abs(L-R);top,bottom=float(D[:H//10].mean()),float(D[-(H//10):].mean())
- print(' shift the wrong way:',back,' match at no shift:',lost,' match better a row up:',up,'or down:',down,'(slanted edges and near floors do that)')
+ print(' shift the wrong way, by more than half a grey level:',back,'of',int((seen&(shift<-1)).sum()),' match at no shift:',lost,' match better a row up:',up,'or down:',down,'(slanted edges and near floors do that)')
  print(' top tenth differs by %.2f, bottom tenth by %.2f grey levels'%(top,bottom))
  # Check pictures: what is left over after each block's own shift, and red (left eye) over cyan (right eye).
  over=np.zeros((H,W),np.float32);cols=np.arange(W)
@@ -103,6 +110,7 @@ def pos(x,y,z): return Vector((x,-z,y))
 # For a Headquarters office floor: strips (strength of the long light lines under the ceiling,
 # which become the room's lamps), weave (the two distances in metres between which the carpet's
 # fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
+# For a lounge: leather (a tint for the cognac leather of the sofas, by colour, with a soft sheen).
 # For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
 # which lays a clear surface that mirrors over the pool's painted floor.
 # For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
@@ -142,12 +150,18 @@ STOPS={
  # glass rail. The roof is a poured concrete deck with cut joints, the stair head reads navy, the
  # hall bays are lit by their own lamps and the pool under the dome mirrors. 40 samples.
  'roof':dict(eye=(2.55,19.27,-32.55),ahead=(-3.4220,19.27,-40.5710),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,navy=(3.8,3.8,5.2),water=(.12,7.),roofing=(2.9,3.19)),
+ # Executive offices, the second floor of Headquarters above Shop Owner Training: in the lounge,
+ # looking across the two sofas to the glass front and the Commons. The light lines under the
+ # ceiling light the floor, as on the floor below, but twice as strong and with the exposure a
+ # stop lower: here the sun lies across the carpet a few steps from the visitor, and at the lower
+ # floor's exposure that patch burned white and the sky through the glass went pale. 18 samples.
+ 'office':dict(eye=(-12.1,14.58,-42.32),ahead=(-18.2831,14.58,-34.4607),sun_height=22,exposure=1.55,strips=24.,weave=(2.2,4.5),navy=(3.8,3.8,5.2),wood=(.5,.48,.52),leather=(.6,.5,.5)),
  # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The Commons under the dome. The main entrance, which waits for hills that hold
  # up when the visitor turns round. The bridge view, which waits for the grass and the boulevard
  # buildings.
  'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4),
- 'entrance':dict(eye=(46,1.64,447),ahead=(46,1.64,437),exposure=.4),
+ 'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
 stop=dict(STOPS[name])
@@ -253,6 +267,13 @@ for m in b.data.materials:
   # Headquarters' own navy is near black for the walk's simple lights. Under real lamps a stop can
   # lift it, each colour by its own factor, so the core wall and the glass frames read navy.
   bs.inputs['Base Color'].default_value=(col[0]*stop['navy'][0],col[1]*stop['navy'][1],col[2]*stop['navy'][2],1.)
+ if m.name.startswith('Finish 9a4827') and stop.get('leather'):
+  # The lounge sofas are a cognac leather that the walk draws bright for its simple lights. Right
+  # under sampled lamps it turns a flat orange, so a stop can tint it down, each colour by its own
+  # factor, and give it the soft sheen of leather.
+  bs.inputs['Base Color'].default_value=(col[0]*stop['leather'][0],col[1]*stop['leather'][1],col[2]*stop['leather'][2],1.)
+  val('Roughness',.46);val('Coat Weight',.25);val('Coat Roughness',.35)
+  print('LEATHER',m.name,'tinted',stop['leather'],flush=True)
  if m.name.startswith('Car paint'):
   val('Coat Weight',.84);val('Coat Roughness',.082);val('Roughness',.205)
  if m.name.startswith('Car glass'):
