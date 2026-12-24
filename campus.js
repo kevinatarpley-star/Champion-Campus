@@ -4,11 +4,11 @@ import {shopFinish} from './shop-finish.js?v=13';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js';
 import {studio,cameraBatches} from './studio.js?v=11';
-import {environment} from './atmosphere.js?v=14';
+import {environment} from './atmosphere.js?v=15';
 import {createCarFactory,carDetail} from './cars.js?v=6';
 import {buildTrack} from './track.js';
-import {buildLandscape} from './landscape.js?v=14';
-import {buildApproach} from './approach.js?v=14';
+import {buildLandscape} from './landscape.js?v=15';
+import {buildApproach} from './approach.js?v=15';
 import {buildCommons} from './commons.js?v=6';
 import {buildGarages} from './garages.js?v=12';
 import {buildEngine} from './engine.js';
@@ -337,7 +337,7 @@ function project(){
  if(reduceNextDraw){reduceNextDraw=false;recoverGraphics(false)}
  const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61),near=mode==='aerial'?3:.095;
  if(fov!==camera.fov||near!==camera.near){camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()}
- scene.fog.density=mode==='aerial'?.0007:.0024;
+ scene.fog.density=mode==='aerial'?.0006:.0019;
  $('zoom').hidden=mode!=='aerial';
  if(mode==='walk'||mode==='inspect'||mode==='seat'){
    camera.position.copy(spawn);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0,'YXZ');if(mode==='walk')location()
@@ -550,4 +550,6 @@ export function openStop(key){
 // Direct destinations for location links and render checks.
 export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
- ride(at){drive();lap=at;lapPaused=true;changed=true}};
+ ride(at){drive();lap=at;lapPaused=true;changed=true},
+ // Render checks only: show or hide everything that uses one named material.
+ toggle(name){scene.traverse(o=>{if(o.material?.name===name)o.visible=!o.visible});changed=true}};

@@ -1,4 +1,4 @@
-// Piedmont-inspired planting. Geometry and foliage maps are seeded and generated once.
+// Piedmont planting in spring: fresh leaf, cherry and dogwood in bloom. Geometry and foliage maps are seeded and generated once.
 export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) {
   let seed = 403;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
@@ -30,6 +30,34 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
   });
   canopy.anisotropy=1;
   const leaf=new T.MeshStandardMaterial({map:canopy,vertexColors:true,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
+  // Clouds of petals for the flowering trees, with a little new leaf showing through.
+  function petals(light,deep,leafy){
+    const map=texture(256,256,(c,w,h)=>{
+      for(let i=0;i<96;i++){
+        const a=rnd()*tau,r=Math.sqrt(rnd())*.41,x=w*(.5+Math.cos(a)*r),y=h*(.5+Math.sin(a)*r);
+        for(let j=0;j<30;j++){
+          const t=rnd()*tau,d=Math.sqrt(rnd())*26,k=rnd()*rnd();
+          const col=rnd()<leafy?[118+44*k,172+30*k,84]:light.map((v,n)=>v+(deep[n]-v)*k);
+          c.fillStyle='rgb('+col.map(Math.round).join(',')+')';
+          c.beginPath();c.ellipse(x+Math.sin(t)*d,y+Math.cos(t)*d,1.4+rnd()*2.6,1.6+rnd()*3.4,rnd()*tau,0,tau);c.fill();
+        }
+      }
+    });
+    map.anisotropy=1;
+    return new T.MeshStandardMaterial({map,vertexColors:true,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
+  }
+  const blossom={pink:petals([255,216,228],[234,128,168],.07),white:petals([255,255,250],[228,236,214],.13)};
+  // Fallen petals lie in a loose ring under each flowering tree.
+  const litter=texture(128,128,(c,w,h)=>{
+    for(let i=0;i<620;i++){
+      const a=rnd()*tau,r=Math.pow(rnd(),.75)*.48;
+      c.fillStyle='rgba(255,255,255,'+(.3+.6*rnd()).toFixed(2)+')';
+      c.beginPath();c.ellipse(w*(.5+Math.cos(a)*r),h*(.5+Math.sin(a)*r),.7+rnd()*1.2,.5+rnd()*.9,rnd()*tau,0,tau);c.fill();
+    }
+  });
+  const carpet={};
+  for(const [name,color] of [['pink',0xf4bfd0],['white',0xf2f2e8]])carpet[name]=new T.MeshStandardMaterial({map:litter,color,transparent:true,depthWrite:false,roughness:1,metalness:0});
+  const flat=new T.PlaneGeometry();flat.rotateX(-Math.PI/2);
   const makeGeo=(pos,uv,rgb,ind)=>{
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pos,3));
@@ -38,7 +66,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     g.setIndex(ind); g.computeVertexNormals(); return g;
   };
   // One mesh for the branch network and one for the canopy for each growth habit.
-  function treeShape(kind) {
+  function treeShape(kind,bloom) {
     let v=[],u=[],i=[], clusters=[];
     function stem(p,q,base,tip) {
       const d=q.clone().sub(p).normalize(), unit=V(.13,.11,1).cross(d).normalize(), second=d.clone().cross(unit),k=v.length/3;
@@ -70,28 +98,33 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
       let right=V(Math.cos(a),0,Math.sin(a)).multiplyScalar(r);
       let up=V(-Math.sin(a)*Math.sin(tilt),Math.cos(tilt),Math.cos(a)*Math.sin(tilt)).multiplyScalar(r);
       let k=v.length/3;
-      const c=(.36+.15*rnd())*(p.y/4.7)**1.9;
+      const c=bloom?(.72+.28*rnd())*(.56+.44*Math.min(1,p.y/5)):(.42+.17*rnd())*(p.y/4.7)**1.9;
       for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
         const q=p.clone().addScaledVector(right,x).addScaledVector(up,y);
         v.push(...q.toArray()); u.push((x+1)/2,(y+1)/2);
-        const bright=c*(y>0?1:.63);colors.push((kind?.71:.94)*bright,bright,.84*bright);
+        const bright=c*(y>0?1:bloom?.84:.63);
+        if(bloom)colors.push(bright,bright,bright);else colors.push((kind?.71:.94)*bright,bright,.84*bright);
       }
       i.push(k,k+1,k+2,k,k+2,k+3);
     }
     return [branches,makeGeo(v,u,colors,i)];
   }
-  const trees=[treeShape(0),treeShape(1)];
-  function tree(x,y,z,s) {
-    const form=trees[rnd()<.5?0:1],r=rnd()*tau;
+  const trees=[treeShape(0),treeShape(1)],blooms=[treeShape(0,true),treeShape(1,true)];
+  const fallen=(x,y,z,s,flower)=>{mesh(planter,flat,carpet[flower],x,y+.035,z,rnd()*tau).scale.set(6.6*s,1,6.6*s)};
+  // flower is 'pink' for cherry, 'white' for dogwood, or left out for a tree in new leaf.
+  function tree(x,y,z,s,flower) {
+    const form=(flower?blooms:trees)[rnd()<.5?0:1],r=rnd()*tau;
     mesh(planter,form[0],timber,x,y,z,r).scale.setScalar(s);
-    mesh(planter,form[1],leaf,x,y,z,r).scale.setScalar(s);
+    mesh(planter,form[1],flower?blossom[flower]:leaf,x,y,z,r).scale.setScalar(s);
+    if(flower)fallen(x,y,z,s,flower);
   }
   // A lighter tree for groves seen from a distance: a plain trunk under the same canopy.
   const bole=new T.CylinderGeometry(.09,.2,5.3,6,1,true);bole.translate(0,2.65,0);
-  function grove(x,y,z,s) {
-    const form=trees[rnd()<.5?0:1],r=rnd()*tau;
+  function grove(x,y,z,s,flower) {
+    const form=(flower?blooms:trees)[rnd()<.5?0:1],r=rnd()*tau;
     mesh(planter,bole,timber,x,y,z,r).scale.setScalar(s);
-    mesh(planter,form[1],leaf,x,y,z,r).scale.setScalar(s);
+    mesh(planter,form[1],flower?blossom[flower]:leaf,x,y,z,r).scale.setScalar(s);
+    if(flower)fallen(x,y,z,s,flower);
   }
   function sedgeGeometry(){
     const v=[],rgb=[],i=[];
@@ -107,7 +140,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
   }
   const sedge=sedgeGeometry(),blades=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
   const underlight=new T.MeshBasicMaterial({color:0xffddb1});
-  function garden(x,z,r,s) {
+  function garden(x,z,r,s,flower) {
     // Poured stone rim, recessed warm line and a cantilevered wood seat.
     shadow(planter,x,z,4.1*r,4.1*r,.43,.015);
     block(planter,x,z,r*1.94,r*1.94);
@@ -116,7 +149,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     cyl(planter,x,.421,z,r+.013,r+.013,.018,underlight,40);
     cyl(planter,x,.46,z,r+.07,r+.07,.062,nosing,40);
     cyl(planter,x,.496,z,r-.16,r-.16,.028,bed,40);
-    tree(x,.49,z,s);
+    tree(x,.49,z,s,flower);
     for(let n=0;n<Math.round(r*7.5);n++) {
       const a=n*tau/Math.round(r*7.5),rr=r-.44;
       mesh(planter,sedge,blades,x+rr*Math.cos(a),.5,z+rr*Math.sin(a),rnd()*tau).scale.setScalar(.67+.45*rnd());
@@ -128,9 +161,9 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     }
   }
   for(const sx of [-1,1])for(const sz of [-1,1]){
-    garden(sx*27,sz*27,2.18,1.18);
-    garden(sx*29,sz*43,1.69,.95);
-    garden(sx*43,sz*29,1.69,1.04);
+    garden(sx*27,sz*27,2.18,1.18,'pink');
+    garden(sx*29,sz*43,1.69,.95,'white');
+    garden(sx*43,sz*29,1.69,1.04,'white');
     // Grove between halls with a diagonal pedestrian route left through the center.
     for(const swap of [true,false]){
       const x=sx*(swap?48:37),z=sz*(swap?37:48);
@@ -174,29 +207,45 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     }
   })();
   const pass=(x,z)=>{if(z<MID)return 1;const t=Math.min(1,Math.max(0,(Math.abs(x-46)-18)/34));return t*t*(3-2*t)};
-  const ridge=outline(RIM),pv=[],pi=[],pc=[];
+  const ridge=outline(RIM),pv=[],pi=[],pc=[],pu=[];
   for(let j=0;j<=RIM;j++){
     const a=tau*j/RIM;
     for(const [k,h,c] of [[1,-.36,.8],[1.129,1.5,.75],[1.348,1.6*(14+elevation(a)),.95],[1.606,1.6*(18+elevation(2*a+1.3)),1.2],[1.78,1,.82]]){
       const x=ridge[j][2]+k*ridge[j][0],z=MID+k*ridge[j][1],open=pass(x,z);
-      pv.push(x,-.36+(h+.36)*open,z);pc.push(c*.085,c*.145,c*.084);
+      const f=.86+.14*Math.sin(j*.43+k*5.1)+.08*Math.sin(j*.11)+(c>1?.06:0);
+      pv.push(x,-.36+(h+.36)*open,z);pc.push(f,f,f*.96);pu.push(j*ridge.perimeter/RIM/70,(k-1)*2.9);
     }
     if(j>0)for(let k=0;k<4;k++){
       const n=j*5+k;pi.push(n-5,n,n-4,n-4,n,n+1);
     }
   }
-  mesh(planter,makeGeo(pv,null,pc,pi),new T.MeshStandardMaterial({vertexColors:true,roughness:1,side:T.DoubleSide}),0,0,0);
+  // The hills are wooded. Seen from the campus they read as crowns of trees in new leaf.
+  const woods=texture(512,512,(c,w,h)=>{
+    c.fillStyle='#2f5a2c';c.fillRect(0,0,w,h);
+    for(let i=0;i<1500;i++){
+      const x=rnd()*w,y=rnd()*h,r=7+rnd()*11,v=rnd(),l=.55+.45*rnd();
+      const hue=v<.05?[244,190,206]:v<.1?[240,242,226]:v<.5?[112,168,72]:v<.8?[82,140,60]:[142,184,84];
+      for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
+        if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
+        const g=c.createRadialGradient(x+ox-r*.3,y+oy-r*.35,r*.1,x+ox,y+oy,r);
+        g.addColorStop(0,'rgb('+hue.map(n=>Math.round(n*l)).join(',')+')');g.addColorStop(.75,'rgb('+hue.map(n=>Math.round(n*l*.62)).join(',')+')');g.addColorStop(1,'rgba(24,52,26,0)');
+        c.fillStyle=g;c.beginPath();c.arc(x+ox,y+oy,r,0,tau);c.fill();
+      }
+    }
+  });
+  woods.wrapS=woods.wrapT=T.RepeatWrapping;
+  mesh(planter,makeGeo(pv,pu,pc,pi),new T.MeshStandardMaterial({map:woods,vertexColors:true,roughness:1,side:T.DoubleSide}),0,0,0);
   // A single distant cutout contains an uneven forest silhouette, preserving
   // distant detail without hundreds of high-polygon tree instances.
   const forest=texture(1024,256,(c,w,h)=>{
     for(let j=0;j<72;j++){
       const x=rnd()*w,base=165+rnd()*32,top=25+rnd()*90,r=22+rnd()*37;
       c.fillStyle='#353e31';c.fillRect(x-3,base-45,6,160);
-      const shade=.5+rnd()*.48;
+      const shade=.5+rnd()*.48,hue=rnd()<.09?(rnd()<.5?[255,172,200]:[250,252,240]):[108,158,78];
       for(let k=0;k<155;k++){
         const a=tau*rnd(),rr=Math.sqrt(rnd()),y=top+(base-top)*(.5+Math.sin(a)*rr*.5);
-        let v=shade*(.4+.6*(1-y/h))*(.76+rnd()*.35);
-        c.fillStyle='rgb('+Math.round(v*98)+','+Math.round(v*139)+','+Math.round(v*74)+')';
+        let v=(hue[0]>200?.62+.38*shade:shade)*(.4+.6*(1-y/h))*(.76+rnd()*.35);
+        c.fillStyle='rgb('+Math.round(v*hue[0])+','+Math.round(v*hue[1])+','+Math.round(v*hue[2])+')';
         c.beginPath();c.arc(x+r*Math.cos(a)*rr,y,1+11*rnd(),0,tau);c.fill();
       }
     }
@@ -226,8 +275,8 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
   }
   // From above, the same belt reads as a band of tree crowns.
   canopy.wrapS=canopy.wrapT=T.RepeatWrapping;
-  const crown=new T.MeshStandardMaterial({map:canopy,color:0x9cc270,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
-  for(const [k,y,tile,wide] of [[1.05,12.5,8.2,26],[1.19,17.5,9.4,30]]){
+  const crown=new T.MeshStandardMaterial({map:canopy,color:0xaad676,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
+  for(const [k,y,tile,wide] of [[1.125,12.5,8.2,19],[1.25,17,9.4,26]]){
     const edge=outline(360);let pos=[],uv=[],ind=[],open=false;
     for(let j=0;j<=360;j++){
       const [x0,z0,s0]=edge[j],[x1,z1,s1]=edge[(j+1)%360],x=s0+k*x0,z=MID+k*z0;

@@ -61,11 +61,42 @@ export function buildApproach(api,plant={}) {
    map.wrapS=map.wrapT=T.RepeatWrapping;
    const m=new T.MeshStandardMaterial({map,roughness:.86,metalness:.02,side:T.DoubleSide});m.name='Walk paving';return m
  })();
- const lawn=(()=>{
-   const map=texture(256,256,(c,w,h)=>{c.fillStyle='rgb(72,97,60)';c.fillRect(0,0,w,h);grain(c,w,h,34)});
-   map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(3,3);
-   const m=new T.MeshStandardMaterial({map,roughness:.96,metalness:0});m.name='Median lawn';return m
- })();
+ // Mown lawn: light and dark passes of the mower, running the length of the lawn.
+ function stripes(n,along=1){
+   const map=texture(256,64,(c,w,h)=>{
+     for(let i=0;i<n;i++){c.fillStyle=i%2?'rgb(82,130,58)':'rgb(101,154,68)';c.fillRect(Math.round(i*w/n),0,Math.ceil(w/n),h)}
+     grain(c,w,h,18)
+   });
+   map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1,along);
+   const m=new T.MeshStandardMaterial({map,roughness:.96,metalness:0,side:T.DoubleSide});m.name='Mown lawn';return m
+ }
+ const lawn=stripes(4,26),green=stripes(8);
+ // Tulips in clumps of two crossed cards, red and white.
+ const tuft=new T.PlaneGeometry(1,1);tuft.translate(0,.5,0);
+ function tulip(hue){
+   const map=texture(128,128,(c,w,h)=>{
+     for(let i=0;i<11;i++){
+       const x=12+rnd()*(w-24),top=16+rnd()*44,lean=(rnd()-.5)*10;
+       c.fillStyle=rnd()<.5?'#4c9440':'#3a7c36';c.beginPath();c.ellipse(x+(rnd()-.5)*10,h-15-rnd()*14,3.4,18,(rnd()-.5)*.7,0,tau);c.fill();
+       c.strokeStyle='#3c7a34';c.lineWidth=2.4;c.beginPath();c.moveTo(x,h);c.quadraticCurveTo(x+lean*.3,(h+top)/2,x+lean,top+8);c.stroke();
+       const g=c.createLinearGradient(0,top-7,0,top+11);g.addColorStop(0,hue[0]);g.addColorStop(1,hue[1]);
+       c.fillStyle=g;c.beginPath();c.ellipse(x+lean,top+2,6.4,8.8,0,0,tau);c.fill();
+       c.fillStyle=hue[2];c.beginPath();c.ellipse(x+lean-2.1,top,2.1,5.6,0,0,tau);c.fill()
+     }
+   });
+   const m=new T.MeshStandardMaterial({map,alphaTest:.5,side:T.DoubleSide,roughness:.85,metalness:0});m.name='Tulips';return m
+ }
+ const tulips=[tulip(['#e2253d','#a61026','#f46476']),tulip(['#fffdf6','#e4e0cd','#ffffff'])];
+ // pattern 0 red, 1 white, 2 mixed, 3 broad red and white bands.
+ function bed(parent,x0,z0,x1,z1,pattern=0,y=0){
+   const w=x1-x0,d=z1-z0,nx=Math.max(1,Math.round(w/.46)),nz=Math.max(1,Math.round(d/.46));
+   box(parent,(x0+x1)/2,y+.07,(z0+z1)/2,w,.14,d,soil);
+   for(let i=0;i<nx;i++)for(let j=0;j<nz;j++){
+     const x=x0+(i+.5+(rnd()-.5)*.5)*w/nx,z=z0+(j+.5+(rnd()-.5)*.5)*d/nz,r=rnd()*pi,h=.42+.2*rnd();
+     const m=tulips[pattern===2?(i+j)%2:pattern===3?Math.floor(Math.max(i,j)/7)%2:pattern];
+     for(const a of [0,pi/2])mesh(parent,tuft,m,x,y+.13,z,r+a).scale.set(.62,h,1)
+   }
+ }
  // Painted block in the same navy as the halls. One texture is 3.2 m by 1.6 m.
  const courses=texture(1024,512,(c,w,h)=>{
    c.fillStyle='#070d1a';c.fillRect(0,0,w,h);
@@ -116,7 +147,8 @@ export function buildApproach(api,plant={}) {
  }
  // Sun-side shadows for the parts of campus beyond the reach of the shadow map.
  const dusk=new T.MeshBasicMaterial({color:0x05070b,transparent:true,opacity:.32,depthWrite:false});
- const SUN=[52/31,21/31];
+ // Painted shadows follow the same sun as the sky and the shadow map.
+ const sunAt=api.sun||[-40,46,-24],SUN=[-sunAt[0]/sunAt[1],-sunAt[2]/sunAt[1]];
  function shade(parent,pts,y=.055){
    if(!decals)return null;
    const s=new T.Shape();pts.forEach(([x,z],i)=>i?s.lineTo(x,-z):s.moveTo(x,-z));s.closePath();
@@ -127,7 +159,7 @@ export function buildApproach(api,plant={}) {
    return shade(parent,[[x0+a[0],z0+a[1]],[x1+a[0],z0+a[1]],[x1+b[0],z0+b[1]],[x1+b[0],z1+b[1]],[x0+b[0],z1+b[1]],[x0+a[0],z1+a[1]]],y)
  }
  const softShadows=new T.Group();softShadows.name='Approach soft shadows';softShadows.visible=false;scene.add(softShadows);
- const tree=(x,y,z,s)=>{if(plant.tree){plant.tree(x,y,z,s);block(outer,x,z,.7,.7)}};
+ const tree=(x,y,z,s,flower)=>{if(plant.tree){plant.tree(x,y,z,s,flower);block(outer,x,z,.7,.7)}};
  function pole(parent,x,z,h,arms){
    cyl(parent,x,h/2,z,.075,.11,h,steel,10);cyl(parent,x,.2,z,.2,.24,.4,steel,10);
    for(const [dx,dz] of arms){
@@ -154,7 +186,7 @@ export function buildApproach(api,plant={}) {
  ribbon(span,ring(LX,LZ,7.3,.03),5.4,road.edge,tau*7.3/4,true);
  cyl(span,LX,.16,LZ,4.6,4.6,.32,kerb,40);cyl(span,LX,.33,LZ,4.35,4.35,.04,soil,40);
  block(span,LX,LZ,6.4,6.4);
- if(plant.tree)plant.tree(LX,.33,LZ,1.25);
+ if(plant.tree)plant.tree(LX,.33,LZ,1.25,'pink');
  ribbon(span,[[LX+9.6,.025,71],[-42,.025,71]],7,road.two);
  ribbon(span,[[LX,.04,LZ-9.6],[LX,.04,55.9]],5,paving,2);
  // Ramp: eighty metres at 7.5 percent, held by block walls.
@@ -218,6 +250,7 @@ export function buildApproach(api,plant={}) {
    const t=label(outer,'CHAMPION UNIVERSITY',RX+dx*(TW/2+.03),TOP*.5-1.5,RZ+dz*(TW/2+.03),24,2.07,r);t.rotation.z=pi/2
  }
  block(outer,RX,RZ,16,16);cast(outer,RX-TW/2,RZ-TW/2,RX+TW/2,RZ+TW/2,TOP+5);
+ for(const [a,b,c,d] of [[RX-5.9,RZ+4.6,RX+5.9,RZ+5.9],[RX-5.9,RZ-5.9,RX+5.9,RZ-4.6],[RX-5.9,RZ-4.6,RX-4.6,RZ+4.6],[RX+4.6,RZ-4.6,RX+5.9,RZ+4.6]])bed(outer,a,b,c,d,2,.36);
  // East and west arms lead to the parking fields.
  for(const s of [-1,1]){
    const lx=AX+s*98;
@@ -230,6 +263,13 @@ export function buildApproach(api,plant={}) {
  for(const x of [34.25,57.75])ribbon(outer,[[x,.05,B0],[x,.05,B1-12]],3.5,paving,3.5/1);
  box(outer,AX,.11,(B0+412)/2,6,.22,412-B0,kerb);box(outer,AX,.225,(B0+412)/2,5.6,.03,411.6-B0,lawn);
  cyl(outer,AX,.11,B0,3,3,.22,kerb,24);cyl(outer,AX,.11,412,3,3,.22,kerb,24);
+ // A show car greets each way in: one faces the main entrance, one faces the bridge.
+ if(api.car)for(const [z,turn,variant,color] of [[410.5,.16,0,0xa70d1d],[236.5,pi-.16,2,0x0b1f3b]]){
+   cyl(outer,AX,.2,z,2.95,3.05,.4,band,48);cyl(outer,AX,.415,z,2.86,2.86,.03,concrete,48);
+   const stand=new T.Group();stand.position.set(AX,.43,z);stand.rotation.y=turn;outer.add(stand);
+   api.car(stand,0,0,0,0,variant,color);if(decals)shadow(stand,0,0,3.47,6.46,.9,.012);
+   block(outer,AX,z,6.3,6.3)
+ }
  // Twin banners read CHAMPION | UNIVERSITY to the road in both directions.
  const banner=(x,z,side,word)=>{
    const bx=x+side*.68;
@@ -240,9 +280,9 @@ export function buildApproach(api,plant={}) {
  };
  for(let k=0;k<11;k++){
    const z=242+k*15.2;
-   for(const x of [29.6,62.4])tree(x,.0,z,1.0+.25*rnd());
+   for(const x of [29.6,62.4])tree(x,.0,z,1.0+.25*rnd(),k%2?'pink':'white');
    if(k<10){
-     tree(AX,.22,z+3.2,.95+.2*rnd());
+     tree(AX,.22,z+3.2,.95+.2*rnd(),k%2?'white':'pink');bed(outer,AX-1.1,z+5.5,AX+1.1,z+9.3,k%2,.23);
      pole(outer,AX,z+10.8,9,[[-1,0],[1,0]]);banner(AX,z+10.8,-1,'CHAMPION');banner(AX,z+10.8,1,'UNIVERSITY')
    }
  }
@@ -254,7 +294,7 @@ export function buildApproach(api,plant={}) {
    box(outer,px,8.2,GZ,2.72,.16,2.72,red);box(outer,px,8.95,GZ,1.5,.42,1.5,warm);box(outer,px,9.2,GZ,2.0,.1,2.0,steel);
    block(outer,px,GZ,2.7,2.7);
    const wing=new T.Group();wing.position.set(AX+s*26.5,0,GZ+2.2);wing.rotation.y=-s*.2;outer.add(wing);
-   sign(wing,0,0,19.5,3.0,.9);block(wing,0,0,19.5,1.2);
+   sign(wing,0,0,19.5,3.0,.9);block(wing,0,0,19.5,1.2);bed(wing,-9.2,.8,9.2,2.3,3);
    cast(outer,px-1.3,GZ-1.3,px+1.3,GZ+1.3,8.6)
  }
  // The road carries on through the hills to the city.
@@ -275,8 +315,8 @@ export function buildApproach(api,plant={}) {
      }
    }
    // Ground haze matches the fog so the horizon closes without a seam.
-   const g=c.createLinearGradient(0,h*.34,0,h);
-   g.addColorStop(0,'rgba(192,206,210,0)');g.addColorStop(.62,'rgba(192,206,210,.55)');g.addColorStop(.9,'rgba(192,206,210,1)');
+   const fog=scene.fog?scene.fog.color.getHex():0xcfe1f1,tone=[16,8,0].map(n=>(fog>>n)&255).join(','),g=c.createLinearGradient(0,h*.34,0,h);
+   g.addColorStop(0,'rgba('+tone+',0)');g.addColorStop(.62,'rgba('+tone+',.55)');g.addColorStop(.9,'rgba('+tone+',1)');
    c.fillStyle=g;c.fillRect(0,0,w,h)
  });
  const skyline=mesh(horizon,new T.PlaneGeometry(),new T.MeshBasicMaterial({map:city,transparent:true,fog:false,toneMapped:false,depthWrite:false}),AX,74,1620,pi);
@@ -340,6 +380,7 @@ export function buildApproach(api,plant={}) {
    for(const dz of [-4.3,4.3])box(outer,ex+side*4.2,1.8,cz+dz,.16,3.6,.16,steel);
    box(outer,ex+side*.9,H*.5+1.4,cz-6.1,.5,H+2.8,.28,red);
    ribbon(outer,[[ex+side*.3,.05,cz],[path,.05,cz]],4,paving,2);
+   for(const dz of [-3.7,3.7])bed(outer,Math.min(ex+side*.45,ex+side*1.85),cz+dz-1.5,Math.max(ex+side*.45,ex+side*1.85),cz+dz+1.5,side>0?0:1);
    block(outer,cx,cz,w,d);cast(outer,x0,z0,x1,z1,H+1.1)
  }
  for(const [z0,z1,f] of [[244,288,4],[298,342,5],[352,396,4]]){building(-6,z0,20,z1,f,1,32.6);building(72,z0,98,z1,f,-1,59.4)}
@@ -378,22 +419,58 @@ const paints=[0xe9e9e4,0xb9bdc1,0x4a4f55,0x14171b,0x0b1f3b,0x800000,0x8f8a80,0xd
      }
    }
    for(const half of [-1,1])for(let m=1;m<n;m+=2)pole(lots,cx+half*20.1,z0+m*deep,10,[[0,-1],[0,1]]);
-   for(let k=0;k<10;k++)tree(AX+s*55,0,250+k*13,1.05+.3*rnd());
+   for(let k=0;k<10;k++)tree(AX+s*55,0,250+k*13,1.05+.3*rnd(),k%3===1?'white':undefined);
  }
  // Lawn trees soften the ramps.
- for(const [x,z] of [[30.4,112],[61.6,112],[30.4,163],[61.6,163],[-30,60.5],[-10,61],[12,60.5],[30,61]])tree(x,0,z,1+.3*rnd());
+ for(const [x,z,f] of [[30.4,112,'white'],[61.6,112,'white'],[30.4,163,'pink'],[61.6,163,'pink'],[-30,60.5,'pink'],[-10,61,'white'],[12,60.5,'pink'],[30,61,'white']])tree(x,0,z,1+.3*rnd(),f);
+ // Mown lawns in front of the buildings and beside the ramp.
+ for(const [x,w,z0,z1] of [[26.25,12.5,236,400],[65.75,12.5,236,400],[33.25,14.5,113.5,206],[58.75,14.5,113.5,206]])ribbon(outer,[[x,-.03,z0],[x,-.03,z1]],w,green,7);
+ // Two lakes: one beside the circuit, seen from the bridge and the lap, and a larger one west of the ramp.
+ const lakes=[[134,96,14.6],[-60,164,23.5]];
+ const water=new T.MeshStandardMaterial({color:0x3d82ab,roughness:.07,metalness:0,envMapIntensity:1.5});water.name='Lake water';
+ const bank=mat(0x66733f,.97,0);
+ // Reeds stand in the shallows.
+ const reed=(()=>{
+   const map=texture(128,128,(c,w,h)=>{
+     for(let i=0;i<26;i++){
+       const x=8+rnd()*(w-16),top=6+rnd()*52,lean=(rnd()-.5)*22;
+       c.strokeStyle=rnd()<.5?'#5f8a3a':'#476f33';c.lineWidth=1.6+rnd()*1.6;c.beginPath();c.moveTo(x,h);c.quadraticCurveTo(x+lean*.2,(h+top)/2,x+lean,top);c.stroke();
+       if(rnd()<.3){c.fillStyle='#6b4a2c';c.beginPath();c.ellipse(x+lean,top+7,2.2,7,lean*.01,0,tau);c.fill()}
+     }
+   });
+   const m=new T.MeshStandardMaterial({map,alphaTest:.5,side:T.DoubleSide,roughness:.9,metalness:0});m.name='Reeds';return m
+ })();
+ for(const [cx,cz,r0] of lakes){
+   const shore=k=>{
+     const sh=new T.Shape();
+     for(let i=0;i<72;i++){
+       const a=tau*i/72,r=k*r0*(1+.19*Math.sin(2*a+.6)+.12*Math.sin(3*a+2)+.07*Math.sin(5*a+1)),x=cx+1.2*r*Math.cos(a),z=cz+.95*r*Math.sin(a);
+       i?sh.lineTo(x,-z):sh.moveTo(x,-z)
+     }
+     sh.closePath();return new T.ShapeGeometry(sh)
+   };
+   for(const [k,y,m] of [[1.05,-.034,bank],[1,-.02,water]]){const o=new T.Mesh(shore(k),m);o.rotation.x=-pi/2;o.position.y=y;outer.add(o)}
+   for(let i=0;i<Math.round(r0*3.4);i++){
+     const a=rnd()*tau,r=r0*(1+.19*Math.sin(2*a+.6)+.12*Math.sin(3*a+2)+.07*Math.sin(5*a+1))*(.93+.1*rnd());
+     if(Math.sin(a*3+cx)>.35)continue;
+     const x=cx+1.2*r*Math.cos(a),z=cz+.95*r*Math.sin(a),t=rnd()*pi,hgt=.8+.7*rnd();
+     for(const q of [0,pi/2])mesh(outer,tuft,reed,x,-.03,z,t+q).scale.set(1.1,hgt,1)
+   }
+ }
+ const dry=(x,z)=>lakes.every(([cx,cz,r0])=>Math.hypot((x-cx)/(1.2*r0*1.5),(z-cz)/(.95*r0*1.5))>1);
  // Groves fill the lawns between the circuit, the buildings and the hills.
  if(plant.grove){
    const spots=[];
    const scatter=(x0,z0,x1,z1,n)=>{
      for(let tries=0,made=0;made<n&&tries<n*30;tries++){
        const x=x0+rnd()*(x1-x0),z=z0+rnd()*(z1-z0);
-       if(spots.some(([a,b])=>Math.hypot(a-x,b-z)<9.5))continue;
-       spots.push([x,z]);plant.grove(x,0,z,1.05+.6*rnd());made++
+       if(!dry(x,z)||spots.some(([a,b])=>Math.hypot(a-x,b-z)<9.5))continue;
+       const f=rnd();
+       spots.push([x,z]);plant.grove(x,0,z,1.05+.6*rnd(),f<.15?'white':f<.27?'pink':undefined);made++
      }
    };
    scatter(-104,122,-14,206,24);scatter(104,118,170,206,20);scatter(-100,372,-16,418,9);scatter(106,372,186,418,9);
-   scatter(-118,226,-98,360,7);scatter(192,226,212,360,7)
+   scatter(-118,226,-98,360,7);scatter(192,226,212,360,7);scatter(104,60,166,132,9)
  }
 
  // ---------- Where a visitor can walk ----------

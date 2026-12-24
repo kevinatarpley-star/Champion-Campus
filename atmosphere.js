@@ -1,37 +1,42 @@
-// Dusk light, cloud field and reflection environment, all generated on device.
+// A clear spring day: high sun, blue sky, fair-weather cloud and fresh grass, all generated on device.
 export function environment(api,renderer) {
  const {T,scene,texture,mesh,box}=api;
+ // One sun for the sky, the light, the shadow map and the painted shadows beyond its reach.
+ const SUN=[-40,46,-24];api.sun=SUN;
  const sky=new T.Mesh(new T.SphereGeometry(312,48,24),new T.ShaderMaterial({
-  uniforms:{sun:{value:new T.Vector3(-.86,.24,-.46).normalize()}},side:T.BackSide,depthWrite:false,
+  uniforms:{sun:{value:new T.Vector3(...SUN).normalize()}},side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);}',
   fragmentShader:`uniform vec3 sun; varying vec3 d;
   float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+vec2(1)),b.x),b.y);}
   void main(){vec3 v=normalize(d);float l=max(0.,dot(v,sun)),h=max(0.,v.y);
-  vec3 col=mix(vec3(.94,.78,.61),vec3(.29,.48,.7),smoothstep(.0,.44,h));col=mix(col,vec3(.045,.13,.29),pow(h,.84));
-  vec2 p=v.xz/(.15+h)*vec2(2.2,4.8);float n=noise(p)*.53+noise(p*2.11)*.26+noise(p*4.53)*.13+noise(p*9.12)*.08;
-  col=mix(col,vec3(1.,.9,.83)*(.75+.35*l),smoothstep(.50,.82,n)*.66*smoothstep(.0,.15,h));
-  col+=vec3(1.,.54,.22)*(.65*pow(l,9.)+1.5*pow(l,86.)+2.*pow(l,780.))+vec3(3.)*smoothstep(.99981,.99994,l);
+  vec3 col=mix(vec3(.74,.86,.97),vec3(.30,.56,.93),smoothstep(.0,.40,h));col=mix(col,vec3(.10,.31,.76),pow(h,.9));
+  // Fair-weather cumulus with bright tops and soft grey bases.
+  vec2 p=v.xz/(.2+h)*vec2(1.5,2.3)+vec2(3.7,1.9);float n=noise(p)*.5+noise(p*2.03)*.27+noise(p*4.1)*.15+noise(p*8.3)*.08;
+  float cover=smoothstep(.55,.70,n)*smoothstep(.03,.22,h);
+  vec3 cloud=mix(vec3(.77,.82,.90),vec3(1.),smoothstep(.57,.84,n))*(.93+.1*l);
+  col=mix(col,cloud,cover*.92);
+  col+=vec3(1.,.94,.8)*(.16*pow(l,10.)+.8*pow(l,150.)+2.*pow(l,900.))+vec3(3.)*smoothstep(.99981,.99994,l);
   gl_FragColor=vec4(col,1.);
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   }`}));
  sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
- scene.fog=new T.FogExp2(0xc0ced2,.0024);
+ scene.fog=new T.FogExp2(0xcfe1f1,.0019);
  let env=texture(512,256,(c,w,h)=>{
    c.scale(.5,.5);w*=2;h*=2;let g=c.createLinearGradient(0,0,0,h);
-   for(let [v,k] of [[0,'#47688a'],[.31,'#aacdef'],[.465,'#ffe4c9'],[.49,'#f2efea'],[.505,'#454750'],[.56,'#343b3b'],[1,'#666566']])g.addColorStop(v,k);
+   for(let [v,k] of [[0,'#2c64bd'],[.3,'#7aaee8'],[.46,'#d7e8f7'],[.492,'#f3f7f9'],[.505,'#587046'],[.57,'#48603a'],[1,'#6d7166']])g.addColorStop(v,k);
    c.fillStyle=g;c.fillRect(0,0,w,h);
    for(let i=0;i<32;i++){let y=252-46*Math.pow(Math.sin(i*2),4);c.fillStyle=i%4?'#19202a':'#344355';c.fillRect(32*i,y,31,266-y);if(i%3===0){c.fillStyle='#fffde7';c.fillRect(32*i,y,30,4)}}
    for(let i=0;i<8;i++){c.fillStyle='#fff9ef';c.fillRect(i*128,120,103,11)}
  });
  env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;
- const sun=new T.DirectionalLight(0xffd5a4,2.5);
- sun.position.set(-52,31,-21);sun.castShadow=true;
+ const sun=new T.DirectionalLight(0xfff0d9,2.75);
+ sun.position.set(...SUN);sun.castShadow=true;
  const n=matchMedia('(pointer:coarse)').matches?1024:1536;
- sun.shadow.mapSize.set(n,n);Object.assign(sun.shadow.camera,{left:-65,right:92,top:65,bottom:-65,near:.5,far:165});
+ sun.shadow.mapSize.set(n,n);Object.assign(sun.shadow.camera,{left:-72,right:92,top:66,bottom:-66,near:.5,far:175});
  sun.shadow.normalBias=.035;sun.shadow.bias=-.00013;sun.shadow.radius=3;
- scene.add(sun,new T.HemisphereLight(0xc7ddff,0xe5b993,.82));
+ scene.add(sun,new T.HemisphereLight(0xcfe3ff,0xd9d2b0,.92));
  let seed=891,rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  function paving(color,size,tile){
    let map=texture(512,512,(c,w,h)=>{
@@ -43,7 +48,56 @@ export function environment(api,renderer) {
    });map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(size,size);
    return new T.MeshStandardMaterial({map,roughness:tile?.7:.94,metalness:tile?.09:0});
  }
- let grass=paving([74,99,61],64,false),base=new T.PlaneGeometry(540,540);
+ // Spring turf: fine fresh green underfoot. Broad lighter and darker drifts lie over it so
+ // no two lawns look alike, at eye level or from the air.
+ let turf=texture(1024,1024,(c,w,h)=>{
+   c.fillStyle='rgb(88,136,61)';c.fillRect(0,0,w,h);
+   // Patches a stride or two across: thicker growth, thin spots, clover.
+   for(let i=0;i<300;i++){
+     const x=rand()*w,y=rand()*h,r=10+rand()*62,v=rand(),tone=v<.42?'140,186,84':v<.8?'54,102,46':'112,150,64',a=.1+rand()*.2;
+     for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
+       if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
+       const g=c.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);g.addColorStop(0,'rgba('+tone+','+a.toFixed(3)+')');g.addColorStop(1,'rgba('+tone+',0)');
+       c.fillStyle=g;c.fillRect(x+ox-r,y+oy-r,2*r,2*r)
+     }
+   }
+   for(let i=0;i<26000;i++){
+     const x=rand()*w,y=rand()*h,l=3+rand()*7,v=rand();
+     c.strokeStyle=v<.5?'rgba(150,196,92,.3)':v<.8?'rgba(52,98,44,.3)':'rgba(186,206,112,.24)';c.lineWidth=1;
+     c.beginPath();c.moveTo(x,y);c.lineTo(x+(rand()-.5)*2.4,y-l);c.stroke()
+   }
+   // Spring lawn flowers in loose colonies: daisies and a few dandelions.
+   for(let i=0;i<34;i++){
+     const cx=rand()*w,cy=rand()*h,spread=18+rand()*46,gold=rand()<.3;
+     for(let j=0;j<16+rand()*26;j++){
+       const a=rand()*6.283,d=Math.sqrt(rand())*spread,x=(cx+Math.cos(a)*d+w)%w,y=(cy+Math.sin(a)*d+h)%h;
+       c.fillStyle=gold?'rgba(246,212,60,.95)':'rgba(250,250,244,.95)';c.beginPath();c.arc(x,y,gold?1.5:1.7,0,6.283);c.fill();
+       if(!gold){c.fillStyle='rgba(240,200,60,.95)';c.fillRect(x-.5,y-.5,1.1,1.1)}
+     }
+   }
+   const raw=c.getImageData(0,0,w,h),d=raw.data;
+   for(let i=0;i<d.length;i+=4){const n=(rand()-.5)*22;d[i]+=n*.8;d[i+1]+=n;d[i+2]+=n*.55}
+   c.putImageData(raw,0,0)
+ });
+ turf.wrapS=turf.wrapT=T.RepeatWrapping;
+ let grass=new T.MeshStandardMaterial({map:turf,roughness:.95,metalness:0}),base=new T.PlaneGeometry(540,540);grass.name='Spring turf';
+ let drift=texture(1024,1024,(c,w,h)=>{
+   for(let i=0;i<150;i++){
+     // Every drift is drawn nine times so the tile wraps without a seam.
+     const x=rand()*w,y=rand()*h,r=26+rand()*104,tone=rand()<.52?'170,204,96':'36,82,40',a=.08+rand()*.13;
+     for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
+       if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
+       const g=c.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);g.addColorStop(0,'rgba('+tone+','+a.toFixed(3)+')');g.addColorStop(1,'rgba('+tone+',0)');
+       c.fillStyle=g;c.fillRect(x+ox-r,y+oy-r,2*r,2*r)
+     }
+   }
+ });
+ drift.wrapS=drift.wrapT=T.RepeatWrapping;drift.repeat.set(1/320,1/320);
+ const meadow=new T.MeshStandardMaterial({map:drift,transparent:true,depthWrite:false,roughness:1,metalness:0});meadow.name='Meadow drifts';
+ // The drifts stop at the paved Commons, so nothing floats over the sunken lounge.
+ const field=new T.Shape();field.moveTo(-560,-420);field.lineTo(640,-420);field.lineTo(640,720);field.lineTo(-560,720);field.closePath();
+ const paved=new T.Path();paved.moveTo(-56,-56);paved.lineTo(-56,56);paved.lineTo(56,56);paved.lineTo(56,-56);paved.closePath();field.holes.push(paved);
+ const veil=mesh(scene,new T.ShapeGeometry(field),meadow,0,-.042,0);veil.rotation.x=-Math.PI/2;
  let g=mesh(scene,base,grass,0,-.06,0);g.rotation.x=-Math.PI/2;
  let shape=new T.Shape();shape.moveTo(-56,-56);shape.lineTo(56,-56);shape.lineTo(56,56);shape.lineTo(-56,56);shape.closePath();
  let hole=new T.Path();hole.absarc(0,0,7.8,0,Math.PI*2,true);shape.holes.push(hole);
@@ -52,7 +106,7 @@ export function environment(api,renderer) {
  
  let ground=new T.Shape();ground.moveTo(-2600,-2600);ground.lineTo(2600,-2600);ground.lineTo(2600,2600);ground.lineTo(-2600,2600);ground.closePath();
  let cut=new T.Path();cut.absarc(0,0,7.96,0,2*Math.PI,true);ground.holes.push(cut);
- g.geometry=new T.ShapeGeometry(ground,96);grass.map.repeat.set(.15,.15);base.dispose();
+ g.geometry=new T.ShapeGeometry(ground,96);grass.map.repeat.set(.05,.05);base.dispose();
  // Raised borders are flush where the four pedestrian routes cross.
  for(let j=0;j<4;j++){
    let p=new T.Group();scene.add(p);p.rotation.y=j*Math.PI/2;
