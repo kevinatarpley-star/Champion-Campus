@@ -122,8 +122,10 @@ STOPS={
  # Training garage: just inside the door of Bay 01, looking down the shop to the rear windows.
  'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
  # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
- # the stage screen and the pool terrace to its right and the lounge behind. 13 samples.
- 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4),
+ # the stage screen and the pool terrace to its right and the lounge behind. The bays of the halls
+ # are lit by their own lamps and the pool mirrors the stage, as at The Commons stop one step
+ # before it in the tour, so the same halls and water look the same from both. 14 samples.
+ 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
  # Headquarters, seen from the Commons 10 m from hall A under the walk's own sun. The bays are lit
  # by their own lamps, as in the training garage, and the thin light lines on the hall fronts keep
  # a low warm glow. 13 samples.
@@ -162,9 +164,12 @@ STOPS={
  # are lit by their own lamps, as at Headquarters, and the pool behind the visitor mirrors the
  # stage. The sun falls through the dome and lays the shadows of its ribs on the paving. 14 samples.
  'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
- # Places tried at 2048 wide with 6 samples only. Neither has a picture in pano/ yet (see
+ # Places tried at 2048 wide with 6 samples only. None has a picture in pano/ yet (see
  # log/views.md). The main entrance, which waits for hills that hold up when the visitor turns
- # round. The bridge view, which waits for the grass and the boulevard buildings.
+ # round. The bridge view, which waits for the grass and the boulevard buildings. The Racing
+ # simulators, the next stop of the tour after the Food truck: it stands in the Commons, so it
+ # takes the same settings as The Commons stop.
+ 'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
