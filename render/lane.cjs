@@ -34,7 +34,7 @@ if(require.main===module){
     console.log('All changes are inside the '+id+' lane.');process.exit(0)
   }
   if(all.until&&Date.now()>Date.parse(all.until)){
-    console.log('STOP. The rounds Kev approved ended at '+all.until+'. Change nothing. Send no report. End the run.');process.exit(0)
+    console.log('STOP. The rounds Kev approved ended at '+all.until+'. Change nothing in the repository. Do the STOP step in your prompt, then end the run.');process.exit(0)
   }
   const tail=(file,n)=>{const p=path.join(root,file);return fs.existsSync(p)?fs.readFileSync(p,'utf-8').trim().split('\n').slice(-n).join('\n'):'(empty)'};
   console.log(['LANE '+id+' · '+lane.name,

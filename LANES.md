@@ -34,7 +34,7 @@ Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of
 
 ## Rules for every lane
 
-1. **Start.** Run `node render/lane.cjs <lane>`. If it prints STOP, end the run: change nothing and send nothing. Otherwise it prints your files, your log and what landed lately.
+1. **Start.** Run `node render/lane.cjs <lane>`. If it prints STOP, change nothing in the repository and do the STOP step in your prompt. Otherwise it prints your files, your log and what landed lately.
 2. **Your files only.** lanes.json lists them. A new file goes in the repository root and starts with one of your lane's names (for example `plaza-pitstop.js`), and your own module imports it. If you need a change in a file you do not own, write a line starting `ASK DIRECTOR:` in your log and build what you can without it.
 3. **Never type a version number.** Write `import {x} from './name.js'`. The landing tool stamps every `?v=`.
 4. **One real improvement per run, about 40 minutes.** Small and finished beats big and broken.
