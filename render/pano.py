@@ -8,7 +8,7 @@
 #   python3 render/pano.py 4096 12 foodtruck
 #   python3 render/pano.py 4096 16 owner
 #   python3 render/pano.py 4096 11 tools
-#   python3 render/pano.py 4096 15 pool
+#   python3 render/pano.py 4096 12 pool
 #   python3 render/pano.py 4096 40 roof
 #   python3 render/pano.py 4096 18 office
 #   python3 render/pano.py 4096 10 commons
@@ -22,6 +22,7 @@
 #   python3 render/pano.py 4096 12 cafe
 #   python3 render/pano.py 4096 18 billiards
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
+#   python3 render/pano.py lay pool render/pool-pano-piece.jpg 3940 1130   (lay a many-sample piece into pano/pool.jpg, before mend)
 #   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -149,6 +150,36 @@ def mend(stop):
  sys.exit(0)
 if args[0]=='mend':mend(args[1])
 
+def lay(picture,pieces):
+ # A surface that mirrors, seen at a flat angle from far off, can stay grainy at a sample count
+ # that is enough for the rest of the picture: the slate floor of the lounge, seen through the gap
+ # between its sofas from the Pool terrace & stage stop, came out as gold grain at 12 samples and
+ # as a soft mirror at 600. Such a spot is rendered again alone with PIECE and many samples, and
+ # this lays that piece into a picture in pano/ at its place (the pixel its upper left corner
+ # belongs to), with an edge ten pixels soft on every side that does not lie on an end of the
+ # picture. It saves the picture with the tables and the colour profile Blender saved it with, so
+ # it still tells as unmended. Lay all the pieces of one picture in one call, then run mend.
+ import numpy as np
+ from PIL import Image
+ path=base+'/pano/'+picture+'.jpg';im=Image.open(path);icc=im.info.get('icc_profile')
+ a=np.asarray(im.convert('RGB')).astype(np.float32);H,W=a.shape[:2];F=10
+ t=(np.arange(F)+.5)/F;soft=t*t*(3.-2.*t)
+ for file,x,y in pieces:
+  p=np.asarray(Image.open(file if os.path.isabs(file) else base+'/'+file).convert('RGB')).astype(np.float32);h,w=p.shape[:2]
+  if x<0 or y<0 or x+w>W or y+h>H or w<=2*F or h<=2*F:print('NOT LAID',file,': a piece of',w,'x',h,'does not fit at',x,y);sys.exit(1)
+  wx=np.ones(w,np.float32);wy=np.ones(h,np.float32)
+  if x>0:wx[:F]=soft
+  if x+w<W:wx[w-F:]=soft[::-1]
+  if y>0:wy[:F]=soft
+  if y+h<H:wy[h-F:]=soft[::-1]
+  k=wy[:,None]*wx[None,:];was=a[y:y+h,x:x+w];apart=np.abs(p-was).mean(2)
+  print('LAID',file,'into',picture+'.jpg at',x,y,': %d x %d pixels. Round the soft edge the two differ by %.2f grey levels, inside by %.2f'%(w,h,float(apart[(k>0)&(k<.5)].mean()) if ((k>0)&(k<.5)).any() else 0.,float(apart[k>=.999].mean())))
+  a[y:y+h,x:x+w]=was*(1.-k[...,None])+p*k[...,None]
+ keep=dict(icc_profile=icc) if icc else {}
+ Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2,**keep)
+ sys.exit(0)
+if args[0]=='lay':lay(args[1],[(args[i],int(args[i+1]),int(args[i+2])) for i in range(2,len(args)-2,3)])
+
 W,spp,name=int(args[0]),int(args[1]),args[2]
 eye_side=args[3] if len(args)>3 else 'mono'
 env=lambda k,d:float(os.getenv(k,d))
@@ -220,8 +251,14 @@ STOPS={
  'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),sun_height=16,exposure=2.15,pendant=18.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
  # Pool terrace & stage, outdoors in the Commons under the walk's own sun: on the paving in front
  # of the pool, looking across the water to the stage and its screen. The hall behind the stage is
- # lit by its own lamps, as at Headquarters, and the pool mirrors what stands behind it. 15 samples.
- 'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # lit by its own lamps, as at Headquarters, and the pool mirrors what stands behind it. It stands
+ # in the same courtyard as the Food truck stop, so it takes the same settings: the visitor stands
+ # under the dome here, so `paving` is the floor at the feet and fills the lower half of the
+ # picture, `lounge` is the lounge behind the visitor and `plaza` the square slabs on both sides
+ # of the pool, past the dome's edge. 12 samples: the `2048 6` test took 80 seconds. At 12 samples
+ # the slate floor of the lounge, seen through the gap in the sofas behind the visitor, is gold
+ # grain: both eyes carry two pieces of it rendered with 600 samples and laid in with `lay`.
+ 'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Helipad, outdoors on the roof of Headquarters under the walk's own sun: a few steps from the
  # landing pad, with the helicopter ahead and the Commons, the dome and all four halls below the
  # glass rail. The roof is a poured concrete deck with cut joints, the stair head reads navy, the
