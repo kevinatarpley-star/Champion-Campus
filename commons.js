@@ -192,12 +192,11 @@ export function buildCommons(api){
    box(p,0,7.273,17.98,11.7,.071,.356,red)
  }
  // Floating halo with outward-facing lettering and internal radial louvers.
- const lettering=texture(2048,128,(c,w,h)=>{
+ const lettering=api.stamp(texture(2048,128,(c,w,h)=>{
    c.fillStyle='#0c1923';c.fillRect(0,0,w,h);
    c.fillStyle='white';c.font='bold 78px Arial, sans-serif';c.textBaseline='middle';c.textAlign='center';
    c.fillText('C H A M P I O N   U N I V E R S I T Y',w*.5,h*.525,w*.87);
-   c.fillStyle='#d52337';for(let i=0;i<3;i++){c.beginPath();let x=12+i*20;c.moveTo(x,88);c.lineTo(x+19,40);c.lineTo(x+32,40);c.lineTo(x+13,88);c.fill()}
- });
+ }),60,64,112);
  lettering.wrapS=T.RepeatWrapping;lettering.repeat.x=4;lettering.offset.x=.5;
  const beltMaterial=new T.MeshBasicMaterial({map:lettering,toneMapped:false});
  belt(5.84,5.59,.79,beltMaterial);belt(5.81,5.59,.8,navy);navy.side=T.DoubleSide;

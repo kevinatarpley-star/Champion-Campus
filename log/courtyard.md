@@ -14,3 +14,6 @@
 
 ## 2026-12-25 17:32 · Kev's logo on the stage screen and the lectern
 - Done live with Kev, who sent his real logo and said to use it where it is needed. It comes from brand/ through api.stamp() and api.plate() (rule 13 in LANES.md). Checked in pictures from the stop and up close.
+
+## 2026-12-25 18:20 · The last made-up stripes are gone from the Commons
+- Done live with Kev (rule 13 in LANES.md). The ring over the lounge and the coffee cups carry his real logo in place of three red stripes.

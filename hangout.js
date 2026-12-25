@@ -92,13 +92,8 @@ export function hangout(api){
    cyl(bar,x,1.062,-.41,.068,.068,.245,j%2?white:navy);
    cyl(bar,x,1.183,-.41,.069,.069,.026,brass);
  }
- // Café cups carry the three diagonal stripes used on the campus signs.
- const sleeveMap=texture(256,64,(c,w,h)=>{
-   c.fillStyle='#0c1923';c.fillRect(0,0,w,h);c.fillStyle='#e72939';
-   for(let j=0;j<3;j++){
-     const x=100+17*j;c.beginPath();c.moveTo(x,53);c.lineTo(x+16,11);c.lineTo(x+30,11);c.lineTo(x+14,53);c.fill();
-   }
- });
+ // Café cups carry Kev's logo on a navy sleeve.
+ const sleeveMap=api.stamp(texture(650,128,(c,w,h)=>{c.fillStyle='#0c1923';c.fillRect(0,0,w,h)}),335,64,116);
  const sleeve=new T.MeshStandardMaterial({map:sleeveMap,roughness:.73});
  function takeaway(x,z){
    cyl(bar,x,1.199,z,.053,.039,.13,white);
