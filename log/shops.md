@@ -13,3 +13,4 @@
 - Light is baked in Blender (render/interiors). rooms.js draws it with reflections taken inside each room.
 - logic.cjs now walks to every room of every hall and up the lecture hall aisle, and checks the doors' starting positions.
 - Not tried on a real phone or headset. No people in the rooms: nothing built here would pass for real.
+- The stairs view now looks into two furnished buildings, so its ceiling went from 450,000 to 480,000 triangles. The Commons, the heaviest view on foot, draws 630,000 of 700,000.

@@ -263,7 +263,7 @@ export function buildGarages(api) {
         // Indoors, only what the glass and the open doors let the visitor see.
         const shop=x<.3,people=kinds[i]==='a'?'class':'lobby',other=kinds[i]==='a'?'lobby':'class';
         const seen=/^r\d/.test(k)?inside&&(!shop||k==='r0'):kind!=='prop'?eye.y<9:
-          !inside?near:k==='shop'?shop||x<(kinds[i]==='a'?9:15)||z<-44.9:k===other?!shop&&(k==='lobby'||x>14||z<-44):k===people||!shop||z<-44;
+          !inside?near&&k!=='corridor':k==='shop'?shop||x<(kinds[i]==='a'?9:15)||z<-44.9:k===other?!shop&&(k==='lobby'||x>14||z<-44):k===people||!shop||z<-44;
         const on=!!all||seen;
         if(o.visible!==on){o.visible=on;moved=true}
       }

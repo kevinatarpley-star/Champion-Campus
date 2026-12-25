@@ -6,7 +6,7 @@
     "campus": {"triangles": 1050000, "calls": 1900},
     "entrance": {"triangles": 1060000, "calls": 1900},
     "garage": {"triangles": 420000, "calls": 380},
-    "stairs": {"triangles": 450000, "calls": 420},
+    "stairs": {"triangles": 480000, "calls": 420},
     "advisor": {"triangles": 410000, "calls": 690}
   },
   "lanes": [
