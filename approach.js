@@ -263,12 +263,10 @@ export function buildApproach(api,plant={}) {
  for(const x of [34.25,57.75])ribbon(outer,[[x,.05,B0],[x,.05,B1-12]],3.5,paving,3.5/1);
  box(outer,AX,.11,(B0+412)/2,6,.22,412-B0,kerb);box(outer,AX,.225,(B0+412)/2,5.6,.03,411.6-B0,lawn);
  cyl(outer,AX,.11,B0,3,3,.22,kerb,24);cyl(outer,AX,.11,412,3,3,.22,kerb,24);
- // A show car greets each way in: one faces the main entrance, one faces the bridge.
- if(api.car)for(const [z,turn,variant,color] of [[410.5,.16,0,0xa70d1d],[236.5,pi-.16,2,0x0b1f3b]]){
-   cyl(outer,AX,.2,z,2.95,3.05,.4,band,48);cyl(outer,AX,.415,z,2.86,2.86,.03,concrete,48);
-   const stand=new T.Group();stand.position.set(AX,.43,z);stand.rotation.y=turn;outer.add(stand);
-   api.car(stand,0,0,0,0,variant,color);if(decals)shadow(stand,0,0,3.47,6.46,.9,.012);
-   block(outer,AX,z,6.3,6.3)
+ // A planted island greets each way in. The two show cars that stood here were not accurate to real ones.
+ for(const [z,flower] of [[410.5,'pink'],[236.5,'white']]){
+   cyl(outer,AX,.2,z,2.6,2.7,.4,kerb,48);cyl(outer,AX,.415,z,2.42,2.42,.03,lawn,48);
+   tree(AX,.42,z,1.3,flower);block(outer,AX,z,5.4,5.4)
  }
  // Twin banners read CHAMPION | UNIVERSITY to the road in both directions.
  const banner=(x,z,side,word)=>{
@@ -393,29 +391,15 @@ export function buildApproach(api,plant={}) {
 
  // ---------- Parking fields behind the buildings ----------
  const paint=mat(0xdedcd3,.8,.02);
- const profile=pts=>{const s=new T.Shape();pts.forEach(([x,y],i)=>i?s.lineTo(x,y):s.moveTo(x,y));s.closePath();return s};
- const solid=(pts,width)=>{const g=new T.ExtrudeGeometry(profile(pts),{depth:width,bevelEnabled:false});g.translate(0,0,-width/2);g.rotateY(pi/2);return g};
- const lower=solid([[-2.3,.3],[-2.3,.72],[-2.08,.84],[-1.15,.93],[1.2,.97],[2.05,.9],[2.3,.7],[2.3,.3]],1.78);
- const cabin=solid([[-1.15,.93],[-.72,1.38],[.52,1.42],[1.2,.97]],1.56);
-const paints=[0xe9e9e4,0xb9bdc1,0x4a4f55,0x14171b,0x0b1f3b,0x800000,0x8f8a80,0xdadbd6].map(c=>mat(c,.34,.42));
- function parked(x,z,rot){
-   const p=paints[Math.floor(rnd()*paints.length)],tall=rnd()<.42?1.17:1,long=.94+.12*rnd(),f=Math.cos(rot);
-   const a=mesh(lots,lower,p,x,.04,z,rot);a.scale.set(1,tall,long);
-   const b=mesh(lots,cabin,glassy,x,.04,z,rot);b.scale.set(1,tall,long);
-   box(lots,x,.04+1.425*tall,z+f*.1*long,1.5,.035,1.2*long,p);
-   for(const e of [-1.42,1.42])cyl(lots,x,.37,z+f*e*long,.33,.33,1.76,rubber,12).rotation.z=pi/2;
-   if(shadow)shadow(lots,x,z,3.5,6.35,.6,.052)
- }
  for(const s of [-1,1]){
    const cx=AX+s*98,x0=cx-40,x1=cx+40,z0=252,deep=17.8,n=6,z1=z0+deep*n;
    box(lots,cx,.02,(z0+z1)/2,80,.04,z1-z0,tarmac(10,13.5));
    for(const [bx,bz,bw,bd] of [[cx-22.2,z0-.2,36.4,.4],[cx+22.2,z0-.2,36.4,.4],[cx,z1+.2,80.8,.4],[x0-.2,(z0+z1)/2,.4,z1-z0],[x1+.2,(z0+z1)/2,.4,z1-z0]])
      box(lots,bx,.09,bz,bw,.18,bd,kerb);
-   for(let m=0;m<n;m++)for(const [row,rot] of [[z0+m*deep+2.7,pi],[z0+(m+1)*deep-2.7,0]]){
+   for(let m=0;m<n;m++)for(const row of [z0+m*deep+2.7,z0+(m+1)*deep-2.7]){
      for(const half of [-1,1])for(let i=0;i<=13;i++){
        const x=cx+half*(3.9+i*2.7);
-       box(lots,x,.045,row,.1,.012,5.4,paint);
-       if(i<13&&rnd()<.56)parked(x+half*1.35,row+(rnd()-.5)*.3,rnd()<.14?pi-rot:rot)
+       box(lots,x,.045,row,.1,.012,5.4,paint)
      }
    }
    for(const half of [-1,1])for(let m=1;m<n;m+=2)pole(lots,cx+half*20.1,z0+m*deep,10,[[0,-1],[0,1]]);

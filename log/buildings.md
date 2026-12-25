@@ -5,3 +5,7 @@
 - stairs.js holds the three stair and elevator towers. The walk reads its `surface`, `call` and `path` functions, and the tests walk both flights and ride each elevator, so keep the tread positions and the landing heights (4.125 m and 8.25 m).
 - approach.js holds the road, ramps, bridge, roundabout and tower, boulevard, main entrance, ten unnamed buildings with painted glass, two parking fields with 355 simple cars, and two lakes. Its `surface` function is what the walk stands on.
 - The headquarters floors on hall A have no stair tower outside. A tower there would need walking rules in campus.js: ask the director first.
+
+## 2026-12-25 16:42 · No show cars and no parked cars on the approach
+- Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
+- The two show cars on the boulevard are planted islands with a tree, and the simple parked cars are gone from the parking fields.
