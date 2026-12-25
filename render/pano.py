@@ -5,6 +5,7 @@
 #   node render/export.cjs                         (writes render/exported/campus.glb)
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
 #   python3 render/pano.py 4096 11 garage
+#   python3 render/pano.py 4096 12 foodtruck
 #   python3 render/pano.py 4096 16 owner
 #   python3 render/pano.py 4096 11 tools
 #   python3 render/pano.py 4096 15 pool
@@ -161,6 +162,8 @@ def pos(x,y,z): return Vector((x,-z,y))
 # For the paving under the dome of the Commons: paving (how far apart in tone two slabs may be, how
 # dark the dirt beside the joints is and how much smoother the stone is where people walk), so the
 # floor reads as laid, walked-on stone and not as one picture repeated.
+# For the paving outside the dome, between the dome and the halls: plaza (the same three numbers),
+# so its square slabs get a shade each, dirt beside the joints, sharp sunk joints and walked paths.
 # For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
 # which lays a clear surface that mirrors over the pool's painted floor.
 # For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
@@ -175,8 +178,12 @@ STOPS={
  # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
  # the stage screen and the pool terrace to its right and the lounge behind. The bays of the halls
  # are lit by their own lamps and the pool mirrors the stage, as at The Commons stop one step
- # before it in the tour, so the same halls and water look the same from both. 14 samples.
- 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # before it in the tour, so the same halls and water look the same from both. It takes `lounge`
+ # and `paving` with the numbers of The Commons stop, so the lounge and the floor under the dome
+ # behind the visitor look as they do one step before, and `plaza`, which it is the first stop to
+ # take: the visitor stands just outside the dome here, on the square slabs that run to the halls,
+ # and they fill the lower half of the picture. 12 samples: the `2048 6` test took 84 seconds.
+ 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Headquarters, seen from the Commons 10 m from hall A under the walk's own sun. The bays are lit
  # by their own lamps, as in the training garage, and the thin light lines on the hall fronts keep
  # a low warm glow. 13 samples.
@@ -755,6 +762,62 @@ if stop.get('paving'):
   rough=calc('ADD',calc('SUBTRACT',calc('SUBTRACT',span(mid,.3,.7,.42,.56),calc('MULTIPLY',walked,wear)),calc('MULTIPLY',mark,.07)),calc('MULTIPLY',dirt,.18))
   nt.links.new(rough,bs.inputs['Roughness'])
   print('PAVING',m.name,'slabs',shade,'apart, dirt',grime,'along 56 strips and',len(rings),'rings, walked stone smoother by',wear,flush=True)
+
+if stop.get('plaza'):
+ # The paving outside the dome is one picture of sixteen slabs, repeated every six metres: the
+ # same sixteen tones over and over, every slab clean to its edge and equally dull, and the joints
+ # a soft grey line where the picture is stretched near the feet. Its joints are known: a square
+ # grid of slabs 1.5 m wide that follows the halls. `plaza` gives three numbers, as `paving` does
+ # under the dome: how far apart in tone two slabs may be, how dark the dirt along the joints is,
+ # and how much smoother the stone is where people walk. Each slab then gets a shade of its own,
+ # soft clouds lie across the whole court, dirt gathers unevenly beside the joints, a few dried
+ # water marks stay, the joints are cut sharp and sit a little low, and the band people walk round
+ # the dome and some loose paths between the halls are a little paler and more polished.
+ # The mesh is found by its shape (flat, at ground height, as wide as the court), not by its number.
+ shade,grime,wear=stop['plaza'];size=1.5;line=6./512.
+ court=[o for o in b.data.objects if o.type=='MESH' and o.name.startswith('Surface') and 100.<o.dimensions.x<120. and 100.<o.dimensions.y<120. and o.dimensions.z<.01 and abs(o.bound_box[0][2])<.01]
+ for m in {sl.material for o in court for sl in o.material_slots if sl.material}:
+  nt=m.node_tree;bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
+  if bs is None or not bs.inputs['Base Color'].is_linked:continue
+  def put(n,k,v):
+   if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
+   else:n.inputs[k].default_value=v
+  def calc(kind,one,two=0.):
+   n=nt.nodes.new('ShaderNodeMath');n.operation=kind;put(n,0,one);put(n,1,two);return n.outputs[0]
+  def span(value,a,c,lo,hi,smooth=False):
+   n=nt.nodes.new('ShaderNodeMapRange')
+   if smooth:n.interpolation_type='SMOOTHSTEP'
+   for k,v in (('Value',value),('From Min',a),('From Max',c),('To Min',lo),('To Max',hi)):put(n,k,v)
+   return n.outputs[0]
+  def cloud(scale,detail,rough,shift=(0.,0.,0.)):
+   n=nt.nodes.new('ShaderNodeTexNoise');put(n,'Scale',scale);put(n,'Detail',detail);put(n,'Roughness',rough)
+   move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';nt.links.new(where.outputs['Position'],move.inputs[0]);move.inputs[1].default_value=shift
+   nt.links.new(move.outputs[0],n.inputs['Vector']);return n.outputs[0]
+  where=nt.nodes.new('ShaderNodeNewGeometry');xyz=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(where.outputs['Position'],xyz.inputs[0])
+  X,Y=xyz.outputs['X'],xyz.outputs['Y'];r=calc('SQRT',calc('ADD',calc('MULTIPLY',X,X),calc('MULTIPLY',Y,Y)))
+  # Which slab this is, and metres to the middle of the nearest painted joint.
+  gx=calc('DIVIDE',calc('SUBTRACT',X,line),size);gy=calc('DIVIDE',calc('SUBTRACT',calc('MULTIPLY',Y,-1.),line),size)
+  near=calc('MULTIPLY',calc('MINIMUM',calc('ABSOLUTE',calc('SUBTRACT',gx,calc('ROUND',gx))),calc('ABSOLUTE',calc('SUBTRACT',gy,calc('ROUND',gy)))),size)
+  slab=nt.nodes.new('ShaderNodeCombineXYZ');put(slab,0,calc('FLOOR',gx));put(slab,1,calc('FLOOR',gy))
+  pour=nt.nodes.new('ShaderNodeTexWhiteNoise');pour.noise_dimensions='3D';nt.links.new(slab.outputs[0],pour.inputs['Vector'])
+  seen=nt.nodes.new('ShaderNodeCameraData');far=span(seen.outputs['View Distance'],24.,44.,1.,0.,True);close=span(seen.outputs['View Distance'],3.,9.,1.,0.,True)
+  wide=span(cloud(1.1,3.,.55,(7.,31.,2.)),.3,.7,.03,.16);patchy=span(cloud(3.3,3.,.6,(23.,3.,8.)),.32,.66,.25,1.,True)
+  dirt=calc('MULTIPLY',span(near,0.,wide,1.,0.,True),patchy)
+  mid=cloud(1.5,3.,.5,(19.,7.,3.));mark=span(cloud(.5,3.,.6,(37.,11.,5.)),.62,.72,0.,1.,True)
+  walked=calc('MINIMUM',calc('ADD',span(r,17.4,21.5,.8,0.,True),span(cloud(.13,2.,.5,(3.,47.,1.)),.5,.68,0.,.8,True)),1.)
+  tone=calc('ADD',1.,calc('MULTIPLY',calc('SUBTRACT',pour.outputs['Value'],.5),calc('MULTIPLY',far,2.*shade)))
+  tone=calc('MULTIPLY',tone,span(cloud(.2,4.,.55),.32,.68,.93,1.07));tone=calc('MULTIPLY',tone,span(mid,.3,.7,.965,1.035))
+  tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',dirt,grime)));tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',mark,.07)))
+  tone=calc('MULTIPLY',tone,calc('ADD',.985,calc('MULTIPLY',walked,.045)))
+  # The cut of the joint: sharp near the eye, where the picture's own line is a soft band.
+  cut=calc('MULTIPLY',span(near,.004,.008,1.,0.,True),close);tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',cut,.45)))
+  paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';nt.links.new(bs.inputs['Base Color'].links[0].from_socket,paint.inputs[0]);nt.links.new(tone,paint.inputs['Scale'])
+  nt.links.new(paint.outputs[0],bs.inputs['Base Color'])
+  rough=calc('ADD',calc('SUBTRACT',calc('SUBTRACT',span(mid,.3,.7,.62,.76),calc('MULTIPLY',walked,wear)),calc('MULTIPLY',mark,.07)),calc('MULTIPLY',dirt,.12))
+  nt.links.new(rough,bs.inputs['Roughness'])
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.6;bump.inputs['Distance'].default_value=.004
+  nt.links.new(calc('MULTIPLY',cut,-1.),bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+  print('PLAZA',m.name,'slabs',shade,'apart, dirt',grime,'along joints every',size,'m, walked stone smoother by',wear,flush=True)
 
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
