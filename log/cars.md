@@ -13,3 +13,6 @@
 ## 2026-12-25 16:55 · A lighter twin of every piece for when it stands far away
 - Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
 - Every .bin in exhibits/props now ends with a short index list per part ("far" in props.json): about a quarter of the triangles over the same points. Trees keep every third leaf, grown 1.62 times when the walk loads them.
+
+## 2026-12-25 17:32 · Real blossom on the cherry trees
+- Done live with Kev ("the entire thing looks like a cartoon"). exhibits/props/cherry-1-color.webp was a twig of round leaves tinted pink. It is now a spray of five-petal cherry blossom, drawn petal by petal, about 5 cm to a flower on the tree.
