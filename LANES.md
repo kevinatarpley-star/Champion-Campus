@@ -42,7 +42,17 @@ Kev sent a thirty-second film of Champion University and said to think of it as 
 
 The film is at sunset and blue hour. Kev's standing direction for the campus is a beautiful spring day. Keep the spring day. What to take from the film is the quality of the light, not the hour: long warm sun, soft shadows, warm lamps against cool sky, and floors that mirror.
 
+## Kev's five pictures (2026-12-25: the floor, not the ceiling)
+
+Kev sent five pictures and said the campus may look no worse than these: a round lecture hall with a red car on a slate stage (twice), a taken-apart engine hanging in a tall lobby, a reception with a walnut counter and a black-framed window onto the shop, and, his favourite, a navy block shop with a white stripe, CHAMPION over a red rule over UNIVERSITY, red benches, red runway lifts let into the floor, a glass classroom and white overhead doors. He also said the ground floor may not be all shop: it needs restrooms, waiting rooms and offices.
+
+The halls and the lecture hall now follow those pictures. Do not bring back the eight-bay halls, the two-post lifts or the pendant lamps.
+
 ## What is built and stays
+
+- The ground floor of every hall: a four-bay shop on the left, and on the right reception, waiting, a classroom, a corridor, two offices, a parts and service office and three restrooms, with the hanging engine in the lobby. Halls A and C put the classroom beside the shop, halls B and D the reception.
+- The round lecture hall between halls A and D.
+- Both are modelled and lit in Blender by the scripts in render/interiors and loaded by rooms.js. To change anything in them, change the model there and bake it again (render/README.md has the steps). garages.js and lecture.js only build what stands around them.
 
 - The road to the outside world, the bridge over the race track, the main entrance, the tower, the lakes, ten boulevard buildings (unnamed until Kev names them) and the parking.
 - Four halls around the Commons. Classrooms are added floors on the shops. Headquarters sits on hall A.
@@ -137,7 +147,7 @@ The reference photos: navy painted block, red tool chests, black benches with st
 3. Hoses and cords that hang and sag. Oil drains, jacks and stands with round parts.
 4. Floors with tire marks and stains. Walls with scuffs at hand height.
 
-There are 32 bays. A piece repeated in every bay must be the same geometry and material so it is instanced.
+There are 16 bays, four in each hall. The rooms come from render/interiors, not from garages.js. A piece repeated in every bay must be the same geometry and material so it is instanced.
 
 ### Cars and the helicopter (`cars`, minute 37)
 

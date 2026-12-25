@@ -4,7 +4,7 @@
 #   pip install --break-system-packages bpy        (Blender 5.3 as a Python module)
 #   node render/export.cjs                         (writes render/exported/campus.glb)
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
-#   python3 render/pano.py 4096 11 garage
+#   python3 render/pano.py 4096 14 garage          (also lobby reception waiting lesson office2 restroom lecture)
 #   python3 render/pano.py 4096 12 foodtruck
 #   python3 render/pano.py 4096 16 owner
 #   python3 render/pano.py 4096 11 tools
@@ -185,8 +185,24 @@ def pos(x,y,z): return Vector((x,-z,y))
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
- # Training garage: just inside the door of Bay 01, looking down the shop to the rear windows.
- 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
+ # The ground-floor rooms and the lecture hall are path-traced from their own full models.
+ # render/interiors/around.py makes these pictures. This script hands them over.
+ # Training garage: on the open floor beside Bay 01, facing the lettered wall and the classroom glass.
+ 'garage':dict(eye=(-17.9000,1.64,-42.3000),ahead=(-7.9000,1.64,-42.3000),rooms=1),
+ # Hanging engine: inside the front doors of hall A.
+ 'lobby':dict(eye=(11.6000,1.64,-34.7000),ahead=(18.1938,1.64,-42.2181),rooms=1),
+ # Reception of hall B, beside the shop glass.
+ 'reception':dict(eye=(-43.2000,1.64,-10.4000),ahead=(-48.1757,1.64,-1.7258),rooms=1),
+ # Waiting room of hall A.
+ 'waiting':dict(eye=(19.2000,1.64,-42.6000),ahead=(25.9546,1.64,-35.2261),rooms=1),
+ # Ground floor classroom of hall A.
+ 'lesson':dict(eye=(1.2000,1.64,-34.6000),ahead=(8.0164,1.64,-41.9169),rooms=1),
+ # Service office of hall A.
+ 'office2':dict(eye=(5.5000,1.64,-48.0000),ahead=(10.7269,1.64,-56.5252),rooms=1),
+ # Restroom of hall A.
+ 'restroom':dict(eye=(12.2000,1.64,-48.7500),ahead=(6.3896,1.64,-56.8888),rooms=1),
+ # Lecture hall: at the top of the aisle, facing the stage.
+ 'lecture':dict(eye=(48.7417,3.11,-59.3257),ahead=(48.0882,3.11,-49.3471),rooms=1),
  # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
  # the stage screen and the pool terrace to its right and the lounge behind. The bays of the halls
  # are lit by their own lamps and the pool mirrors the stage, as at The Commons stop one step
@@ -320,6 +336,9 @@ STOPS={
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
 stop=dict(STOPS[name])
+if stop.get('rooms'):
+ import subprocess
+ sys.exit(subprocess.call([sys.executable,base+'/render/interiors/around.py',name,str(W),str(spp)]))
 # Two helpers for trying a setting. WITHOUT=water,lamp renders the stop without those settings, to
 # compare. PIECE=left,right,bottom,top (shares of the picture, 0 to 1, top is 1) renders only that
 # piece at full size, in seconds, and saves it as render/<stop>-pano-piece.jpg.

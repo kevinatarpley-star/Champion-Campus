@@ -5,7 +5,7 @@
     "commons": {"triangles": 700000, "calls": 820, "textures": 260},
     "campus": {"triangles": 1050000, "calls": 1900},
     "entrance": {"triangles": 1060000, "calls": 1900},
-    "garage": {"triangles": 350000, "calls": 300},
+    "garage": {"triangles": 420000, "calls": 380},
     "stairs": {"triangles": 450000, "calls": 420},
     "advisor": {"triangles": 410000, "calls": 690}
   },
@@ -15,7 +15,7 @@
     {"id": "courtyard", "minute": 13, "name": "Courtyard life", "see": "commons", "owns": ["plaza*.js", "commons*.js", "hangout*.js", "pavilion*.js", "life*.js"]},
     {"id": "buildings", "minute": 19, "name": "Buildings and arrival", "see": "stairs", "owns": ["facades*.js", "stairs*.js", "approach*.js"]},
     {"id": "grounds", "minute": 25, "name": "Trees, grass, water, sky and circuit", "see": "entrance", "owns": ["landscape*.js", "atmosphere*.js", "track*.js"]},
-    {"id": "shops", "minute": 31, "name": "Training garages", "see": "garage", "owns": ["garages*.js", "doors*.js", "shop-finish*.js", "engine*.js"]},
+    {"id": "shops", "minute": 31, "name": "Training garages", "see": "garage", "owns": ["garages*.js", "doors*.js", "rooms*.js", "rooms/**", "lecture*.js", "render/interiors/**", "shop-finish*.js", "engine*.js"]},
     {"id": "cars", "minute": 37, "name": "Cars and the helicopter", "see": "gallery", "owns": ["cars*.js", "vehicle-surfaces*.js", "helicopter*.js", "exhibits/**", "render/pack-v8.cjs"]},
     {"id": "light", "minute": 43, "name": "Light and materials", "see": "garage", "owns": ["reflections*.js", "recovery*.js", "light*.js", "mats/**", "render/bake*"]},
     {"id": "rooms", "minute": 49, "name": "Classrooms and headquarters rooms", "see": "advisor", "owns": ["academy*.js", "headquarters*.js"]},

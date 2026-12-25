@@ -34,7 +34,7 @@ const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../
 fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
 let time=performance.now();function tick(n){for(let j=0;j<n;j++)frame(time+=50)}
-assert(lifts.length===32,'32 lifts');assert(exhibits.length===5,'5 exhibits');
+assert(lifts.length===16,'16 lifts');assert(exhibits.length===5,'5 exhibits');
 // Repeat at the original orientation after a full turn. Offscreen copies must
 // return, including their original order and transforms, without rebuilding.
 const testRoom=new T.Scene(),testCam=new T.PerspectiveCamera(64,1,.1,90);
@@ -88,7 +88,7 @@ const heroPart=carParts.find(({o})=>{for(let p=o;p;p=p.parent)if(p===hero)return
 assert(heroPart,'hero part');
 sky();tick(1);assert(heroPart.o.geometry===heroPart.far,'aerial distance');
 commons();tick(1);assert(heroPart.o.geometry===heroPart.a,'return to detailed car');
-assert(lifts.filter(l=>l.shade).length===12,'independent car shadows');
+assert(lifts.filter(l=>l.shade).length===4,'independent car shadows');
 console.log('Lifts',lifts.length,'displays',exhibits.length,'perimeter',length);
 openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.lift===lifts[0],"direct cockpit");stepOut();tick(1);assert(target.number===1,"direct exit");
 action();tick(38);openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.hero&&lifts[0].up,"no seating on raised car");stepOut();toBay(1);tick(1);action();tick(38);
@@ -114,7 +114,7 @@ for(const [i,e] of exhibits.entries()){
  checkSeats('display '+i)
 }
 console.log('Five show cars, both seats and exit passed');
-for(let n=1;n<=32;n++){
+for(let n=1;n<=16;n++){
  toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert(!canInspect(target),'no inspection when down');if(target.occupied)checkSeats('bay '+n);else assert(!parked&&$('walk').hidden,'empty bay');action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
  if(lifts[n-1].occupied){
   const slab=lifts[n-1].group.parent.children.find(o=>o.userData.dynamic&&o.position.x===lifts[n-1].group.position.x&&o.children.some(c=>c.material?.opacity<.3&&c.material?.opacity>.23));
@@ -139,7 +139,41 @@ for(let n=1;n<=32;n++){
  }
  action();tick(40);assert(!lifts[n-1].group.position.y,'lower '+n)
 }
-console.log('32 destination, raise and lower checks passed');
+console.log('16 destination, raise and lower checks passed');
+// The ground floor is more than a shop: every hall holds reception, waiting, a classroom, offices and
+// restrooms, and a visitor can walk to each of them, and to the lecture hall, from the Commons.
+function reach(sx,sz,want,ok){
+ const key=(i,j)=>i+','+j,seen=new Map([[key(0,0),1]]),line=[[0,0,1.64]],S=.15,left=new Set(want.keys());
+ while(line.length&&left.size){
+  const [i,j,y]=line.shift();spawn.set(sx+i*S,y,sz+j*S);
+  for(const w of [...left])if(Math.hypot(spawn.x-want[w][0],spawn.z-want[w][1])<.2)left.delete(w);
+  for(const [a,b] of [[1,0],[-1,0],[0,1],[0,-1]]){
+   const k=key(i+a,j+b),x=sx+(i+a)*S,z=sz+(j+b)*S;if(seen.has(k)||!ok(x,z))continue;
+   spawn.set(sx+i*S,y,sz+j*S);if(!walkable(x,z))continue;seen.set(k,1);line.push([i+a,j+b,height(x,z)])
+  }
+ }
+ return [...left]
+}
+{
+ const inA=[['Restroom',14.8,-49],['Restroom',11,-49],['Accessible restroom',18,-49.6],['Office',7,-49.2],['Office',21.6,-49],['Parts and service office',2.4,-49.2],['Ground floor classroom',4.6,-34.6],['Corridor',12,-46],['Reception',12,-40],['Waiting room',20.3,-42.6]];
+ const inB=[['Restroom',14.8,-49],['Restroom',11,-49],['Accessible restroom',18,-49.6],['Office',7,-49.2],['Office',21.6,-49],['Parts and service office',2.4,-49.2],['Ground floor classroom',19,-34.6],['Corridor',12,-46],['Reception',7,-36],['Waiting room',13,-36]];
+ for(let g=0;g<4;g++){
+  const a=g*pi/2,w=(x,z)=>[x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a)],u=(x,z)=>[x*Math.cos(a)-z*Math.sin(a),x*Math.sin(a)+z*Math.cos(a)],list=g%2?inB:inA;
+  for(const [name,x,z] of list)assert(roomAt(g,...w(x,z))===name,'room name '+name+' in hall '+g+': '+roomAt(g,...w(x,z)));
+  // From the pavement in front of the open bay, never through the outer walls.
+  const start=w(-21,-31.8);commons();
+  const lost=reach(...start,list.map(([,x,z])=>w(x,z)),(x,z)=>{const [p,q]=u(x,z);return Math.abs(p)<23.9&&q<-31.4&&q>-52.8});
+  assert(!lost.length,'every room of hall '+g+' can be walked to, not: '+lost.map(i=>list[i][0]))
+ }
+ for(const key of ['garage','lobby','reception','waiting','lesson','office2','restroom','lecture']){openStop(key);tick(1);assert(walkable(spawn.x,spawn.z),'standing room at '+key)}
+ assert($('place').textContent==='Lecture hall'&&Math.abs(spawn.y-3.11)<.01,'top of the lecture hall aisle');
+ const [ox,oz]=lecture.outside();commons();
+ const lost=reach(ox,oz,[lecture.world(0,11),lecture.world(-5.6,2.6),lecture.world(0,-9)],(x,z)=>lecture.near(x,z)<27);
+ assert(!lost.length,'the lecture hall can be walked into and climbed: '+lost);
+ assert(!walkable(...lecture.world(0,0)),'the car on the stage is solid');
+ console.log('Rooms in four halls and the lecture hall can be walked to')
+}
+
 toBay(1);tick(1);action();frame(time+=600);assert(Math.abs(target.group.position.y-.552)<.001&&$('walk').hidden,'elapsed lift motion');
 action();frame(time+=1800);assert(target.group.position.y===0,'reverse lift on slow graphics');
 action();frame(time+=2500);assert(canInspect(target)&&!$('walk').hidden,'slow frame completes full stroke');
@@ -195,25 +229,27 @@ for(const i of [1,2,3]){
 for(const key of ['dvi','advisor','tools','owner','classroom']){openStop(key);tick(1);assert(level&&walkable(spawn.x,spawn.z),'tour stop '+key)}
 commons();tick(1);
 console.log('Three classroom floors, nine rooms, doors, tables and returns passed');
-for(let i=0;i<32;i++){
- const a=Math.floor(i/8)*pi/2,c=Math.cos(a),s=Math.sin(a);
- const x=(i%8)*6-21;
+assert(lifts.every((l,i)=>l.door.open===(i%4===0)&&(l.door.clearance===0)===(i%4!==0)),'the first door of each hall stands open, the others are shut');
+for(const l of lifts){l.door.open=true;l.door.step(4,null)}
+for(let i=0;i<16;i++){
+ const a=Math.floor(i/4)*pi/2,c=Math.cos(a),s=Math.sin(a);
+ const x=(i%4)*6-21;
  const spot=z=>[c*x+s*z,c*z-s*x],door=lifts[i].door;
- const doorway=spot(-33.59);
+ const doorway=spot(-33.69);
  go(...spot(-31.23),-a);tick(1);
  assert(threshold===lifts[i]&&!$('door').hidden&&!$('door').disabled,'approach door '+i);
  assert(walkable(...doorway),'open clearance '+i);
- $('door').onclick();tick(1);if(i)door.step(4,null);else tick(65);
+ $('door').onclick();tick(1);if(i)door.step(4,null);else tick(72);
  assert(!door.open&&door.clearance===0&&!walkable(...doorway),'closed barrier '+i);
  assert(lifts.filter(l=>!l.door.open).length===1,'independent door '+i);
  go(...spot(-34.4),pi-a);tick(1);assert(threshold===lifts[i],'inside door '+i);
- adjustDoor();if(i)door.step(4,null);else tick(65);tick(1);assert(door.clearance>4.5&&walkable(...doorway),'open inside '+i);
+ adjustDoor();if(i)door.step(4,null);else tick(72);tick(1);assert(door.clearance>4.5&&walkable(...doorway),'open inside '+i);
  go(...doorway);tick(1);adjustDoor();assert(door.open&&$('door').disabled,'threshold lockout '+i);
- door.open=false;door.step(.64,null);assert(door.clearance>2&&door.clearance<4.2,'intermediate door position');
+ door.open=false;door.step(1.2,null);assert(door.clearance>2&&door.clearance<4.2,'intermediate door position');
  door.step(.05,spawn);assert(door.open,'entry reverses closing door');
  door.step(4,null);
 }
-console.log('All 32 overhead doors passed approach, collision, inside release and reversal checks');
+console.log('All 16 overhead doors passed approach, collision, inside release and reversal checks');
 // The road out: both tour stops, the walk over the bridge and the limits beside it.
 openStop('bridge');tick(1);
 assert(spawn.y===1.64&&walkable(spawn.x,spawn.z)&&$('place').textContent==='Bridge over the race track'&&$('interact').textContent==='Walk onto the bridge','bridge seen from the lawn');
@@ -290,7 +326,7 @@ assert(see('toClass:2,1')&&level===5,'a link opens a classroom');tick(1);
 assert(see('toFloor:2')&&level===2,'a link opens a headquarters floor');tick(1);
 assert(see('toBay:9')&&mode==='walk'&&!level,'a link opens a lift');tick(1);
 assert(see('toGarage:1')&&see('ride:.5')&&mode==='lap'&&lap===.5,'a link opens a hall and the circuit');tick(1);
-assert(see('garage')&&mode==='walk'&&Math.abs(spawn.x+18.92)<1e-9,'a link opens a tour stop');tick(1);
+assert(see('garage')&&mode==='walk'&&Math.abs(spawn.x+17.9)<1e-9,'a link opens a tour stop');tick(1);
 for(const bad of ['toggle:1','info:','go:1','go:a,b','go:1,2,3,4,5','go:1e9,2','go:9000,0','aerial:1,2','toBay:99','toFloor:0','toClass:4','ride:2','','a b']){const was=[mode,spawn.x,spawn.z,yaw].join();assert(!see(bad)&&was===[mode,spawn.x,spawn.z,yaw].join(),'a link refuses "'+bad+'" and moves nothing')}
 console.log('Report links open '+${JSON.stringify(seeTool.names.join(', '))}+' and every tour stop, and refuse the rest');
 console.log('Lap, pause, resume, endpoint passed');console.log('elapsed',performance.now());process.exit(0)
