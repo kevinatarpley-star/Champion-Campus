@@ -18,6 +18,7 @@
 #   python3 render/pano.py 4096 10 cockpit
 #   python3 render/pano.py 4096 13 gallery
 #   python3 render/pano.py 4096 10 detail
+#   python3 render/pano.py 4096 12 cafe
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
@@ -107,8 +108,9 @@ def mend(stop):
  # surface, such as a seat back a hand away. This measures the step just inside those columns, row
  # by row and colour by colour, smooths it down the rows and shares it out over the last
  # sixty-fourth of the picture on each side, so both sides meet in the middle. Then it draws the
- # three end columns on each side again as a straight run between their inner neighbours. It does
- # the same to both eyes in pano/ and saves them again with the tables Blender saved them with.
+ # three end columns on each side again as a straight run between their inner neighbours, except
+ # in rows where strong detail crosses the ends (see below). It does the same to both eyes in
+ # pano/ and saves them again with the tables Blender saved them with.
  import numpy as np
  from PIL import Image
  for file in (stop+'.jpg',stop+'-right.jpg'):
@@ -121,10 +123,15 @@ def mend(stop):
   fall=(1.-(np.arange(M)+.5)/M)[None,:,None]
   a[:,:M]-=step[:,None,:]/2.*fall;a[:,W-M:]+=step[:,None,:]/2.*fall[:,::-1]
   one,two=a[:,W-K-1].copy(),a[:,K].copy()
-  for i in range(2*K):
-   t=(i+1.)/(2*K+1.);a[:,(W-K+i)%W]=(1.-t)*one+t*two
+  cols=[(W-K+i)%W for i in range(2*K)];runs=[(1.-(i+1.)/(2*K+1.))*one+(i+1.)/(2*K+1.)*two for i in range(2*K)]
+  # A strut or a post that crosses the two ends at a slant would be drawn twice by a straight run,
+  # as a notch six pixels wide. So a row keeps its own end columns where the run would move them
+  # by 24 grey levels or more on average, takes the run where that is under 12, and blends between.
+  far=np.mean([np.abs(a[:,c]-r).mean(1) for c,r in zip(cols,runs)],axis=0);pad=np.pad(far,(2,2),mode='edge')
+  keep=np.clip((np.max([pad[k:k+H] for k in range(5)],axis=0)-12.)/12.,0.,1.)[:,None]
+  for c,r in zip(cols,runs):a[:,c]=keep*a[:,c]+(1.-keep)*r
   Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2)
-  print('MENDED',file,': the two ends differed by %.2f grey levels and now differ by %.2f'%(before,float(np.abs(a[:,0]-a[:,-1]).mean())))
+  print('MENDED',file,': the two ends differed by %.2f grey levels and now differ by %.2f;'%(before,float(np.abs(a[:,0]-a[:,-1]).mean())),int((keep>0).sum()),'of',H,'rows keep their own end columns across strong detail')
  sys.exit(0)
 if args[0]=='mend':mend(args[1])
 
@@ -248,12 +255,19 @@ STOPS={
  # fill the lower half of the picture from down here. 10 samples: the `2048 6` test took 112
  # seconds here, more than at any other Commons stop.
  'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
- # Places with no picture in pano/ yet (see log/views.md). Pit Lane Coffee and Billiards are the
- # two stops after the Turntable close-up: both stand on the paving beside the lounge, so they
- # take the settings of The Commons stop and `lounge`. The main entrance and the bridge view
- # were tried at 2048 wide with 6 samples: the entrance waits for hills that hold up when the
- # visitor turns round, and the bridge waits for the grass and the boulevard buildings.
+ # Pit Lane Coffee, the stop after the Turntable close-up: outdoors in the Commons under the walk's
+ # own sun, on the paving on the west side of the lounge, a few steps from the coffee bar. Ahead
+ # is the bar with its pendants, its counter and its stools in the shade of its own roof, with
+ # hall B behind it. A gallery car stands on its plinth on each side, and the lounge with the
+ # turntable car is behind the visitor under the dome. It takes the settings of The Commons stop,
+ # and `lounge`, so the sofas and the stone floor look as they do at the Turntable close-up one
+ # step before. 12 samples.
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
+ # Places with no picture in pano/ yet (see log/views.md). Billiards is the stop after Pit Lane
+ # Coffee: it stands on the paving beside the lounge, so it takes the settings of The Commons
+ # stop and `lounge`. The main entrance and the bridge view were tried at 2048 wide with 6
+ # samples: the entrance waits for hills that hold up when the visitor turns round, and the
+ # bridge waits for the grass and the boulevard buildings.
  'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
