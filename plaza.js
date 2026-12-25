@@ -107,111 +107,60 @@ export function buildPlaza(api){
  // ---------- Electronics wall ----------
  {
    const g=station(1,'electronics');
+   // The screen carries only what Kev has given: the subject and the name. No made-up readings.
    const wall=lit(1024,440,(c,w,h)=>{
-     c.fillStyle='#070c14';c.fillRect(0,0,w,h);
-     c.fillStyle='#0b1f3b';c.fillRect(0,0,w,52);c.fillStyle='#800000';c.fillRect(0,52,w,4);
-     c.fillStyle='#f1f2f4';c.font='bold 30px Arial, sans-serif';c.fillText('DIGITAL VEHICLE INSPECTION',22,36);
-     c.fillStyle='#9fb1c2';c.font='600 18px Arial, sans-serif';c.textAlign='right';c.fillText('CHAMPION UNIVERSITY',w-22,34);c.textAlign='left';
-     // Vehicle seen from above with the points that were checked.
-     c.strokeStyle='#5f7f9e';c.lineWidth=3;rr(c,52,96,170,300,46);c.stroke();
-     rr(c,76,160,122,150,18);c.stroke();
-     for(const [x,y] of [[40,140],[214,140],[40,330],[214,330]]){c.fillStyle='#1d2c3d';rr(c,x,y,20,46,6);c.fill()}
-     for(const [x,y,k] of [[60,150,2],[214,150,1],[137,120,0],[137,236,0],[60,340,1],[214,340,0],[137,376,0]]){c.fillStyle=['#39c46a','#f0bd2e','#e23b3b'][k];c.beginPath();c.arc(x,y,9,0,7);c.fill();c.strokeStyle='#070c14';c.lineWidth=2;c.stroke()}
-     // Measured findings, one row for each point.
-     const rows=[['Front brake pads','3 mm',2],['Rear brake pads','7 mm',0],['Front tires','5/32 in',1],['Rear tires','8/32 in',0],['Battery','12.1 V',1],['Coolant','-34 F',0],['Wiper blades','torn',2],['Cabin filter','clean',0]];
-     rows.forEach(([name,value,k],i)=>{
-       const y=82+i*43;c.fillStyle=i%2?'#0d1622':'#101c2b';c.fillRect(262,y,400,37);
-       c.fillStyle=['#39c46a','#f0bd2e','#e23b3b'][k];c.beginPath();c.arc(284,y+19,9,0,7);c.fill();
-       c.fillStyle='#e8eef4';c.font='600 20px Arial, sans-serif';c.fillText(name,306,y+26);
-       c.fillStyle='#9fb1c2';c.textAlign='right';c.fillText(value,650,y+26);c.textAlign='left'
-     });
-     // A live trace from the scope.
-     c.fillStyle='#04080d';c.fillRect(690,82,312,190);c.strokeStyle='#14283a';c.lineWidth=1;
-     for(let i=1;i<8;i++){c.beginPath();c.moveTo(690+i*39,82);c.lineTo(690+i*39,272);c.stroke()}
-     for(let i=1;i<5;i++){c.beginPath();c.moveTo(690,82+i*38);c.lineTo(1002,82+i*38);c.stroke()}
-     c.strokeStyle='#46f08a';c.lineWidth=2.4;c.beginPath();
-     for(let x=0;x<=312;x++){const t=x/312*6*pi,y=177-60*Math.sin(t)*Math.exp(-((x%104)/70))-(x%104<6?52:0);x?c.lineTo(690+x,y):c.moveTo(690+x,y)}
-     c.stroke();
-     c.strokeStyle='#f0bd2e';c.lineWidth=2;c.beginPath();for(let x=0;x<=312;x++){const y=236-(Math.floor(x/39)%2?26:0);x?c.lineTo(690+x,y):c.moveTo(690+x,y)}c.stroke();
-     c.fillStyle='#9fb1c2';c.font='600 16px Arial, sans-serif';c.fillText('IGNITION  CH 1',698,100);c.fillText('CAM  CH 2',698,266);
-     for(const [i,[k,v]] of [['RPM','742'],['MAP','31 kPa'],['O2 B1','0.71 V'],['FUEL TRIM','+2.3 %']].entries()){
-       c.fillStyle='#101c2b';c.fillRect(690+(i%2)*158,286+Math.floor(i/2)*68,150,60);
-       c.fillStyle='#9fb1c2';c.font='600 15px Arial, sans-serif';c.fillText(k,700+(i%2)*158,306+Math.floor(i/2)*68);
-       c.fillStyle='#e8eef4';c.font='bold 26px Arial, sans-serif';c.fillText(v,700+(i%2)*158,336+Math.floor(i/2)*68)
-     }
+     const k=c.createLinearGradient(0,0,w,h);k.addColorStop(0,'#0a1626');k.addColorStop(.6,'#0f2742');k.addColorStop(1,'#08111d');c.fillStyle=k;c.fillRect(0,0,w,h);
+     c.fillStyle='#800000';c.fillRect(74,118,10,204);
+     c.fillStyle='#b9c7d4';c.font='600 27px Arial, sans-serif';c.fillText('C H A M P I O N    U N I V E R S I T Y',112,146);
+     c.fillStyle='#f4f6f8';c.font='bold 104px Arial, sans-serif';c.fillText('DVI TRAINING',106,262,840);
+     c.fillStyle='#d9c3a0';c.font='600 34px Arial, sans-serif';c.fillText('Raise the Standard',112,320)
    });
    box(g,0,1.95,-1.5,6.1,2.9,.28,navy);box(g,0,1.95,-1.36,5.84,2.62,.04,dark);panel(g,wall,0,1.95,-1.335,5.7,2.45);
    fascia(g,'ELECTRONICS',2.6);
-   // Bench with scan tools, laptops, a scope and a meter.
+   // A bench to stand at. Scan tools and meters come back when they are accurate to the real ones.
    box(g,0,.44,.25,4.4,.84,.72,dark);box(g,0,.885,.25,4.5,.05,.8,inox);box(g,0,.1,.62,4.4,.06,.04,warm);
-   const trace=lit(256,160,(c,w,h)=>{
-     c.fillStyle='#04080d';c.fillRect(0,0,w,h);c.strokeStyle='#14283a';for(let i=1;i<8;i++){c.beginPath();c.moveTo(i*32,0);c.lineTo(i*32,h);c.stroke()}
-     c.strokeStyle='#46f08a';c.lineWidth=2.5;c.beginPath();for(let x=0;x<=w;x++){const y=h/2-48*Math.sin(x/15)*Math.cos(x/61);x?c.lineTo(x,y):c.moveTo(x,y)}c.stroke();
-     c.fillStyle='#f0bd2e';c.fillRect(8,8,60,10)
-   });
-   const codes=lit(160,256,(c,w,h)=>{
-     c.fillStyle='#0b1f3b';c.fillRect(0,0,w,h);c.fillStyle='#f1f2f4';c.font='bold 18px Arial, sans-serif';c.fillText('LIVE DATA',12,26);
-     for(let i=0;i<7;i++){c.fillStyle=i%2?'#132c4f':'#0f2543';c.fillRect(8,40+i*29,w-16,25);c.fillStyle=['#39c46a','#39c46a','#f0bd2e','#39c46a','#e23b3b','#39c46a','#39c46a'][i];c.fillRect(14,47+i*29,10,10);c.fillStyle='#dfe8f1';c.fillRect(32,49+i*29,60+((i*37)%50),6)}
-   });
-   for(const x of [-1.55,1.25]){
-     box(g,x,.92,.3,.38,.02,.27,chrome);const lid=box(g,x,1.045,.165,.38,.25,.015,chrome);lid.rotation.x=-.22;
-     const view=panel(g,trace,x,1.047,.176,.34,.215);view.rotation.x=-.22
-   }
-   for(const x of [-.75,-.2,.35]){
-     box(g,x,1.07,.2,.19,.32,.035,red);box(g,x,.93,.2,.1,.06,.1,dark);const s=panel(g,codes,x,1.085,.22,.15,.24);s.rotation.x=-.12
-   }
-   box(g,1.95,1.02,.2,.4,.24,.24,pale);panel(g,trace,1.9,1.03,.322,.26,.16);for(const y of [.96,1.03,1.1])cyl(g,2.1,y,.33,.015,.015,.02,dark,8).rotation.x=pi/2;
-   box(g,-2.02,.935,.38,.1,.045,.19,amber);box(g,-2.02,.962,.35,.07,.004,.06,dark);cyl(g,-2.02,.962,.43,.025,.025,.006,dark,10);
    for(const x of [-1.3,0,1.3])stool(g,x,1.0);
    for(const x of [-2,0,2]){block(g,x,-1.5,2.2,.5);block(g,x*.75,.25,1.6,.9)}
    if(decals)shadow(g,0,-.6,8,4.4,.5,.016)
  }
 
  // ---------- Tool wall ----------
+ // One set of combination wrenches, 8 to 24 mm, and nothing else. A tool stands here only when it
+ // is built from published dimensions (Kev, 2026-12-25). Source: the maker's table for the Stubai
+ // 2045 combination wrench, DIN 3113 A / ISO 3318 (stubai.com, read 2026-12-25), one row per size:
+ // size across flats, ring thickness and width, open-end thickness and width, overall length, in mm.
+ // The ring is a true twelve-point (two hexagons across the size, 30 degrees apart), it is cranked
+ // 15 degrees, and the jaw stands 15 degrees off the handle. The table does not give the section of
+ // the handle between the heads: that one part is drawn to blend into them.
+ const WRENCHES=[[8,6,13.2,3.8,20.8,120],[9,6.5,14.5,4,23,130],[10,7,16,4.2,24,140],[11,7.5,17.5,4.5,27,150],[12,8,19,4.8,28.5,160],[13,8.5,20,5,31,170],[14,9,21.5,5.2,32.8,180],[15,9.5,23,5.5,35,190],[16,10,24,5.8,36,200],[17,10.5,26,6,39,210],[18,11,27,6.2,41,220],[20,12,30,6.8,45.2,240],[21,12.5,31,7,46.5,252],[22,13,33,7.2,49,262],[23,13.5,34,7.6,50.5,270],[24,14,36,8,53.5,282]];
+ const wrenchChrome=new T.MeshStandardMaterial({color:0xc9ced2,roughness:.2,metalness:1});wrenchChrome.name='Chrome vanadium';
+ function wrench(p,x,y,z,[S,ringThick,ringWide,openThick,openWide,length]){
+   const g=new T.Group();g.position.set(x,y,z);g.scale.setScalar(.001);p.add(g);
+   const solid=(shape,thick,round)=>{const a=new T.ExtrudeGeometry(shape,{depth:thick-2*round,bevelEnabled:true,bevelThickness:round,bevelSize:round,bevelOffset:-round,bevelSegments:3,curveSegments:22});a.translate(0,0,-(thick-2*round)/2);return a};
+   // Handle axis: +y runs to the open end. The two centres are as far apart as the overall length allows.
+   const tilt=pi/12,ringY=-(length/2-ringWide/2*Math.cos(tilt)),openY=length/2-openWide/2;
+   const R=openWide/2,h=S/2,deep=.56*S,edge=Math.sqrt(R*R-h*h),a0=Math.atan2(edge,h),f=.22*S;
+   const jaw=new T.Shape();jaw.moveTo(h,edge);jaw.lineTo(h,-deep+f);jaw.quadraticCurveTo(h,-deep,h-f,-deep);jaw.lineTo(-h+f,-deep);jaw.quadraticCurveTo(-h,-deep,-h,-deep+f);jaw.lineTo(-h,edge);jaw.absarc(0,0,R,pi-a0,tau+a0,false);
+   mesh(g,solid(jaw,openThick,openThick*.16),wrenchChrome,0,openY,0).rotation.z=-tilt;
+   const ring=new T.Shape();ring.absarc(0,0,ringWide/2,0,tau,false);
+   const bore=new T.Path();for(let k=0;k<=24;k++){const r=k%2?h/Math.cos(tilt):S/Math.sqrt(3),a=k*tilt;k?bore.lineTo(r*Math.cos(a),r*Math.sin(a)):bore.moveTo(r,0)}
+   ring.holes.push(bore);mesh(g,solid(ring,ringThick,ringThick*.12),wrenchChrome,0,ringY,ringThick*.18).rotation.x=tilt;
+   const w0=(.68*S+1)/2,w1=(.60*S+1)/2,thick=.3*S+1,y0=openY-R*.72,y1=ringY+ringWide/2*.62,bar=new T.Shape();
+   bar.moveTo(-w0*1.45,y0+R*.2);bar.quadraticCurveTo(-w0,y0-S*.5,-w0,y0-S);bar.lineTo(-w1,y1+S*.5);bar.quadraticCurveTo(-w1*1.02,y1,-w1*1.25,y1-S*.12);bar.lineTo(w1*1.25,y1-S*.12);bar.quadraticCurveTo(w1*1.02,y1,w1,y1+S*.5);bar.lineTo(w0,y0-S);bar.quadraticCurveTo(w0,y0-S*.5,w0*1.45,y0+R*.2);
+   mesh(g,solid(bar,thick,thick*.42),wrenchChrome,0,0,0)
+ }
  {
-   const g=station(2,'tools');
-   const board=printed(1024,420,(c,w,h)=>{
-     c.fillStyle='#d9dcdf';c.fillRect(0,0,w,h);
-     c.fillStyle='rgba(60,68,78,.5)';for(let y=10;y<h;y+=14)for(let x=10;x<w;x+=14){c.beginPath();c.arc(x,y,1.5,0,7);c.fill()}
-     // Combination wrenches, small to large.
-     for(let i=0;i<12;i++){
-       const x=40+i*44,len=120+i*13,y=40;c.save();c.translate(x,y);
-       c.fillStyle='rgba(0,0,0,.22)';c.fillRect(-3+4,6,10,len);
-       c.fillStyle='#b8c0c6';c.fillRect(-4,0,9,len);c.fillStyle='#e3e8eb';c.fillRect(-4,0,3,len);
-       c.fillStyle='#b8c0c6';c.beginPath();c.arc(.5,0,11+i*.5,0,7);c.fill();c.fillStyle='#d9dcdf';c.beginPath();c.arc(.5,-2,5.5+i*.3,0,7);c.fill();c.fillRect(-4,-16,9,12);
-       c.fillStyle='#b8c0c6';c.beginPath();c.arc(.5,len,10+i*.5,0,7);c.fill();c.fillStyle='#d9dcdf';c.beginPath();c.arc(.5,len,5+i*.3,0,7);c.fill();
-       c.restore()
-     }
-     // Screwdrivers with red handles.
-     for(let i=0;i<8;i++){const x=600+i*30;c.fillStyle='rgba(0,0,0,.2)';c.fillRect(x+3,48,6,150);c.fillStyle='#c9d0d5';c.fillRect(x-1,110,5,96);c.fillStyle=i%3?'#c8141f':'#0b1f3b';rr(c,x-7,40,17,74,7);c.fill();c.fillStyle='rgba(255,255,255,.25)';c.fillRect(x-4,46,4,60)}
-     // Hammers and a mallet.
-     for(const [x,head,grip] of [[880,'#4b545c','#9a6a3f'],[930,'#4b545c','#c8141f'],[984,'#14181b','#9a6a3f']]){c.fillStyle='rgba(0,0,0,.2)';c.fillRect(x+3,66,9,150);c.fillStyle=grip;c.fillRect(x-4,60,9,150);c.fillStyle=head;rr(c,x-24,36,49,28,6);c.fill()}
-     // Pliers, a ratchet set and a torque wrench along the bottom.
-     for(let i=0;i<6;i++){const x=60+i*58,y=250;c.strokeStyle=i%2?'#c8141f':'#0b1f3b';c.lineWidth=9;c.lineCap='round';c.beginPath();c.moveTo(x-12,y+120);c.quadraticCurveTo(x-2,y+70,x+4,y+48);c.moveTo(x+12,y+120);c.quadraticCurveTo(x+2,y+70,x-4,y+48);c.stroke();c.strokeStyle='#b8c0c6';c.lineWidth=8;c.beginPath();c.moveTo(x+4,y+48);c.lineTo(x-5,y+6);c.moveTo(x-4,y+48);c.lineTo(x+5,y+6);c.stroke();c.fillStyle='#4b545c';c.beginPath();c.arc(x,y+50,5,0,7);c.fill()}
-     for(let i=0;i<3;i++){const x=440+i*54,y=252;c.fillStyle='rgba(0,0,0,.2)';c.fillRect(x+4,y+8,12,124);c.fillStyle='#b8c0c6';c.fillRect(x-5,y+24,11,96);c.beginPath();c.arc(x,y+16,17+i*3,0,7);c.fill();c.fillStyle='#4b545c';c.beginPath();c.arc(x,y+16,7+i,0,7);c.fill();c.fillStyle='#14181b';rr(c,x-8,y+104,17,38,6);c.fill()}
-     c.fillStyle='#0b1f3b';c.fillRect(612,270,330,14);for(let i=0;i<13;i++){c.fillStyle='#b8c0c6';rr(c,620+i*25,246+ (12-i)*.8,10+i*.8,30,3);c.fill();c.fillStyle='#e3e8eb';c.fillRect(621+i*25,248,3,24)}
-     c.fillStyle='rgba(0,0,0,.2)';c.fillRect(604,346,392,12);c.fillStyle='#b8c0c6';c.fillRect(600,338,330,10);c.fillStyle='#14181b';rr(c,900,330,96,26,8);c.fill();c.fillStyle='#b8c0c6';c.beginPath();c.arc(604,343,15,0,7);c.fill();c.fillStyle='#c8141f';c.fillRect(880,333,16,20)
-   });
-   box(g,0,1.95,-1.5,6.1,2.9,.28,navy);box(g,0,1.95,-1.36,5.84,2.62,.04,steel);panel(g,board,0,1.95,-1.335,5.7,2.45);
-   fascia(g,'TOOLS',1.3);
-   // Roller cabinets with a top chest, a bench with a vise, a jack and a stack of tires.
-   const cabinet=(x,z,w)=>{
-     box(g,x,.6,z,w,.94,.56,red);box(g,x,1.085,z,w+.04,.035,.6,rubber);
-     for(let k=0;k<6;k++){box(g,x,.2+k*.15,z+.282,w-.06,.012,.01,dark);box(g,x,.27+k*.15,z+.292,w-.3,.022,.03,chrome)}
-     for(const dx of [-w/2+.12,w/2-.12])for(const dz of [-.2,.2]){cyl(g,x+dx,.06,z+dz,.06,.06,.05,rubber,12).rotation.z=pi/2;box(g,x+dx,.115,z+dz,.07,.03,.07,chrome)}
-     box(g,x,1.36,z-.03,w-.18,.5,.46,red);for(let k=0;k<3;k++)box(g,x,1.22+k*.15,z+.212,w-.42,.02,.03,chrome);
-     block(g,x,z,w+.1,.7)
-   };
-   cabinet(-2.05,-.55,1.35);cabinet(2.1,-.55,1.05);
-   box(g,0,.46,-.5,2.2,.86,.66,dark);box(g,0,.92,-.5,2.3,.07,.74,oak);block(g,0,-.5,2.3,.8);
-   box(g,-.7,1.02,-.4,.2,.13,.3,maroon);box(g,-.7,1.12,-.27,.2,.16,.05,maroon);box(g,-.7,1.12,-.47,.2,.16,.05,maroon);cyl(g,-.7,1.06,-.2,.012,.012,.3,chrome,8);
-   box(g,.5,.985,-.45,.44,.06,.2,red);cyl(g,.36,.98,-.3,.035,.035,.3,chrome,10).rotation.z=pi/2;box(g,.95,.97,-.62,.06,.03,.42,chrome);
-   for(let k=0;k<3;k++){cyl(g,2.75,.14+k*.27,.75,.34,.34,.26,rubber,22);cyl(g,2.75,.14+k*.27,.75,.19,.19,.265,chrome,16)}
-   block(g,2.75,.75,.7,.7);
-   box(g,-2.7,.12,.8,.34,.14,.74,red);box(g,-2.7,.24,.62,.2,.1,.3,red);cyl(g,-2.7,.2,1.14,.05,.05,.3,rubber,10).rotation.z=pi/2;
-   const handle=box(g,-2.7,.52,1.05,.035,.035,.9,chrome);handle.rotation.x=-.9;block(g,-2.7,.85,.5,.9);
-   for(const x of [-2,0,2])block(g,x,-1.5,2.2,.5);
-   if(decals)shadow(g,0,-.6,8,4.4,.5,.016)
+   const g=station(2,'tools'),slat=api.salonFinishes?.walnut||oak;
+   box(g,0,1.4,-1.5,3.9,2.8,.24,navy);box(g,0,2.83,-1.5,4.0,.06,.3,steel);box(g,0,.07,-1.44,3.96,.14,.3,steel);
+   for(let i=0;i<9;i++)for(const s of [-1,1])box(g,s*(1.13+i*.1),1.45,-1.36,.055,2.6,.05,slat);
+   label(g,'TOOLS',0,2.36,-1.37,1.0,.3);
+   // The set lies on a dark board in a black frame, under its own lamp.
+   box(g,0,1.5,-1.365,1.74,.52,.03,steel);box(g,0,1.5,-1.346,1.68,.46,.012,mat(0x24282c,.96));
+   box(g,0,1.80,-1.29,1.74,.03,.13,steel);box(g,0,1.783,-1.29,1.66,.008,.05,warm);
+   WRENCHES.forEach((row,i)=>{const x=-.765+i*.102;wrench(g,x,1.525,-1.329,row);label(g,String(row[0]),x,1.325,-1.338,.05,.026)});
+   box(g,0,.45,-1.12,2.2,.06,.5,slat);for(const s of [-1,1])box(g,s*.98,.22,-1.12,.05,.44,.44,steel);
+   for(const x of [-1,1])block(g,x,-1.4,2.0,.6);
+   if(decals)shadow(g,0,-1.2,5,2.6,.5,.016)
  }
 
  // ---------- Racing simulators ----------
@@ -227,11 +176,6 @@ export function buildPlaza(api){
      c.fillStyle='#e7e5dc';for(let i=1;i<9;i++){const t0=(i/9)**2.2,t1=((i+.35)/9)**2.2;c.beginPath();c.moveTo(vx-1-3*t0,vy+(h-vy)*t0);c.lineTo(vx+1+3*t0,vy+(h-vy)*t0);c.lineTo(vx+1+3*t1,vy+(h-vy)*t1);c.lineTo(vx-1-3*t1,vy+(h-vy)*t1);c.fill()}
      c.fillStyle='#0b1f3b';c.fillRect(vx-150,vy-64,300,30);c.fillStyle='#800000';c.fillRect(vx-150,vy-36,300,4);c.fillStyle='#f1f2f4';c.font='bold 19px Arial, sans-serif';c.textAlign='center';c.fillText('CHAMPION UNIVERSITY',vx,vy-43);
      c.fillStyle='#e8e9e5';c.fillRect(vx-140,vy-34,6,34);c.fillRect(vx+134,vy-34,6,34);
-     // Dash read-outs.
-     c.fillStyle='rgba(7,12,20,.82)';rr(c,vx-190,h-66,380,56,10);c.fill();
-     c.fillStyle='#f1f2f4';c.font='bold 30px Arial, sans-serif';c.fillText('142 MPH',vx-104,h-28);c.fillText('1:42.318',vx+96,h-28);
-     c.fillStyle='#f0bd2e';c.font='bold 34px Arial, sans-serif';c.fillText('4',vx,h-26);
-     for(let i=0;i<14;i++){c.fillStyle=i<9?'#39c46a':i<12?'#f0bd2e':'#e23b3b';c.fillRect(vx-182+i*26,h-62,20,7)}
    });
    const part=k=>{const map=view.clone();map.repeat.set(1/3,1);map.offset.set(k/3,0);map.needsUpdate=true;const m=new T.MeshBasicMaterial({map,toneMapped:false});m.name='Screen';return m};
    const screens=[part(0),part(1),part(2)];
@@ -262,7 +206,9 @@ export function buildPlaza(api){
  const names=['Food truck','Electronics wall','Tool wall','Racing simulators'],spots=[];
  for(let i=0;i<4;i++){
    const a=(i+.5)*pi/2,x=Math.sin(a)*R,z=Math.cos(a)*R,b=a+(i%2?-.32:.32),vx=Math.sin(b)*17.6,vz=Math.cos(b)*17.6;
-   spots.push({x,z,title:names[i],view:[vx,vz,Math.atan2(x-vx,vz-z),.02]})
+   // The tool wall is looked at from arm's length and a half: its wrenches are life size.
+   const view=i===2?[x-Math.sin(a)*1.05,z-Math.cos(a)*1.05,Math.atan2(Math.sin(a),-Math.cos(a)),-.03]:[vx,vz,Math.atan2(x-vx,vz-z),.02];
+   spots.push({x,z,title:names[i],view})
  }
  return {spots}
 }
