@@ -7,3 +7,6 @@
 
 ## 2026-12-25 18:15 · Ground that keeps its own shader on low graphics
 - recovery.js: a material marked userData.whole keeps its own shader when graphics are cut back. Only the 4x4 ground uses it. Done live with Kev.
+
+## 2026-12-25 18:42 · Scans for the look-around pictures
+- mats/scans/: a photographed sky, asphalt, forest floor, pool tiles, concrete and rock, all CC0, listed with their sources in mats/scans/README.md. Only render/pano.py reads them, no page loads them. mats/scans/sky.exr would also make a real sky for the walk: it is the sky of every new picture, and its sun stands 48 degrees up.
