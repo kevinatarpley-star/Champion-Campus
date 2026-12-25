@@ -193,6 +193,9 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pl
       if(p[1]<0)p[1]*=.86;
       let t=Math.min(1,Math.max(0,(p[1]+160)/280));t=t*t*(3-2*t);
       p[0]*=.74+.26*t;
+      // Room for the drag strip on the west side and the 4x4 ground on the south-east side. These two
+      // numbers are metres of extra valley floor. track-strip.js needs the first, landscape-trail.js the second.
+      p[0]+=(c<0?-66:80*t)*Math.pow(Math.abs(c),.25);
       if(j)run+=Math.hypot(p[0]-raw[j-1][0],p[1]-raw[j-1][1]);
       p.push(run,40*t);raw.push(p)
     }
@@ -225,7 +228,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pl
     c.fillStyle='#2f5a2c';c.fillRect(0,0,w,h);
     for(let i=0;i<1500;i++){
       const x=rnd()*w,y=rnd()*h,r=7+rnd()*11,v=rnd(),l=.55+.45*rnd();
-      const hue=v<.05?[244,190,206]:v<.1?[240,242,226]:v<.5?[112,168,72]:v<.8?[82,140,60]:[142,184,84];
+      const hue=v<.008?[238,196,208]:v<.016?[236,238,222]:v<.1?[96,146,64]:v<.5?[112,168,72]:v<.8?[82,140,60]:[142,184,84];
       for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
         if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
         const g=c.createRadialGradient(x+ox-r*.3,y+oy-r*.35,r*.1,x+ox,y+oy,r);
@@ -242,7 +245,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pl
     for(let j=0;j<72;j++){
       const x=rnd()*w,base=165+rnd()*32,top=25+rnd()*90,r=22+rnd()*37;
       c.fillStyle='#353e31';c.fillRect(x-3,base-45,6,160);
-      const shade=.5+rnd()*.48,hue=rnd()<.09?(rnd()<.5?[255,172,200]:[250,252,240]):[108,158,78];
+      const shade=.5+rnd()*.48,hue=rnd()<.09?(rnd()<.5?[128,170,84]:[86,132,66]):[108,158,78];
       for(let k=0;k<155;k++){
         const a=tau*rnd(),rr=Math.sqrt(rnd()),y=top+(base-top)*(.5+Math.sin(a)*rr*.5);
         let v=(hue[0]>200?.62+.38*shade:shade)*(.4+.6*(1-y/h))*(.76+rnd()*.35);

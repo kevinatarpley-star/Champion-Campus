@@ -1,5 +1,5 @@
 // Closed, meter-scale road course. All surfaces and signage are made locally.
-export function buildTrack({T, scene, box, cyl, mat, label, block}) {
+export function buildTrack({T, scene, box, cyl, mat, label, block, plate}) {
   const circuit = new T.Group();
   circuit.name = 'Champion Circuit';
   scene.add(circuit);
@@ -143,10 +143,7 @@ export function buildTrack({T, scene, box, cyl, mat, label, block}) {
   box(gate,0,5.39,0,17.15,.09,1.6,red);
   for(const s of [-1,1]){
     label(gate,'CHAMPION UNIVERSITY',0,6.24,s*.77,11.9,1.06,s>0?0:Math.PI);
-    for(const side of [-1,1])for(let n=0;n<3;n++){
-      const bar=box(gate,side*(6.65+n*.45),6.24,s*.78,.25,1.15,.05,n===0?white:red);
-      bar.rotation.z=-.34;
-    }
+    for(const side of [-1,1])plate(gate,side*7.1,6.24,s*.78,1.42,s>0?0:Math.PI);
   }
   box(gate,0,4.98,0,2.88,.76,.38,rubber);
   const signal=new T.MeshBasicMaterial({color:0x62f596});
