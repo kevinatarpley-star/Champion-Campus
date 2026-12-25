@@ -16,6 +16,7 @@
 #   python3 render/pano.py 4096 14 toolwall
 #   python3 render/pano.py 4096 18 stairs
 #   python3 render/pano.py 4096 10 cockpit
+#   python3 render/pano.py 4096 13 gallery
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
@@ -230,12 +231,18 @@ STOPS={
  # dash and the gauges read while the shop and the Commons keep their colour. 10 samples. Both
  # eyes are in pano/, and the stop is not listed in around.js yet (see render/README.md).
  'cockpit':dict(eye=(-20.662,1.157,-40.841),ahead=(-21.7399,1.157,-30.8993),sun_height=20,exposure=2.3,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1,cabin=dict(glass=.12,trim=(.72,.56,.54),lamp=5.,seat=.338,liner=(.045,.042,.04))),
- # Places with no picture in pano/ yet (see log/views.md). Classic car gallery, the stop after
- # the Driver's seat: in the Commons, so it has the settings of The Commons stop, and it has not
- # been tried. The main entrance and the bridge view were tried at 2048 wide with 6 samples: the
+ # Classic car gallery, the stop after the Driver's seat: outdoors in the Commons under the walk's
+ # own sun, on the east side under the dome, about five metres from the teal coupe on its round
+ # plinth. The stage screen, the pool and hall C stand behind the car, the food truck and hall D
+ # are to the left, and the lounge with the turntable car is to the right. It stands in the same
+ # courtyard as The Commons stop, so it takes the same settings. 13 samples.
+ 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # Places with no picture in pano/ yet (see log/views.md). Turntable close-up, the stop after the
+ # Classic car gallery: down in the lounge beside the turntable car, with the settings of The
+ # Commons stop. The main entrance and the bridge view were tried at 2048 wide with 6 samples: the
  # entrance waits for hills that hold up when the visitor turns round, and the bridge waits for
  # the grass and the boulevard buildings.
- 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
