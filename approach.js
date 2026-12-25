@@ -2,7 +2,7 @@
 // the bridge over the circuit and the ramp down into campus. Meter scale.
 // Everything here is made on the device. Lettering only, no crest or logo.
 export function buildApproach(api,plant={}) {
- const {T,scene,box,cyl,mat,mesh,label,block,texture,shadow}=api;
+ const {T,scene,box,cyl,mat,mesh,label,block,texture,shadow,plate}=api;
  const pi=Math.PI,tau=2*pi;
  // The offline export replaces contact shadows with nothing. Skip every painted shadow there.
  const decals=!!shadow(new T.Group(),0,0,1,1);
@@ -290,7 +290,7 @@ export function buildApproach(api,plant={}) {
    const px=AX+s*15;
    walls(outer,px-1.3,GZ-1.3,px+1.3,GZ+1.3,0,8.6);
    box(outer,px,8.2,GZ,2.72,.16,2.72,red);box(outer,px,8.95,GZ,1.5,.42,1.5,warm);box(outer,px,9.2,GZ,2.0,.1,2.0,steel);
-   block(outer,px,GZ,2.7,2.7);
+   block(outer,px,GZ,2.7,2.7);plate(outer,px,5.55,GZ+1.34,2.42);plate(outer,px,5.55,GZ-1.34,2.42,pi);
    const wing=new T.Group();wing.position.set(AX+s*26.5,0,GZ+2.2);wing.rotation.y=-s*.2;outer.add(wing);
    sign(wing,0,0,19.5,3.0,.9);block(wing,0,0,19.5,1.2);bed(wing,-9.2,.8,9.2,2.3,3);
    cast(outer,px-1.3,GZ-1.3,px+1.3,GZ+1.3,8.6)

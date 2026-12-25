@@ -9,3 +9,6 @@
 ## 2026-12-25 16:42 · No show cars and no parked cars on the approach
 - Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
 - The two show cars on the boulevard are planted islands with a tree, and the simple parked cars are gone from the parking fields.
+
+## 2026-12-25 17:32 · Kev's logo on the two entrance pillars
+- Done live with Kev, who sent his real logo and said to use it where it is needed. It comes from brand/ through api.stamp() and api.plate() (rule 13 in LANES.md). Checked in pictures from the stop and up close.
