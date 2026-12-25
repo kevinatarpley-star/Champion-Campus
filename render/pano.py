@@ -15,7 +15,7 @@
 #   python3 render/pano.py 4096 13 simulators
 #   python3 render/pano.py 4096 16 electronics
 #   python3 render/pano.py 4096 13 toolwall
-#   python3 render/pano.py 4096 18 stairs
+#   python3 render/pano.py 4096 13 stairs
 #   python3 render/pano.py 4096 10 cockpit
 #   python3 render/pano.py 4096 16 gallery
 #   python3 render/pano.py 4096 10 detail
@@ -263,9 +263,11 @@ STOPS={
  # about 13 m from the glass elevator at the end of hall C, with the cherry in its round planter
  # beside it and the end of hall B to the right. The stage and the pool are to the left and behind,
  # and the simulators stand close on the right. It is the step after the Tool wall and stands in
- # the same courtyard, so it takes the same settings as The Commons stop. 18 samples: a sample
- # costs about 26 seconds here, less than at the other Commons stops.
- 'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # the same courtyard, so it takes the same settings as the Food truck stop. The visitor stands
+ # on the square slabs, further from the dome than at any other stop, so `plaza` fills the lower
+ # half, and the floor under the dome and the lounge are behind, past the pool. 13 samples: the
+ # `2048 6` test took 71 seconds.
+ 'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Driver's seat, the stop after the Training garage: in the driver's seat of the fastback in
  # Bay 01, facing out through the windscreen and the open bay door to the Commons. The shop takes
  # the settings of the Training garage stop. The cabin takes `cabin`: clear glass, deeper leather,
