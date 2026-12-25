@@ -246,11 +246,11 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pl
       const x=rnd()*w,base=165+rnd()*32,top=25+rnd()*90,r=22+rnd()*37;
       c.fillStyle='#353e31';c.fillRect(x-3,base-45,6,160);
       const shade=.5+rnd()*.48,hue=rnd()<.09?(rnd()<.5?[128,170,84]:[86,132,66]):[108,158,78];
-      for(let k=0;k<155;k++){
+      for(let k=0;k<620;k++){
         const a=tau*rnd(),rr=Math.sqrt(rnd()),y=top+(base-top)*(.5+Math.sin(a)*rr*.5);
         let v=(hue[0]>200?.62+.38*shade:shade)*(.4+.6*(1-y/h))*(.76+rnd()*.35);
         c.fillStyle='rgb('+Math.round(v*hue[0])+','+Math.round(v*hue[1])+','+Math.round(v*hue[2])+')';
-        c.beginPath();c.arc(x+r*Math.cos(a)*rr,y,1+11*rnd(),0,tau);c.fill();
+        c.beginPath();c.ellipse(x+r*Math.cos(a)*rr,y,.8+5*rnd()*rnd(),.7+3.4*rnd()*rnd(),rnd()*3,0,tau);c.fill();
       }
     }
     // Broken understory conceals the roots where a hill falls away.
