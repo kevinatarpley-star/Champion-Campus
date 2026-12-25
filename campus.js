@@ -3,7 +3,7 @@ import {reflections} from './reflections.js?v=dd1558b8';
 import {shopFinish} from './shop-finish.js?v=566b0027';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=aaa56f57';
-import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=623229a6';
+import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=be7ada52';
 import {environment} from './atmosphere.js?v=91998f7c';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=f24c22f3';
