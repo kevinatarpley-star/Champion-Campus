@@ -15,7 +15,9 @@
 #   python3 render/pano.py 4096 10 electronics
 #   python3 render/pano.py 4096 14 toolwall
 #   python3 render/pano.py 4096 18 stairs
+#   python3 render/pano.py 4096 10 cockpit
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
+#   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
 # Writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr for regrading.
@@ -97,6 +99,33 @@ def pair(stop):
  sys.exit(1 if why else 0)
 if args[0]=='pair':pair(args[1])
 
+def mend(stop):
+ # The denoiser does not know that the two ends of the picture meet behind the visitor. It leaves
+ # a faint step there, strongest in the last three columns at each end: a line down a plain
+ # surface, such as a seat back a hand away. This measures the step just inside those columns, row
+ # by row and colour by colour, smooths it down the rows and shares it out over the last
+ # sixty-fourth of the picture on each side, so both sides meet in the middle. Then it draws the
+ # three end columns on each side again as a straight run between their inner neighbours. It does
+ # the same to both eyes in pano/ and saves them again with the tables Blender saved them with.
+ import numpy as np
+ from PIL import Image
+ for file in (stop+'.jpg',stop+'-right.jpg'):
+  path=base+'/pano/'+file
+  if not os.path.exists(path):continue
+  a=np.asarray(Image.open(path).convert('RGB')).astype(np.float32);H,W=a.shape[:2];M=W//64;K=3
+  before=float(np.abs(a[:,0]-a[:,-1]).mean())
+  step=a[:,K:K+6].mean(1)-a[:,W-K-6:W-K].mean(1);pad=np.pad(step,((8,8),(0,0)),mode='edge')
+  step=np.clip(sum(pad[k:k+H] for k in range(17))/17.,-16.,16.)
+  fall=(1.-(np.arange(M)+.5)/M)[None,:,None]
+  a[:,:M]-=step[:,None,:]/2.*fall;a[:,W-M:]+=step[:,None,:]/2.*fall[:,::-1]
+  one,two=a[:,W-K-1].copy(),a[:,K].copy()
+  for i in range(2*K):
+   t=(i+1.)/(2*K+1.);a[:,(W-K+i)%W]=(1.-t)*one+t*two
+  Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2)
+  print('MENDED',file,': the two ends differed by %.2f grey levels and now differ by %.2f'%(before,float(np.abs(a[:,0]-a[:,-1]).mean())))
+ sys.exit(0)
+if args[0]=='mend':mend(args[1])
+
 W,spp,name=int(args[0]),int(args[1]),args[2]
 eye_side=args[3] if len(args)>3 else 'mono'
 env=lambda k,d:float(os.getenv(k,d))
@@ -120,6 +149,8 @@ def pos(x,y,z): return Vector((x,-z,y))
 # which lays a clear surface that mirrors over the pool's painted floor.
 # For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
 # and optionally how pale the concrete is), which turns the flat grey roof into a poured deck.
+# For the stop in the driver's seat: cabin (glass, trim, lamp, seat and liner), which lets light into
+# the car the visitor sits in, deepens its leather, hangs a dome lamp and lines its roof.
 STOPS={
  # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
  'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
@@ -192,12 +223,19 @@ STOPS={
  # the same courtyard, so it takes the same settings as The Commons stop. 18 samples: a sample
  # costs about 26 seconds here, less than at the other Commons stops.
  'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
- # Places with no picture in pano/ yet (see log/views.md). Driver's seat, the stop after the
- # Training garage in the tour: in the seat of the car in Bay 01, so it takes the settings of the
- # Training garage stop. The main entrance and the bridge view were tried at 2048 wide with 6
- # samples: the entrance waits for hills that hold up when the visitor turns round, and the
- # bridge waits for the grass and the boulevard buildings.
- 'cockpit':dict(eye=(-20.662,1.157,-40.841),ahead=(-21.7399,1.157,-30.8993),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
+ # Driver's seat, the stop after the Training garage: in the driver's seat of the fastback in
+ # Bay 01, facing out through the windscreen and the open bay door to the Commons. The shop takes
+ # the settings of the Training garage stop. The cabin takes `cabin`: clear glass, deeper leather,
+ # a dome lamp under the roof and a headliner, with the exposure half a stop up, so the seats, the
+ # dash and the gauges read while the shop and the Commons keep their colour. 10 samples. Both
+ # eyes are in pano/, and the stop is not listed in around.js yet (see render/README.md).
+ 'cockpit':dict(eye=(-20.662,1.157,-40.841),ahead=(-21.7399,1.157,-30.8993),sun_height=20,exposure=2.3,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1,cabin=dict(glass=.12,trim=(.72,.56,.54),lamp=5.,seat=.338,liner=(.045,.042,.04))),
+ # Places with no picture in pano/ yet (see log/views.md). Classic car gallery, the stop after
+ # the Driver's seat: in the Commons, so it has the settings of The Commons stop, and it has not
+ # been tried. The main entrance and the bridge view were tried at 2048 wide with 6 samples: the
+ # entrance waits for hills that hold up when the visitor turns round, and the bridge waits for
+ # the grass and the boulevard buildings.
+ 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
@@ -406,6 +444,86 @@ if stop.get('lamp') and stop.get('lines'):
    if (turn@p.normal).z<-.9 and (o.matrix_world@p.center).z>3.5:lamps+=1
    else:p.material_index=1
   print('LAMPS',o.name,lamps,'faces stay lamps of',len(o.data.polygons),flush=True)
+
+if stop.get('cabin'):
+ # Driver's seat: the visitor sits inside a car. Its glass is drawn dark for the look from outside
+ # (it blocks more than half the light), its trim is coloured for the walk's simple lights and the
+ # inside of its roof is bare body paint, so under traced light the cabin came out close to black
+ # and red all over against the sunlit shop. For the car the eye sits in, and only that car,
+ # `cabin` gives: glass (how much of the glass is seen, the rest is clear), trim (a tint for the
+ # seats, the dash and the carpet, by colour), lamp and seat (a dome lamp under the roof on the
+ # car's centre line, in watts, and how far the seat is from that line in metres) and liner (the
+ # colour of a headliner with stitched seams on the inside of the roof; the outside stays paint).
+ cab=stop['cabin'];eye=pos(*stop['eye']);b.context.view_layer.update()
+ ahead=pos(*stop['ahead'])-eye;ahead.z=0;ahead.normalize();right=Vector((ahead.y,-ahead.x,0))
+ for o in b.data.objects:
+  if o.type!='MESH' or not any(m and m.name.startswith('Car interior') for m in o.data.materials):continue
+  box=[o.matrix_world@Vector(c) for c in o.bound_box]
+  if not all(min(v[i] for v in box)<=eye[i]<=max(v[i] for v in box) for i in range(3)):continue
+  for k,m in enumerate(o.data.materials):
+   if not m or not m.name.startswith(('Car glass','Car interior')):continue
+   own=m.copy();own.name='Cabin '+m.name;o.data.materials[k]=own;nt=own.node_tree
+   bs=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED')
+   if m.name.startswith('Car glass'):
+    bs.inputs['Alpha'].default_value=env('CABIN_GLASS',cab['glass']);bs.inputs['Metallic'].default_value=0.
+   else:
+    # Leather and vinyl: a deeper colour and a soft sheen, as at the Executive offices stop.
+    bs.inputs['Roughness'].default_value=.5;bs.inputs['Coat Weight'].default_value=.2;bs.inputs['Coat Roughness'].default_value=.35
+    if bs.inputs['Base Color'].is_linked:
+     up=nt.nodes.new('ShaderNodeVectorMath');up.operation='MULTIPLY';up.inputs[1].default_value=cab['trim']
+     nt.links.new(bs.inputs['Base Color'].links[0].from_socket,up.inputs[0]);nt.links.new(up.outputs[0],bs.inputs['Base Color'])
+    else:
+     col=bs.inputs['Base Color'].default_value;bs.inputs['Base Color'].default_value=(col[0]*cab['trim'][0],col[1]*cab['trim'][1],col[2]*cab['trim'][2],1.)
+  print('CABIN',o.name,'glass seen',env('CABIN_GLASS',cab['glass']),'trim tinted',cab['trim'],flush=True)
+  if cab.get('liner') and os.getenv('CABIN_LINER','1')=='1':
+   # The roof is one skin of body paint that faces into the cabin. Those faces get a headliner on
+   # the side the visitor sees, with a stitched seam every 34 cm across the car, and stay paint on
+   # the side that faces the shop.
+   paint=next(k for k,m in enumerate(o.data.materials) if m and m.name.startswith('Car paint'));turn=o.matrix_world.to_3x3()
+   faces=[f for f in o.data.polygons if f.material_index==paint and (turn@f.normal).normalized().z<-.3 and (o.matrix_world@f.center).z>eye.z+.08]
+   liner=o.data.materials[paint].copy();liner.name='Cabin headliner';nt=liner.node_tree
+   bs=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED');end=next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL')
+   def calc(kind,one,two=0.):
+    n=nt.nodes.new('ShaderNodeMath');n.operation=kind
+    for k,v in ((0,one),(1,two)):
+     if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
+     else:n.inputs[k].default_value=v
+    return n.outputs[0]
+   cloth=nt.nodes.new('ShaderNodeBsdfPrincipled');cloth.inputs['Base Color'].default_value=(*cab['liner'],1.);cloth.inputs['Roughness'].default_value=.78
+   where=nt.nodes.new('ShaderNodeNewGeometry');along=nt.nodes.new('ShaderNodeVectorMath');along.operation='DOT_PRODUCT'
+   nt.links.new(where.outputs['Position'],along.inputs[0]);along.inputs[1].default_value=ahead
+   u=calc('DIVIDE',calc('SUBTRACT',along.outputs['Value'],eye.dot(ahead)+.05),.34)
+   near=calc('MULTIPLY',calc('ABSOLUTE',calc('SUBTRACT',u,calc('ROUND',u))),.34)
+   seam=nt.nodes.new('ShaderNodeMapRange');seam.interpolation_type='SMOOTHSTEP'
+   for k,v in (('From Min',.003),('From Max',.012),('To Min',1.),('To Max',0.)):seam.inputs[k].default_value=v
+   nt.links.new(near,seam.inputs['Value'])
+   grain=nt.nodes.new('ShaderNodeTexNoise');grain.inputs['Scale'].default_value=260.;grain.inputs['Detail'].default_value=2.;nt.links.new(where.outputs['Position'],grain.inputs['Vector'])
+   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.6;bump.inputs['Distance'].default_value=.004
+   nt.links.new(calc('SUBTRACT',calc('MULTIPLY',grain.outputs[0],.12),seam.outputs[0]),bump.inputs['Height']);nt.links.new(bump.outputs[0],cloth.inputs['Normal'])
+   both=nt.nodes.new('ShaderNodeMixShader');nt.links.new(where.outputs['Backfacing'],both.inputs[0])
+   nt.links.new(cloth.outputs[0],both.inputs[1]);nt.links.new(bs.outputs[0],both.inputs[2]);nt.links.new(both.outputs[0],end.inputs['Surface'])
+   o.data.materials.append(liner)
+   for f in faces:f.material_index=len(o.data.materials)-1
+   print('CABIN headliner on',len(faces),'faces of the roof skin',flush=True)
+  if env('CABIN_LAMP',cab.get('lamp',0))>0:
+   # The dome lamp: a warm disc under the roof on the car's centre line, a hand behind the
+   # visitor's head. The light itself is a lamp the camera does not see, so a milky lens in a
+   # chrome ring sits right above it and glows.
+   import bmesh
+   mid=eye+right*cab['seat']-ahead*env('CABIN_BACK',.12)
+   hit,where,_,_,_,_=s.ray_cast(b.context.evaluated_depsgraph_get(),mid,Vector((0,0,1)))
+   roof=where.z if hit and where.z-eye.z<.6 else eye.z+.3;wide=env('CABIN_DISC',.09)
+   def puck(name,radius,depth,z,**look):
+    bm=bmesh.new();bmesh.ops.create_cone(bm,cap_ends=True,segments=40,radius1=radius,radius2=radius,depth=depth)
+    me=b.data.meshes.new(name);bm.to_mesh(me);bm.free();ob=b.data.objects.new(name,me);s.collection.objects.link(ob);ob.location=(mid.x,mid.y,z)
+    mat=b.data.materials.new(name);mat.use_nodes=True;mat.cycles.emission_sampling='NONE';put=next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs
+    for k,v in look.items():put[k.replace('_',' ')].default_value=v
+    me.materials.append(mat)
+   puck('Dome lamp ring',wide/2+.011,.005,roof-.0025,Base_Color=(.62,.62,.62,1.),Metallic=1.,Roughness=.28)
+   puck('Dome lamp lens',wide/2,.007,roof-.0065,Base_Color=(.86,.82,.72,1.),Roughness=.4,Emission_Color=(1.,.84,.66,1.),Emission_Strength=env('CABIN_LENS',6.))
+   lamp=b.data.lights.new('Dome lamp','AREA');lamp.shape='DISK';lamp.size=wide;lamp.energy=env('CABIN_LAMP',cab['lamp']);lamp.color=(1.,.84,.66)
+   lo=b.data.objects.new('Dome lamp',lamp);s.collection.objects.link(lo);lo.location=(mid.x,mid.y,roof-.012)
+   print('CABIN dome lamp',lamp.energy,'W at',[round(v,3) for v in lo.location],'roof',round(roof-eye.z,3),'m above the eye',flush=True)
 
 if stop.get('ceiling'):
  # The classroom ceilings share their charcoal with the bench bodies. A stop can lift the ceiling
