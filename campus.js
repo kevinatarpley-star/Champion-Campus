@@ -1,4 +1,4 @@
-import {recoveryMaterials} from './recovery.js?v=f297ea93';
+import {recoveryMaterials} from './recovery.js?v=fc53017a';
 import {reflections} from './reflections.js?v=dd1558b8';
 import {shopFinish} from './shop-finish.js?v=566b0027';
 import * as T from './three.module.js';
