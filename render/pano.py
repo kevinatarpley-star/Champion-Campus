@@ -14,6 +14,7 @@
 #   python3 render/pano.py 4096 14 simulators
 #   python3 render/pano.py 4096 10 electronics
 #   python3 render/pano.py 4096 14 toolwall
+#   python3 render/pano.py 4096 18 stairs
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
 #
@@ -184,12 +185,19 @@ STOPS={
  # the right. It is the step after the Electronics wall and stands in the same courtyard, so it
  # takes the same settings as The Commons stop. 14 samples.
  'toolwall':dict(eye=(-15.7281,1.64,-7.8985),ahead=(-17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
- # Places with no picture in pano/ yet (see log/views.md). Stairs and elevator, the next stop of
- # the tour after the Tool wall: it stands in the Commons, so it takes the same settings as The
- # Commons stop. The main entrance and the bridge view were tried at 2048 wide with 6 samples:
- # the entrance waits for hills that hold up when the visitor turns round, and the bridge waits
- # for the grass and the boulevard buildings.
+ # Stairs and elevator, outdoors in the Commons under the walk's own sun: in the south-west corner,
+ # about 13 m from the glass elevator at the end of hall C, with the cherry in its round planter
+ # beside it and the end of hall B to the right. The stage and the pool are to the left and behind,
+ # and the simulators stand close on the right. It is the step after the Tool wall and stands in
+ # the same courtyard, so it takes the same settings as The Commons stop. 18 samples: a sample
+ # costs about 26 seconds here, less than at the other Commons stops.
  'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # Places with no picture in pano/ yet (see log/views.md). Driver's seat, the stop after the
+ # Training garage in the tour: in the seat of the car in Bay 01, so it takes the settings of the
+ # Training garage stop. The main entrance and the bridge view were tried at 2048 wide with 6
+ # samples: the entrance waits for hills that hold up when the visitor turns round, and the
+ # bridge waits for the grass and the boulevard buildings.
+ 'cockpit':dict(eye=(-20.662,1.157,-40.841),ahead=(-21.7399,1.157,-30.8993),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
