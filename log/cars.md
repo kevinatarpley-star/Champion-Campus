@@ -4,3 +4,8 @@
 - cars.js builds four car shapes in code (fastback, finned coupe, roadster, stepside pickup) through `api.car(parent,x,y,z,turn,variant,colour)`, each with a lighter far-away version that shares its vertex buffers. vehicle-surfaces.js holds paint, glass and chrome. helicopter.js is the helicopter on the headquarters roof. exhibits/ holds the V8 model.
 - The tests check every car part: complete triangles, valid indices, mapped texture coordinates. A visitor can sit in the gallery cars, so the cabin and the seat position matter.
 - The 355 parked cars on the boulevard are separate simple shapes in approach.js (the buildings lane).
+
+## 2026-12-25 16:30 · Finished furniture, plants and trees for every lane (exhibits/props)
+- Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
+- 23 finished pieces with photographed surfaces: sofas, armchairs, lounge chairs, chairs, tables, plants and seven trees. exhibits/props/props.json lists each with its size, author, source and licence. Furniture and plants: Poly Haven, CC0 1.0, by way of the npm package fitout-assets 1.2.0. Trees: shapes made with ez-tree 1.1.0 (MIT, licence file beside them) and its bark and leaf photographs.
+- A module stands one up with api.prop(parent,name,x,y,z,turn,scale,zone). At turn 0 a seat faces -z. No car goes back on the campus until it is accurate to the real one.
