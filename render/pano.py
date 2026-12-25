@@ -19,6 +19,7 @@
 #   python3 render/pano.py 4096 13 gallery
 #   python3 render/pano.py 4096 10 detail
 #   python3 render/pano.py 4096 12 cafe
+#   python3 render/pano.py 4096 18 billiards
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
@@ -263,12 +264,18 @@ STOPS={
  # and `lounge`, so the sofas and the stone floor look as they do at the Turntable close-up one
  # step before. 12 samples.
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
- # Places with no picture in pano/ yet (see log/views.md). Billiards is the stop after Pit Lane
- # Coffee: it stands on the paving beside the lounge, so it takes the settings of The Commons
- # stop and `lounge`. The main entrance and the bridge view were tried at 2048 wide with 6
- # samples: the entrance waits for hills that hold up when the visitor turns round, and the
- # bridge waits for the grass and the boulevard buildings.
+ # Billiards, the stop after Pit Lane Coffee and the last one in the Commons: outdoors under the
+ # walk's own sun, on the paving on the east side of the lounge, about two and a half metres from
+ # the near rail of the table. Ahead is the table under its rail of three pendants, with a canopy
+ # column right behind it, hall D behind that and the food truck a little to the right. An orange
+ # gallery car stands on its plinth a step to the left, and the lounge with the turntable car is
+ # behind on the right. It takes the settings of The Commons stop, and `lounge`, so the sofas and
+ # the stone floor look as they do at the two stops before. 18 samples, which took eleven and a
+ # half minutes for the left eye and a little over twelve for the right: take 16 next time.
  'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
+ # Places with no picture in pano/ yet (see log/views.md). The main entrance and the bridge view
+ # were tried at 2048 wide with 6 samples: the entrance waits for hills that hold up when the
+ # visitor turns round, and the bridge waits for the grass and the boulevard buildings.
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
