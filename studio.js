@@ -66,8 +66,17 @@ export function studio(renderer) {
    if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x040608,map:vehicle?footprint:radial,opacity:vehicle?Math.min(.98,opacity+.18):opacity,transparent:true,depthWrite:false}));
    const o=mesh(parent,plane,textures.get(key),x,y,z);o.rotation.x=-Math.PI/2;o.scale.set(w,d,1);return o
  }
+ // Finished pieces with photographed surfaces: furniture, plants and trees (exhibits/props/props.json
+ // lists them with their source and licence). A module says where a piece stands. The walk loads
+ // the pieces after its first frame (loadProps below), and the offline export writes the places down.
+ const placed=[];
+ function prop(parent,name,x,y,z,turn=0,scale=1,zone='commons'){
+   const g=new T.Group();g.name='Prop '+name;g.position.set(x,y,z);g.rotation.y=turn;g.scale.setScalar(scale);parent.add(g);
+   placed.push({name,zone,g});return g
+ }
  function batch(root=scene){
    root.updateWorldMatrix(true,true);
+   if(root===scene)for(const p of placed)p.at=p.g.matrixWorld.clone();
    const inv=root.matrixWorld.clone().invert(),groups=new Map(),dynamic=[];
    function collect(o){
      if(o!==root&&o.userData.dynamic){dynamic.push(o);return}
@@ -97,7 +106,52 @@ export function studio(renderer) {
    for(let d of dynamic)batch(d);
    for(let i=root.children.length-1;i>=0;i--){let e=root.children[i];if(e.isGroup&&!e.children.length&&!e.userData.dynamic)e.removeFromParent()}
  }
- return {T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch}
+ return {T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch,prop,placed,planted:[]}
+}
+
+// Loads the finished pieces, four kinds at a time, and stands every copy of a kind in one draw call for
+// each zone. A zone is only drawn while the visitor is near it. On a phone the pictures are halved.
+const ZONES={commons:[0,1.5,0,34],hq1:[0,9.8,-42.7,26],hq2:[0,14.5,-42.7,26],c1:[-42.7,9.8,0,26],c2:[0,9.8,42.7,26],c3:[42.7,9.8,0,26],grounds:[0,2,0,75]};
+export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>{}}={}){
+ const base='./exhibits/props/';
+ const answer=await fetch(base+'props.json');if(!answer.ok)throw Error('No list of pieces');
+ const list=await answer.json(),pictures=new Map();
+ async function picture(file,colour){
+   if(!pictures.has(file))pictures.set(file,(async()=>{
+     const blob=await (await fetch(base+file)).blob();let image=await createImageBitmap(blob,{premultiplyAlpha:'none'});
+     if(coarse&&image.width>512)image=await createImageBitmap(image,{resizeWidth:512,resizeHeight:512,premultiplyAlpha:'none'});
+     const t=new T.Texture(image);t.flipY=false;t.wrapS=t.wrapT=T.RepeatWrapping;t.anisotropy=4;if(colour)t.colorSpace=T.SRGBColorSpace;t.needsUpdate=true;return t
+   })());
+   return pictures.get(file)
+ }
+ const kinds=[...new Set(placed.map(p=>p.name))];
+ const worker=async()=>{for(let name;(name=kinds.shift());){
+   const spec=list[name];if(!spec)continue;
+   try{
+     const data=await (await fetch(base+(spec.bin||name+'.bin'))).arrayBuffer();
+     const fit=new T.Matrix4().makeScale(spec.half,spec.half,spec.half).setPosition(...spec.mid);
+     for(const part of spec.parts){
+       const geo=new T.BufferGeometry(),n=part.v;
+       geo.setAttribute('position',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int16Array(data,part.position,n*4),4),3,0,true));
+       geo.setAttribute('normal',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Int8Array(data,part.normal,n*4),4),3,0,true));
+       geo.setAttribute('uv',new T.BufferAttribute(new Float32Array(data,part.uv,n*2),2));
+       geo.setIndex(new T.BufferAttribute(part.wide?new Uint32Array(data,part.index,part.i):new Uint16Array(data,part.index,part.i),1));
+       const [map,normalMap,orm]=await Promise.all([part.color&&picture(part.color,true),!coarse&&part.bumps&&picture(part.bumps),part.orm&&picture(part.orm)]);
+       const m=new T.MeshStandardMaterial({map:map||null,normalMap:normalMap||null,roughnessMap:orm||null,metalnessMap:orm||null,roughness:part.rough??1,metalness:part.metal??(orm?1:0),side:part.both?T.DoubleSide:T.FrontSide,alphaTest:part.cut||0});
+       m.name='Prop '+name;
+       const byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
+       for(const [zone,all] of byZone){
+         const o=new T.InstancedMesh(geo,m,all.length);all.forEach((at,i)=>o.setMatrixAt(i,new T.Matrix4().multiplyMatrices(at,fit)));
+         o.name='Prop '+name+' '+zone;o.castShadow=!coarse;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.visible=false;scene.add(o);sets.push({o,zone})
+       }
+     }
+     refresh()
+   }catch(e){/* A piece that cannot be fetched is left out. */}
+ }};
+ await Promise.all([worker(),worker(),worker(),worker()]);return sets
+}
+export function nearProps(sets,{x,y,z}){
+ for(const {o,zone} of sets){const [a,b,c,r]=ZONES[zone];o.visible=Math.hypot(x-a,(y-b)*1.6,z-c)<r+(zone==='commons'||zone==='grounds'?62:26)}
 }
 
 // A batch may span the whole site. For a single camera without shadow passes,

@@ -40,13 +40,16 @@ async function main(){
  const lap=.965,length=curve.getLength(),f=curve.getTangentAt(lap);
  const pace=new T.Group();scene.add(pace);pace.position.copy(curve.getPointAt(lap));
  pace.rotation.y=Math.atan2(f.x,f.z);
- const racer=api.car(pace,0,0,0,0,2,0xae1123);
- racer.name='Pace car '+racer.name;
  const eye=curve.getPointAt((lap+1-7.75/length)%1),aim=curve.getPointAt((lap+6.6/length)%1);
  eye.y+=3.07;aim.y+=.88;
  console.log('Race start, Three.js coordinates',{position:pace.position.toArray(),eye:eye.toArray(),aim:aim.toArray(),forward:f.toArray()});
  scene.updateMatrixWorld(true);
  console.log('Built',lifts.length,'bays and',cars.size,'cars');
+ // Finished pieces and trees are not in the scene file: render/pano.py stands them up itself, from
+ // exhibits/props, at the places written here.
+ const list=api.placed.map(({name,zone,g})=>({name,zone,at:g.matrixWorld.toArray()}));
+ fs.writeFileSync(path.join(out,'props.json'),JSON.stringify({props:list,trees:api.planted}));
+ console.log('Pieces',list.length,'trees',api.planted.length);
  // These stone surfaces share a browser material with the gallery plinths.
  // Split the lounge and treads for the offline renderer. Only give them a
  // fallback planar UV if the original material does not already have a map.

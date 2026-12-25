@@ -3,7 +3,7 @@ import {reflections} from './reflections.js?v=dd1558b8';
 import {shopFinish} from './shop-finish.js?v=566b0027';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=aaa56f57';
-import {studio,cameraBatches} from './studio.js?v=0689c162';
+import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=0689c162';
 import {environment} from './atmosphere.js?v=91998f7c';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=f24c22f3';
@@ -14,7 +14,6 @@ import {buildPlaza} from './plaza.js?v=34725431';
 import {buildStairs} from './stairs.js?v=6d3272f5';
 import {buildFacades} from './facades.js?v=917ca7ce';
 import {buildGarages} from './garages.js?v=4a08c72f';
-import {buildEngine} from './engine.js?v=342d3329';
 import {buildHQ} from './headquarters.js?v=ad91fd52';
 import {buildAcademy,subjects} from './academy.js?v=01de647b';
 import {buildPavilion,lightWater} from './pavilion.js?v=5816d495';
@@ -26,14 +25,18 @@ const graphics=typeof window.location?.search==='string'?new URLSearchParams(win
 const requestLight=graphics==='light',requestFull=graphics==='full';
 const renderer=new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:'high-performance',alpha:false});
 renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
-renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
+// AgX holds colour back in bright light the way film does, so paint, grass and sky do not turn into
+// flat bright fills. On its own it is flat, so a print curve follows: deeper shadows, a little colour back.
+T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+ 'vec3 CustomToneMapping( vec3 color ) { vec3 c=pow(max(AgXToneMapping(color),vec3(0.)),vec3(1.42))*1.16; return clamp(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.14),0.,1.); }');
+renderer.toneMapping=T.CustomToneMapping;renderer.toneMappingExposure=1.5;
 const api=studio(renderer),{scene,solids}=api;
 // Motion: a module adds api.animate.push((seconds,dt,eye)=>moved). Return false when nothing moved.
 api.animate=[];
 const pi=Math.PI,tau=pi*2,camera=new T.PerspectiveCamera(63,1,.095,2700);
 const keys=new Set(),stick={x:0,y:0},look={id:null};
 let mode='walk',yaw=0,pitch=.074,spawn=new T.Vector3(0,1.64,9.68),zoom=1,orbit=.31,elevation=.96,dir=$('directory'),action=null,target=null,playing=!reduced,changed=true;
-let lap=0,speed=17,lapPaused=false,remaining=0,rideView='chase';
+let lap=0,speed=17,lapPaused=false,remaining=0,rideView='driver';
 const garageNames=['Service & Repair','Diagnostics','Performance','Restoration'];
 let pixelBudget=coarse?1200000:2500000;
 const progress=()=>{changed=true;renderer.shadowMap.needsUpdate=true};
@@ -51,7 +54,6 @@ const {hero,exhibits}=buildCommons(api);hangout(api);
 // Food truck, racing simulators, electronics and tools ring the Commons.
 const plaza=buildPlaza(api);
 await step(.48,'Setting up the training bays…');
-const engine=buildEngine(api,progress);
 const lifts=buildGarages(api);
 const hq=buildHQ(api);
 // Levels 1-3 are the headquarters. Levels 4-6 are the classroom floors over halls B, C and D.
@@ -61,16 +63,17 @@ const stairs=buildStairs(api,academy);
 // Raised walking surfaces: the bridge ramps and the classroom stairs.
 function surfaceAt(x,z){const a=approach.surface(x,z);return a!==null?a:stairs.surface(x,z)}
 let level=0,ride=null;
+const propSets=[];
 const terrace=buildPavilion(api),poolTime={value:0};
 await step(.65,'Finishing the circuit…');
 const plant=buildLandscape(api)||{};
-const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);
-api.car(paceCar,0,0,0,0,2,0xae1123);api.shadow(paceCar,0,0,3.5,6.35,.85,.015);paceCar.visible=false;
+// The lap is ridden from a driver's eye height. This marks the place on the track; no car is shown.
+const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);paceCar.visible=false;
 // Separate halls are culled independently, including their distant small hardware.
 for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
 const workLight={value:0};
 const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
-lightWater(terrace,poolTime);
+lightWater(terrace,poolTime,api.sun);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
 // Roofs, outer walls and wayfinding signs of the classroom buildings.
@@ -251,7 +254,6 @@ function toClass(i,room=0){
 }
 function groundFloor(){level>3?toGarage(level-3):front()}
 function toGarage(i){if(i===2)return go(11.68,25.12,pi,.133);let a=i*pi/2;go(-Math.sin(a)*25,-Math.cos(a)*25,-a,.133)}
-function v8(){go(3.18,-9.02,0,-.247)}
 function bridge(){go(...approach.bridge)}
 function bridgeView(){go(...approach.bridgeView)}
 // The elevator carries the visitor in its cab. Looking around stays free during the ride.
@@ -266,7 +268,7 @@ function stairsView(){const [x,z]=stairs.foot(2);go(x+14.1,z-8.7,-2.3,.22)}
 function entrance(){const [x,z,a,t]=approach.entrance;go(x,z,camera.aspect<1?-.36:a,t)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.5;elevation=.74;zoom=1.8}
-function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='chase';paceCar.visible=true}
+function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='driver'}
 function adjustDoor(){
  if(mode!=='walk'||!threshold||level)return;
  const door=threshold.door;
@@ -297,12 +299,6 @@ function location(){
    setAction(levelNames[next],()=>toFloor(next));return
  }
  let x=spawn.x,z=spawn.z,r=Math.hypot(x,z),g=Math.abs(z)>Math.abs(x)?(z<0?0:2):(x<0?1:3),axis=Math.max(Math.abs(x),Math.abs(z)),cross=Math.min(Math.abs(x),Math.abs(z));
- if(engine.distance(x,z)<2.28){
-   target=parked=null;$('walk').hidden=true;place('The Commons','V8 exhibit');
-   if(engine.failed)setAction('Reload engine',()=>{engine.ensure();changed=true});
-   else setAction('Rotate engine',engine.turn);
-   return
- }
  if(ride){target=parked=null;$('walk').hidden=true;place(subjects[ride.i],'Elevator');setAction('',null);return}
  const lift=stairs.call(x,z,spawn.y-1.64),step=stairs.surface(x,z)!==null?stairs.on(x,z):null;
  if(lift||step){
@@ -338,10 +334,12 @@ function location(){
  if(nearest){
    let n=nearest.number,up=!!nearest.up;
    place(garageNames[g],'Bay '+String(n).padStart(2,'0'));
-   setAction((up?'Lower':'Raise')+' lift '+String(n).padStart(2,'0'),()=>{nearest.up=!nearest.up;changed=true});
+   // A bay without a lift offers the way to the next one.
+   if(nearest.fitted===false)setAction('Bay '+String(n%32+1).padStart(2,'0'),()=>toBay(n%32+1));
+   else setAction((up?'Lower':'Raise')+' lift '+String(n).padStart(2,'0'),()=>{nearest.up=!nearest.up;changed=true});
  }else if(r<9.85){
    place('Champion University','The Commons');
-   setAction(playing?'Pause turntable':'Spin turntable',()=>{playing=!playing;changed=true});
+   if(exhibits.some(e=>e.hero))setAction(playing?'Pause turntable':'Spin turntable',()=>{playing=!playing;changed=true});else setAction('',null);
  }else if(Math.hypot(x+13.29,z-3.47)<3.9){place('The Commons','Pit Lane Coffee');setAction('',null)
  }else if(Math.hypot(x-12.84,z+3.5)<3.5){place('The Commons','Billiards');setAction('',null)
  }else if(z< -12&&z> -31.8&&Math.abs(x)<11){
@@ -353,7 +351,7 @@ function location(){
  }else if(axis>24.5&&axis<=54&&cross<24){
    place('Garage '+ 'ABCD'[g],garageNames[g]);
    if(g&&axis<31.2)setAction(subjects[g]+' · upstairs',()=>toClass(g));
-   else setAction('Visit a lift',()=>toBay([4,10,19,28][g]))
+   else setAction('Visit a bay',()=>toBay([4,10,19,28][g]))
  }else if(axis>54){
    place('Champion University','Champion Circuit');setAction('Ride a lap',drive)
  }else{
@@ -388,7 +386,7 @@ function project(){
    place('Champion Circuit',remaining===0?'Lap complete':Math.round((1-remaining)*length)+' / '+Math.round(length)+' m');
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
- engine.update(camera.position);
+ nearProps(propSets,camera.position);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
 }
@@ -431,7 +429,7 @@ $('map').onclick=directory;
 for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
  ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
  ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Ride a lap',drive],
- ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],['','Bay doors',()=>go(-21,-31.23,0,.148)],
+ ['','Pool terrace',pool],['','Stage',stage],['','Bay doors',()=>go(-21,-31.23,0,.148)],
  ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
  ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
@@ -519,7 +517,7 @@ function frame(now){
   if(!reduced&&!compact&&!simpleMaterials&&mode==='walk'&&Math.abs(spawn.x)<14&&spawn.z>11&&spawn.z<31){
     poolTime.value=now*.001;if(now-lastRender>49)changed=true
   }
-  if(playing&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
+  if(playing&&exhibits.some(e=>e.hero)&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   // Moving pieces are drawn at 30 pictures a second at most, 15 on phones.
   if(api.animate.length&&!reduced){let moved=false;for(const f of api.animate)if(f(now*.001,dt,spawn)!==false)moved=true;if(moved&&now-lastRender>(compact?66:33))changed=true}
   if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
@@ -535,7 +533,6 @@ if(requestLight)recoverGraphics();
 export const firstStop=$('entry').dataset?.view || 'commons';
 // A report link can ask for one exact place. entry.js passes it in data-see.
 if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
-if(firstStop==='v8')await Promise.race([engine.ensure(),new Promise(r=>setTimeout(r,4500))]);
 const drawStarted=performance.now();
 progress();project();renderer.render(scene,camera);changed=false;
 // Wait for the first complete frame before revealing the canvas.
@@ -560,10 +557,11 @@ $('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
 setTimeout(hideHint,6200);
 requestAnimationFrame(frame);
+// The finished furniture, plants and trees follow the first frame, one kind at a time.
+export const furnished=typeof fetch==='function'&&typeof createImageBitmap==='function'?loadProps(api,propSets,{coarse,refresh:progress}).catch(()=>{}):null;
 
 export function openStop(key){
  switch(key){
-   case 'v8':v8();break;
    case 'headquarters':front();break;
    case 'dvi':toClass(1,2);break;
    case 'advisor':toClass(2);break;
