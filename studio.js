@@ -171,6 +171,10 @@ export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>
        const [map,normalMap,orm]=await Promise.all([part.color&&picture(part.color,true),!coarse&&part.bumps&&picture(part.bumps),part.orm&&picture(part.orm)]);
        const m=new T.MeshStandardMaterial({map:map||null,normalMap:normalMap||null,roughnessMap:orm||null,metalnessMap:orm||null,roughness:part.rough??1,metalness:part.metal??(orm?1:0),side:part.both?T.DoubleSide:T.FrontSide,alphaTest:part.cut||0});
        m.name='Prop '+name;
+       // Small copies of a leaf picture lose their edges, so far crowns thinned out to bare sticks.
+       // Leaf cover is given back in step with how far the picture has been shrunk.
+       if(part.cut)m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',
+         '#ifdef USE_MAP\n{vec2 px=vMapUv*vec2(textureSize(map,0)),a=dFdx(px),b=dFdy(px);diffuseColor.a*=1.+.32*max(0.,.5*log2(max(max(dot(a,a),dot(b,b)),1e-6)));}\n#endif\n#include <alphatest_fragment>')};
        const twin=light(geo,data,part),byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
        for(const [zone,all] of byZone)sets.push(stand(T,scene,{name,zone,geo,twin,m,fit,all,half:spec.half,open:zone==='commons'||zone==='grounds',coarse}))
      }

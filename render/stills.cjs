@@ -34,7 +34,8 @@ function playwright(){
   for(const stop of list){
     await page.evaluate(async stop=>{
       const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\w+$/.test(n));
-      (await import(src)).openStop(stop)
+      // The finished furniture and the trees arrive after the first frame. A picture waits for all of them.
+      const m=await import(src);await m.furnished;m.openStop(stop)
     },stop);
     await page.waitForTimeout(stop==='v8'?6000:2600);
     const shot=await page.screenshot({type:'jpeg',quality:86});

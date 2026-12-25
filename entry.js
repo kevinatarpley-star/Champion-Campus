@@ -2,7 +2,7 @@
 // Look-around views are listed in around.js.
 import {around} from './around.js?v=558b165e';
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
-const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['gallery','Courtyard garden'],['detail','The lounge'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['strip','Drag strip'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['gallery','Courtyard garden'],['detail','The lounge'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
 let page=0,touchStart,app,busy=false,failed=false;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -120,10 +120,10 @@ async function launch(){
    if(!loaded){
      // Keep the lightweight still tour independent. Only fetch the engine and
      // model code once the visitor actually asks to walk.
-     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=419e6e84','garages.js?v=aa2a706e','headquarters.js?v=8196f0d4','academy.js?v=1fe40209','approach.js?v=df4d8c31','plaza.js?v=73de9903','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=8e09a21f']){
+     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=cf5ee872','garages.js?v=aa2a706e','headquarters.js?v=8196f0d4','academy.js?v=1fe40209','approach.js?v=df4d8c31','plaza.js?v=73de9903','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=8e09a21f']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=fe9c01ab');
+     app=await import('./campus.js?v=0c6e6b5f');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;

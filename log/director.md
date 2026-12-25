@@ -35,3 +35,8 @@
 - It stands on the page header, the loading screen, the browser tab and home screen icon, the stage screen, the lectern, the headquarters wall screens and the two entrance pillars. The three red stripes and the CU mark are gone from all of them.
 - Checked in pictures at 1240 x 804, 440 x 894 and 844 x 390 with touch: nothing covers it and it covers no button or name.
 - FOR THE VIEWS LANE, first after the HOLD ends: pano/pool.jpg still shows the old striped stage screen and the CU lectern, and views/pool.jpg is its first frame. Make that stop again with the Tool wall.
+
+## 2026-12-25 18:20 · The drag strip is a tour stop, far trees keep their leaves, and tour pictures wait for the trees
+- Done live with Kev. campus.js, entry.js: the stop `strip`, its place on the map list and the walk to it (details in log/grounds.md). render/logic.cjs tests the stop, the walls, the walk in and the hills round it.
+- studio.js: a finished tree far away lost its leaf cover as the leaf picture shrank and stood as bare sticks from the air. Cover is now given back in step with the shrinking.
+- render/stills.cjs took its pictures before the finished pieces had loaded. It now waits. campus, entrance, bridge, strip and track are new.

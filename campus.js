@@ -3,12 +3,13 @@ import {reflections} from './reflections.js?v=dd1558b8';
 import {shopFinish} from './shop-finish.js?v=566b0027';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=a547bfb2';
-import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=419e6e84';
+import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=cf5ee872';
 import {environment} from './atmosphere.js?v=91998f7c';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=4f13a4a5';
 import {buildLandscape} from './landscape.js?v=5d330e97';
 import {buildApproach} from './approach.js?v=df4d8c31';
+import {buildStrip} from './track-strip.js?v=3418bd28';
 import {buildCommons} from './commons.js?v=589d4e1b';
 import {buildPlaza} from './plaza.js?v=73de9903';
 import {buildStairs} from './stairs.js?v=6d3272f5';
@@ -61,7 +62,7 @@ const academy=buildAcademy(api);
 // A stair and a glass elevator at each classroom building.
 const stairs=buildStairs(api,academy);
 // Raised walking surfaces: the bridge ramps and the classroom stairs.
-function surfaceAt(x,z){const a=approach.surface(x,z);return a!==null?a:stairs.surface(x,z)}
+function surfaceAt(x,z){const a=approach.surface(x,z);if(a!==null)return a;const b=strip.surface(x,z);return b!==null?b:stairs.surface(x,z)}
 let level=0,ride=null;
 const propSets=[];
 const terrace=buildPavilion(api),poolTime={value:0};
@@ -77,6 +78,8 @@ const mapsReady=Promise.all([api.crestReady,shopFinish(api,()=>{changed=true}),r
 lightWater(terrace,poolTime,api.sun);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
+// The drag strip lies west of the circuit, reached from the boulevard and the west parking field.
+const strip=buildStrip(api,plant);
 // Roofs, outer walls and wayfinding signs of the classroom buildings.
 const facades=buildFacades(api,academy,{plant,stairs,approach});
 api.batch();
@@ -266,6 +269,8 @@ function rideElevator(i,up){
 }
 function stairsView(){const [x,z]=stairs.foot(2);go(x+14.1,z-8.7,-2.3,.22)}
 // On a tall phone screen, turn to bring one lettered wall and the tower into view together.
+function toStrip(){go(...strip.view)}
+function toFinish(){go(...strip.finish)}
 function entrance(){const [x,z,a,t]=approach.entrance;go(x,z,camera.aspect<1?-.36:a,t)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.5;elevation=.74;zoom=1.8}
@@ -312,6 +317,12 @@ function location(){
  if(road){
    target=parked=null;$('walk').hidden=true;place('Champion University',road);
    if(z>150)setAction('Bridge over the race track',bridge);else setAction('Main entrance',entrance);
+   return
+ }
+ const run=strip.name(x,z);
+ if(run){
+   target=parked=null;$('walk').hidden=true;place('Champion University',run);
+   if(z>300)setAction('Finish line',toFinish);else setAction('Start line',toStrip);
    return
  }
  if(Math.abs(x-27)<14&&z>74&&z<88){
@@ -429,7 +440,7 @@ function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
 for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
  ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
- ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Ride a lap',drive],
+ ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Drag strip',toStrip],['','Ride a lap',drive],
  ['','Pool terrace',pool],['','Stage',stage],['','Bay doors',()=>go(-21,-31.23,0,.148)],
  ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
@@ -580,6 +591,7 @@ export function openStop(key){
    case 'simulators':go(...plaza.spots[3].view);break;
    case 'stairs':stairsView();break;
    case 'bridge':bridgeView();break;
+   case 'strip':toStrip();break;
    case 'cockpit':
      if(seatAvailable(lifts[0]))go(-18.92,-34.05,-.298,.016);
      else go(2.9,3.8,-.652,-.11);

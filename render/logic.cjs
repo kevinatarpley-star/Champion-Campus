@@ -249,6 +249,17 @@ keys.clear();
 go(0,71,0,0);tick(1);assert(Math.abs(spawn.y-(1.64+6*42/80))<1e-9&&$('place').textContent==='Bridge ramp','height halfway up the ramp');
 assert(!walkable(0,64)&&!walkable(0,78),'no stepping off the side of the ramp');
 go(0,62,0,0);tick(1);assert(spawn.y===1.64&&walkable(0,62)&&!walkable(0,67),'no climbing the ramp wall');
+// The drag strip: the stop, the walls, the walk in from the boulevard, and hills that stay clear of it.
+openStop('strip');tick(1);
+assert(spawn.y===1.64&&walkable(spawn.x,spawn.z)&&$('place').textContent==='Drag strip'&&$('interact').textContent==='Finish line','drag strip stop '+$('place').textContent);
+assert(!walkable(-149.35,300)&&!walkable(-130.65,300)&&walkable(-140,380)&&walkable(-134,300),'drag strip walls');
+action();tick(1);assert(walkable(spawn.x,spawn.z)&&spawn.z<220&&$('interact').textContent==='Start line','finish line');
+for(const [x,z] of [[34,293],[20,293],[0,293],[-12,293],[-50,293],[-91,303],[-100,303],[-100,350],[-100,408],[-125,408],[-140,400],[-140,374]])assert(walkable(x,z),'the walk to the drag strip is open at '+x+','+z);
+{
+ let near=0,seen=0;scene.traverse(o=>{if(o.isMesh&&o.material?.name==='Wooded hills'){const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++){seen++;const x=p.getX(i),z=p.getZ(i);if(p.getY(i)>.5&&x>-158&&x<-100&&z>-112&&z<408)near++}}});
+ assert(seen&&!near,'the hills stand clear of the drag strip. landscape.js must keep the extra valley floor on the west side ('+near+')')
+}
+console.log('Drag strip: stop, walls, finish line, the walk in and the hills round it passed');
 sky();tick(1);assert(zoom===1.8&&camera.near===3&&camera.position.z>300,'overview takes in the whole campus');
 commons();tick(1);assert(camera.near===.095,'near plane restored on the ground');
 console.log('Bridge, ramps, boulevard, main entrance and wide overview passed');
