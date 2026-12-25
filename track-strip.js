@@ -257,7 +257,7 @@ export function buildStrip(api,plant={}){
    const rows=[];
    for(let k=0;k<17;k++)rows.push([CX-HALF-13.5-rnd()*4.5,Z(-34+k*24+rnd()*9),1+.55*rnd()]);
    for(let k=0;k<6;k++)rows.push([FX+15+rnd()*7,Z(84+k*17+rnd()*6),.95+.5*rnd()]);
-   rows.forEach(([x,z,s],i)=>{prop(root,i%5===2?'ash':i%2?'pine':'pine-2',x,-.05,z,rnd()*6.283,s,'grounds');shadow(root,x+1.4*s,z+.9*s,6.4*s,5.2*s,.5,.02);block(root,x,z,.8,.8)})
+   rows.forEach(([x,z,s],i)=>{prop(root,i%5===2?'ash':i%2?'pine':'pine-2',x,-.05,z,rnd()*6.283,s,'strip');shadow(root,x+1.4*s,z+.9*s,6.4*s,5.2*s,.5,.02);block(root,x,z,.8,.8)})
  }
  // The way in: a road from the west parking field, round behind the stands, to the staging lanes.
  const W=x=>x-CX;
