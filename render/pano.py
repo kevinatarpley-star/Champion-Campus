@@ -10,7 +10,7 @@
 #   python3 render/pano.py 4096 15 pool
 #   python3 render/pano.py 4096 40 roof
 #   python3 render/pano.py 4096 18 office
-#   python3 render/pano.py 4096 14 commons
+#   python3 render/pano.py 4096 10 commons
 #   python3 render/pano.py 4096 14 simulators
 #   python3 render/pano.py 4096 10 electronics
 #   python3 render/pano.py 4096 14 toolwall
@@ -158,6 +158,9 @@ def pos(x,y,z): return Vector((x,-z,y))
 # For the sunken lounge of the Commons: lounge (cushion, a tint for the ribbed leather cushions, by
 # colour; floor, a lift for its dark stone floor; and if wanted shine, how rough that floor is where
 # it is most and least polished), so the sofas read as cognac leather and the floor as honed slate.
+# For the paving under the dome of the Commons: paving (how far apart in tone two slabs may be, how
+# dark the dirt beside the joints is and how much smoother the stone is where people walk), so the
+# floor reads as laid, walked-on stone and not as one picture repeated.
 # For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
 # which lays a clear surface that mirrors over the pool's painted floor.
 # For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
@@ -210,8 +213,11 @@ STOPS={
  # The Commons, outdoors under the dome and the walk's own sun: a few steps from the lounge, looking
  # across it and the turntable car to Headquarters. All four halls show from here, so their bays
  # are lit by their own lamps, as at Headquarters, and the pool behind the visitor mirrors the
- # stage. The sun falls through the dome and lays the shadows of its ribs on the paving. 14 samples.
- 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # stage. The sun falls through the dome and lays the shadows of its ribs on the paving. It takes
+ # `lounge` with the numbers of the Turntable close-up, because the lounge lies right in front of
+ # the visitor, and `paving`, so the slabs round the lounge read as laid, walked-on stone. With
+ # `lounge` a sample costs 65 to 68 seconds at 4096 wide: 10 samples, about eleven minutes an eye.
+ 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14)),
  # Racing simulators, outdoors in the Commons under the walk's own sun: on the west side under the
  # canopy ring, about 10 m from the three simulators. The pool, the loungers and the stage are to
  # the left and hall B with its lit bays is to the right. It is the step after the Food truck and
@@ -697,6 +703,58 @@ if stop.get('roofing'):
   o.data.materials.append(deck)
   for p in faces:p.material_index=len(o.data.materials)-1
   print('ROOFING',o.name,len(faces),'faces are a concrete deck with joints every',bx,'by',bz,'m from',round(cx,2),round(cy,2),flush=True)
+
+if stop.get('paving'):
+ # The paving under the dome of the Commons is one speckled picture, repeated: every slab the same
+ # tone and the same shine, clean to the edge. Under traced light that is the first thing to give
+ # a picture from the Commons away. Its joints are known (commons.js): 56 dark strips that run out
+ # from the middle and six steel rings. `paving` gives three numbers: how far apart in tone two
+ # slabs may be, how dark the dirt along the joints is, and how much smoother the stone is where
+ # people walk. Each slab then gets its own shade, soft clouds lie across the whole floor, dirt
+ # gathers unevenly beside the strips and the rings, a few dried water marks stay, and the walked
+ # band round the lounge and some loose paths across the floor are a little paler and more polished.
+ shade,grime,wear=stop['paving'];tau=2*math.pi;rings=(9.55,11.,12.5,14.,15.5,16.88)
+ for m in b.data.materials:
+  if not m.use_nodes or not m.name.startswith('Terrazzo'):continue
+  nt=m.node_tree;bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
+  if bs is None or not bs.inputs['Base Color'].is_linked:continue
+  def put(n,k,v):
+   if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
+   else:n.inputs[k].default_value=v
+  def calc(kind,one,two=0.):
+   n=nt.nodes.new('ShaderNodeMath');n.operation=kind;put(n,0,one);put(n,1,two);return n.outputs[0]
+  def span(value,a,c,lo,hi,smooth=False):
+   n=nt.nodes.new('ShaderNodeMapRange')
+   if smooth:n.interpolation_type='SMOOTHSTEP'
+   for k,v in (('Value',value),('From Min',a),('From Max',c),('To Min',lo),('To Max',hi)):put(n,k,v)
+   return n.outputs[0]
+  def cloud(scale,detail,rough,shift=(0.,0.,0.)):
+   n=nt.nodes.new('ShaderNodeTexNoise');put(n,'Scale',scale);put(n,'Detail',detail);put(n,'Roughness',rough)
+   move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';nt.links.new(where.outputs['Position'],move.inputs[0]);move.inputs[1].default_value=shift
+   nt.links.new(move.outputs[0],n.inputs['Vector']);return n.outputs[0]
+  where=nt.nodes.new('ShaderNodeNewGeometry');xyz=nt.nodes.new('ShaderNodeSeparateXYZ');nt.links.new(where.outputs['Position'],xyz.inputs[0])
+  X,Y=xyz.outputs['X'],xyz.outputs['Y'];r=calc('SQRT',calc('ADD',calc('MULTIPLY',X,X),calc('MULTIPLY',Y,Y)))
+  # Metres to the nearest strip and to the nearest ring, and which slab this is.
+  u=calc('DIVIDE',calc('ARCTAN2',Y,X),tau/56);across=calc('MULTIPLY',calc('ABSOLUTE',calc('SUBTRACT',u,calc('ROUND',u))),calc('MULTIPLY',r,tau/56))
+  along=None;band=0.
+  for ri in rings:
+   d=calc('ABSOLUTE',calc('SUBTRACT',r,ri));along=d if along is None else calc('MINIMUM',along,d);band=calc('ADD',band,calc('GREATER_THAN',r,ri))
+  near=calc('MINIMUM',across,along)
+  slab=nt.nodes.new('ShaderNodeCombineXYZ');put(slab,0,calc('FLOOR',u));put(slab,1,band)
+  pour=nt.nodes.new('ShaderNodeTexWhiteNoise');pour.noise_dimensions='3D';nt.links.new(slab.outputs[0],pour.inputs['Vector'])
+  wide=span(cloud(1.1,3.,.55,(7.,31.,2.)),.3,.7,.025,.14);patchy=span(cloud(3.3,3.,.6,(23.,3.,8.)),.32,.66,.25,1.,True)
+  dirt=calc('MULTIPLY',span(near,0.,wide,1.,0.,True),patchy)
+  mid=cloud(1.5,3.,.5,(19.,7.,3.));mark=span(cloud(.5,3.,.6,(37.,11.,5.)),.62,.72,0.,1.,True)
+  walked=calc('MINIMUM',calc('ADD',span(r,8.3,11.6,.8,0.,True),span(cloud(.17,2.,.5,(3.,47.,1.)),.48,.66,0.,.8,True)),1.)
+  tone=calc('MULTIPLY',span(pour.outputs['Value'],0.,1.,1.-shade,1.+shade),span(cloud(.2,4.,.55),.32,.68,.93,1.07))
+  tone=calc('MULTIPLY',tone,span(mid,.3,.7,.965,1.035))
+  tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',dirt,grime)));tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',mark,.07)))
+  tone=calc('MULTIPLY',tone,calc('ADD',.985,calc('MULTIPLY',walked,.045)))
+  paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';nt.links.new(bs.inputs['Base Color'].links[0].from_socket,paint.inputs[0]);nt.links.new(tone,paint.inputs['Scale'])
+  nt.links.new(paint.outputs[0],bs.inputs['Base Color'])
+  rough=calc('ADD',calc('SUBTRACT',calc('SUBTRACT',span(mid,.3,.7,.42,.56),calc('MULTIPLY',walked,wear)),calc('MULTIPLY',mark,.07)),calc('MULTIPLY',dirt,.18))
+  nt.links.new(rough,bs.inputs['Roughness'])
+  print('PAVING',m.name,'slabs',shade,'apart, dirt',grime,'along 56 strips and',len(rings),'rings, walked stone smoother by',wear,flush=True)
 
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
