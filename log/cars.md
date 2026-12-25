@@ -9,3 +9,7 @@
 - Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
 - 23 finished pieces with photographed surfaces: sofas, armchairs, lounge chairs, chairs, tables, plants and seven trees. exhibits/props/props.json lists each with its size, author, source and licence. Furniture and plants: Poly Haven, CC0 1.0, by way of the npm package fitout-assets 1.2.0. Trees: shapes made with ez-tree 1.1.0 (MIT, licence file beside them) and its bark and leaf photographs.
 - A module stands one up with api.prop(parent,name,x,y,z,turn,scale,zone). At turn 0 a seat faces -z. No car goes back on the campus until it is accurate to the real one.
+
+## 2026-12-25 16:55 · A lighter twin of every piece for when it stands far away
+- Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
+- Every .bin in exhibits/props now ends with a short index list per part ("far" in props.json): about a quarter of the triangles over the same points. Trees keep every third leaf, grown 1.62 times when the walk loads them.
