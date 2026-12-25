@@ -1,7 +1,7 @@
 // Four radial training halls. Local +Z points toward the commons. Units are meters.
 import {doorShop} from './doors.js?v=32cbc02f';
 export function buildGarages(api) {
-  const {T,scene,box,cyl,label,mat,block,shadow,car}=api;
+  const {T,scene,box,cyl,label,mat,block,shadow}=api;
   const buildDoors=doorShop(api);
   const result = [], pi = Math.PI;
   // Classroom floors or the headquarters sit on a flat deck above every hall.
@@ -60,23 +60,6 @@ export function buildGarages(api) {
     ctx.fillStyle='#484f54';ctx.fillRect(0,0,1,h);ctx.fillRect(0,0,w,1);
     ctx.fillStyle='#afb5b9';ctx.fillRect(1,1,1,h);ctx.fillRect(1,1,w,1);
   });
-  const scope=new T.MeshBasicMaterial({map:canvasMap(512,276,(ctx,w,h)=>{
-    ctx.fillStyle='#0a1929';ctx.fillRect(0,0,w,h);
-    ctx.fillStyle='#253a49';ctx.fillRect(0,0,w,40);
-    ctx.font='bold 17px sans-serif';ctx.fillStyle='white';ctx.fillText('CHAMPION   /   DIAGNOSTICS',16,26);
-    ctx.fillStyle='#5fc0ae';ctx.fillRect(468,15,24,10);
-    ctx.fillStyle='#233747';
-    for(let i=20;i<w;i+=26)ctx.fillRect(i,58,1,200);
-    for(let i=60;i<h;i+=25)ctx.fillRect(20,i,470,1);
-    for(let i=0;i<2;i++){
-      ctx.beginPath();ctx.lineWidth=3;ctx.strokeStyle=i?'#ffbd78':'#77d9cc';
-      for(let x=21;x<490;x++){
-        let y= i ? ((x+38)%82<37?190:240) : 108+31*Math.sin(x*.077)*(.6+rand()*.45);
-        ctx.lineTo(x,y);
-      }
-      ctx.stroke();
-    }
-  })});
   const surfaces=new Map();
   function finish(src,u,v,rough) {
     const key=src.id+'-'+u+'-'+v;
@@ -110,46 +93,6 @@ export function buildGarages(api) {
   function print(w,h,draw){
     return new T.MeshStandardMaterial({map:canvasMap(w,h,draw),metalness:.13,roughness:.44});
   }
-  const coated=(a,b,c)=>print(256,256,(ctx,w,h)=>{
-    const g=ctx.createLinearGradient(0,0,w,0);
-    [[0,b],[.02,c],[.057,a],[.68,a],[.956,b],[.978,c],[1,b]].forEach(([x,col])=>g.addColorStop(x,col));
-    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
-    for(let i=0;i<54;i++){
-      ctx.fillStyle=i%3?'#35171d59':'#ded1b665';
-      ctx.fillRect((i%2?3:252)+8*(rand()-.5),rand()*h,.9+rand()*3,rand()*2);
-    }
-    grit(ctx,w,h,14,.008);
-  });
-  const enamelSkin=coated('#cc1524','#881420','#e84145');
-  const darkSkin=coated('#313e47','#17232a','#4a5965');
-  const pegboard=print(512,192,(ctx,w,h)=>{
-    const g=ctx.createLinearGradient(0,0,0,h);
-    [[0,'#495562'],[.27,'#252e35'],[1,'#10181c']].forEach(([x,col])=>g.addColorStop(x,col));
-    ctx.fillStyle=g;ctx.fillRect(0,0,w,h);
-    for(let j=4;j<h;j+=7)for(let i=4;i<w;i+=7){
-      ctx.fillStyle='#798187';ctx.fillRect(i,j+1,2,2);ctx.fillStyle='#070e13';ctx.fillRect(i,j,2,2);
-    }
-  });
-  const branding=print(128,512,(c,w,h)=>{
-    c.fillStyle='#101b25';c.fillRect(0,0,w,h);c.translate(0,h);c.rotate(-pi/2);
-    c.fillStyle='#ef2a36';c.fillRect(0,1,h,6);
-    c.fillStyle='white';c.font='italic 900 81px sans-serif';c.textAlign='center';c.fillText('CHAMPION',256,96,464);
-    grit(c,w,h,8,.005);
-  });
-  const oil=print(256,100,(c,w,h)=>{
-    c.fillStyle='#142029';c.fillRect(0,0,w,h);c.fillStyle='#f5f4ee';c.font='bold 45px sans-serif';c.fillText('USED OIL',11,56,233);
-    c.fillStyle='#d01926';c.fillRect(0,66,w,34);c.fillStyle='white';c.font='bold 21px sans-serif';c.fillText('RECOVERY',63,92);
-  });
-  const safety=print(128,192,(c,w,h)=>{
-    c.fillStyle='white';c.fillRect(0,0,w,h);c.fillStyle='#c90c1a';c.fillRect(0,0,w,32);
-    c.fillStyle='white';c.font='900 22px sans-serif';c.fillText('WARNING',5,25,119);
-    c.fillStyle='#111214';c.fillRect(11,42,106,50);
-    c.fillStyle='#ffcc35';c.beginPath();c.moveTo(65,44);c.lineTo(92,90);c.lineTo(38,90);c.fill();
-    c.fillStyle='black';c.font='bold 32px sans-serif';c.fillText('!',59,83);
-    c.font='bold 12px sans-serif';c.fillText('PINCH HAZARD',11,112);
-    c.font='bold 11px sans-serif';c.fillText('KEEP CLEAR',12,132);c.fillText('OF MOVING PARTS',12,146,105);
-    c.fillRect(10,156,106,2);for(let x=12;x<115;x+=4)c.fillRect(x,165,1+rand()*2,18);
-  });
   const rubberMarks=canvasMap(256,512,(c,w,h)=>{
     c.fillStyle='#000';c.fillRect(0,0,w,h);
     c.strokeStyle='#ccc';c.lineCap='round';
@@ -173,277 +116,40 @@ export function buildGarages(api) {
   });
   rubberMarks.colorSpace=T.NoColorSpace;
   const marks=new T.MeshBasicMaterial({alphaMap:rubberMarks,color:0x150f0b,transparent:true,opacity:.32,depthWrite:false});
-  const hoseGeo=new Map();
-  function tube(p,x,y,z,id,pts,radius,material,segments=14,angle=0) {
-    if(!hoseGeo.has(id)){
-      const path=new T.CatmullRomCurve3(pts.map(pt=>new T.Vector3(...pt)));
-      hoseGeo.set(id,new T.TubeGeometry(path,segments,radius,5,false));
-    }
-    const o=new T.Mesh(hoseGeo.get(id),material);o.position.set(x,y,z);o.rotation.y=angle;p.add(o);return o;
-  }
-  function bolt(p,x,y,z){
-    cyl(p,x,y,z,.023,.023,.035,chrome,6);
-  }
-  // Pneumatic reels and drop lines hang at the frame, outside the lift path.
-  function services(p,x,j) {
-    const z=-41.07;
-    box(p,x,5.512,z,.077,.492,.151,iron);
-    cyl(p,x,5.202,z,.274,.274,.18,rubber,16).rotation.z=pi/2;
-    for(const dx of [-.1,.1]){
-      cyl(p,x+dx,5.202,z,.317,.317,.038,deepRed,16).rotation.z=pi/2;
-      cyl(p,x+dx*1.24,5.202,z,.092,.092,.051,chrome,10).rotation.z=pi/2;
-    }
-    tube(p,x,5.202,z,'drop',[[0,0,.272],[0,-1.05,.24],[.04,-2.633,.275],[.025,-3.221,.169]],.018,rubber,6);
-    cyl(p,x+.027,2.036,z+.178,.048,.048,.067,enamel,8);
-    cyl(p,x+.025,1.927,z+.169,.028,.028,.137,brass,8);
-    if(j%2===0){
-      // A small hand-held pneumatic impact, still connected to the drop.
-      box(p,x+.025,1.792,z+.169,.073,.161,.076,deepRed);
-      cyl(p,x+.025,1.695,z+.18,.072,.072,.216,iron,10).rotation.x=pi/2;
-      cyl(p,x+.025,1.695,z+.323,.027,.027,.095,chrome,8).rotation.x=pi/2;
-    }
-  }
-  // Drawers, castors, brushed trim and recessed pulls face the center aisle.
-  function workbench(p,x,n) {
+  // The bays hold their benches, lamps, doors and floor marks. Lifts, hoses, drains, tire machines,
+  // carts, jacks, hand tools and cars stood here as simple shapes. Kev's rule of 2026-12-25: a tool,
+  // a car part or a piece of shop equipment is accurate to the real one, or it is not there.
+  const steelTop=print(512,128,(c,w,h)=>{
+    c.fillStyle='#8f9599';c.fillRect(0,0,w,h);
+    for(let i=0;i<900;i++){c.globalAlpha=.03+rand()*.10;c.fillStyle=rand()<.5?'#dfe4e7':'#4d5357';c.fillRect(rand()*w,rand()*h,20+rand()*180,.6+rand()*.7)}
+    for(let i=0;i<60;i++){c.globalAlpha=.05+rand()*.12;c.strokeStyle=rand()<.6?'#5a5f63':'#e6eaec';c.lineWidth=.5+rand();const x=rand()*w,y=rand()*h;c.beginPath();c.moveTo(x,y);c.lineTo(x+(rand()-.5)*70,y+(rand()-.5)*40);c.stroke()}
+    c.globalAlpha=1;grit(c,w,h,9,.004);
+  });
+  steelTop.name='Bench steel';steelTop.metalness=.72;steelTop.roughness=.42;
+  const cabinet=mat(0x2a3138,.46,.35),drawer=mat(0x7d1118,.40,.22),pull=mat(0x15191d,.4,.5),kick=mat(0x101316,.85);
+  function workbench(p,x) {
     const z=-50.92;
-    shadow(p,x,z,4.95,2.4,.78);
-    block(p,x,z,4.26,.86);
-    box(p,x,1.66,z-.38,4.2,1.23,.085,pegboard);
-    box(p,x,1.62,z-.761,4.17,2.36,.748,frame);
-    for(const dx of [-2.074,2.074])box(p,x+dx,1.66,z-.101,.095,1.23,.572,deepRed);
-    box(p,x-.9,1.623,z-.263,.141,.236,.235,iron);
-    box(p,x,.56,z,4.25,.9,.79,enamel);
-    box(p,x,.11,z,4.12,.14,.68,rubber);
-    box(p,x,1.05,z,4.36,.082,.92,chrome);
-    box(p,x,1.09,z,4.36,.025,.92,iron);
-    box(p,x,2.49,z-.14,4.28,.61,.56,enamel);
-    box(p,x,2.207,z+.16,4.12,.037,.05,chrome);
-    box(p,x,2.15,z+.03,3.98,.04,.072,led);
+    shadow(p,x,z,4.95,2.4,.78);block(p,x,z,4.26,.86);
+    box(p,x,.055,z-.02,4.16,.11,.66,kick);
+    box(p,x,.53,z,4.24,.84,.78,cabinet);
     for(let j=-1;j<=1;j++){
-      box(p,x+j*1.4,.55,z+.404,1.36,.839,.026,deepRed);
-      for(let row=0;row<5;row++){
-        const y=.93-row*.144;
-        box(p,x+j*1.4,y-.057,z+.43,1.335,row===4?.209:.128,.035,enamelSkin);
-        box(p,x+j*1.4,y,z+.465,1.313,.027,.048,chrome);
+      let y=.915;
+      for(const h of [.10,.10,.15,.15,.24]){
+        box(p,x+j*1.405,y-h/2,z+.396,1.372,h-.008,.022,drawer);
+        box(p,x+j*1.405,y-.017,z+.412,1.30,.016,.022,pull);y-=h
       }
-      box(p,x+j*1.4,2.5,z+.151,1.37,.533,.022,deepRed);
-      box(p,x+j*1.4,2.5,z+.167,1.34,.511,.02,enamelSkin);
-      box(p,x+j*1.4,2.32,z+.199,.42,.032,.038,chrome);
     }
-    // Monitor and a hanging tool rail under the overhead cabinets.
-    box(p,x-.9,1.625,z-.11,1.36,.76,.115,rubber);
-    box(p,x-.9,1.63,z-.046,1.28,.69,.018,(n%4===0||n>=9&&n<17)?scope:glazing);
-    box(p,x-.9,1.315,z+.011,.08,.009,.017,accent);
-    box(p,x+.966,1.879,z-.293,1.73,.066,.044,iron);
-    for(let i=0;i<7;i++){
-      if((i+n)%7===4) continue;
-      const xx=x+.31+i*.21,h=.31+i*.038;
-      box(p,xx,1.91-h*.5,z-.245,.036,h,.033,chrome);
-      cyl(p,xx,1.91-h,z-.245,.042,.042,.043,i>3?enamel:chrome,8).rotation.x=pi/2;
-    }
+    box(p,x,.985,z+.01,4.34,.05,.86,steelTop);box(p,x,1.06,z-.405,4.34,.10,.03,steelTop);
+    // Wall cabinets with a lip to pull on and a lamp under them.
+    box(p,x,2.46,z-.245,4.24,.60,.36,cabinet);
+    for(let j=-2;j<=2;j++)box(p,x+j*.846,2.47,z-.056,.836,.57,.02,drawer);
+    box(p,x,2.166,z-.10,4.2,.014,.03,pull);box(p,x,2.145,z-.22,3.9,.02,.05,led);
   }
-  function drain(p,x,z){
-    shadow(p,x,z,.99,.98,.78);block(p,x,z,.61,.61);
-    cyl(p,x,.401,z,.234,.23,.555,enamelSkin,18);
-    cyl(p,x,.69,z,.115,.234,.097,enamel,18);
-    cyl(p,x,.153,z,.24,.219,.085,deepRed,18);
-    cyl(p,x,.76,z,.077,.082,.129,iron,12);
-    cyl(p,x,1.061,z,.033,.033,.564,chrome,10);
-    cyl(p,x,1.37,z,.305,.061,.156,enamel,24);
-    cyl(p,x,1.462,z,.311,.31,.048,deepRed,24);
-    cyl(p,x,1.488,z,.291,.291,.012,rubber,24);
-    cyl(p,x,1.499,z,.063,.063,.009,chrome,10);
-    for(const dx of [-.158,.158])for(const dz of [-.158,.158])
-      cyl(p,x+dx,.071,z+dz,.065,.065,.053,rubber,8).rotation.z=pi/2;
-    box(p,x+.19,.844,z,.036,.562,.033,iron);
-    box(p,x+.19,1.114,z,.054,.04,.319,rubber);
-    panel(p,x,.509,z+.234,.256,.099,oil);
-    tube(p,x,0,z,'suction',[[.077,.744,.11],[.215,.657,.149],[.309,.239,.112],[.332,.261,-.089],[.285,.731,-.16],[.197,1.035,-.081]],.015,rubber,12);
-    cyl(p,x+.072,.754,z+.096,.033,.033,.082,brass,8);
-    box(p,x+.107,.791,z+.095,.125,.026,.028,deepRed);
-    cyl(p,x-.136,.694,z+.095,.052,.052,.049,chrome,10).rotation.x=pi/2;
-    cyl(p,x-.136,.694,z+.121,.044,.044,.007,porcelain,10).rotation.x=pi/2;
-    box(p,x-.131,.702,z+.127,.005,.031,.003,iron).rotation.z=-.7;
-  }
-  const carPaint=[0x9c1421,0x2b495a,0xe4cdb0,0x747d85,0x194437,0xac4325,0xc9cbcd,0x1a2933];
-  function lift(p,x,n) {
-    const z=-40.5,g=new T.Group();g.name='Lift '+n;g.position.set(x,0,z);g.userData.dynamic=true;p.add(g);
-    const occupied=(n-1)%3===0 || n===8;
-    let shade=null;
-    if(occupied){
-      car(g,0,.006,0,0,(n-1)%4,carPaint[(n-1)%carPaint.length]);
-      // Only the body and arms travel upward. The projected contact stays on the slab.
-      const footprint=new T.Group();footprint.userData.dynamic=true;
-      footprint.position.set(x,0,z);p.add(footprint);
-      const body=shadow(footprint,0,0,3.64,6.25,.68);
-      if(body){
-        body.material=body.material.clone();
-        const patches=new T.Group();footprint.add(patches);
-        let shared;
-        for(const d of [-1,1])for(const e of [-1,1]){
-          const spot=shadow(patches,d*.812,e*1.392,.631,1.04,.78,.018);
-          spot.material=shared??=spot.material.clone()
-        }
-        shade=height=>{
-          const t=height/1.55;
-          shared.opacity=.78*Math.max(0,1-5*t);
-          body.material.opacity=.86-.62*t;
-          body.scale.set(3.64+t*1.7,6.25+t*1.36,1)
-        }
-      }
-      block(p,x,z,1.97,4.76);
-    }
-    for(const side of [-1,1]){
-      const dx=1.598*side,px=x+dx;
-      block(p,px,z,.431,.531);shadow(p,px,z,1.14,1.25,.65);
-      box(p,px,.048,z,.553,.084,.623,iron);
-      box(p,px,2.171,z,.295,4.226,.371,enamelSkin);
-      for(let i of [-1,1]){
-        for(let k of [-1,1])bolt(p,px+.204*i,.105,z+.243*k);
-        box(p,px+.126*i,2.178,z+.189,.026,4.113,.035,enamel);
-      }
-      box(p,px,2.231,z+.19,.202,3.894,.016,deepRed);
-      box(p,px-side*.15,2.08,z,.042,3.924,.212,iron);
-      box(p,px-side*.188,2.061,z,.032,3.871,.054,chrome);
-      box(p,px,4.299,z,.333,.136,.409,deepRed);
-      panel(p,px,3.4,z+.21,.183,.737,branding);
-      panel(p,px,.781,z+.211,.146,.223,safety);
-      panel(p,px,1.578,z+.209,.117,.18,safety);
-      box(g,dx-side*.215,.464,0,.172,.793,.371,enamel);
-      for(const end of [-1,1]){
-        const a=[dx-side*.238,.123,.14*end],b=[.758*side,.123,.974*end];
-        beam(g,a,[.972*side,.123,.73*end],.143,deepRed);
-        beam(g,[1.036*side,.123,.639*end],b,.104,iron);
-        cyl(g,b[0],.186,b[2],.093,.093,.149,rubber,10);
-        cyl(g,a[0],.207,a[2],.073,.073,.058,chrome,10);
-      }
-    }
-    box(p,x,4.195,z,3.19,.221,.302,enamel);
-    box(p,x,3.979,z,2.891,.047,.068,iron);
-    box(p,x+1.84,1.952,z,.204,.262,.191,frame);
-    cyl(p,x+1.846,2.158,z,.106,.106,.206,rubber,12);
-    cyl(p,x+1.846,2.265,z,.088,.088,.064,iron,12);
-    tube(p,x+1.841,0,z,'hydraulic',[[0,1.937,.084],[.17,1.914,.136],[.19,1.52,.151],[.164,1.139,.14],[.011,1.032,.116],[-.107,1.136,.064]],.016,rubber,11);
-    cyl(p,x+1.834,1.725,z,.091,.091,.207,iron,12);
-    box(p,x+1.867,1.366,z,.235,.554,.242,rubber);
-    box(p,x+1.872,1.376,z+.128,.202,.406,.029,iron);
-    for(let i=0;i<2;i++)
-      cyl(p,x+1.872,1.463-i*.164,z+.164,.046,.046,.048,i?enamel:led,10).rotation.x=pi/2;
+  // A bay without a lift. The number, the place and the door are still the bay's own.
+  function emptyBay(p,x,n) {
+    const z=-40.5,g=new T.Group();g.name='Bay '+n;g.position.set(x,0,z);g.userData.dynamic=true;p.add(g);
     const spot=new T.Vector3(x,0,-37.2).applyMatrix4(p.matrixWorld);
-    result.push({x:spot.x,z:spot.z,number:n,group:g,occupied,shade});
-  }
-
-  // The rounded tire profile has an open bore and recessed circumferential ribs.
-  const profile=[[.204,-.056],[.209,-.098],[.249,-.114],[.284,-.115],[.32,-.103],[.327,-.077],[.327,-.033],[.322,-.025],[.327,-.016],[.327,.016],[.322,.025],[.327,.033],[.327,.077],[.32,.103],[.284,.115],[.249,.114],[.209,.098],[.204,.056],[.204,-.056]];
-  const tireGeo=new T.LatheGeometry(profile.map(([r,h])=>new T.Vector2(r,h)),20);
-  function tire(p,x,y,z,standing=false){
-    const o=new T.Mesh(tireGeo,rubber);o.position.set(x,y,z);
-    if(standing)o.rotation.z=pi/2;p.add(o);return o;
-  }
-  function tireShop(p,x,j){
-    const z=-45.931;
-    block(p,x,z,1.233,1.135);shadow(p,x,z,2.13,1.95,.74);
-    box(p,x,.4,z,.837,.776,.755,enamelSkin);
-    box(p,x,.095,z,.886,.116,.815,rubber);
-    for(let v=-1;v<=1;v++){
-      box(p,x+.204*v,.14,z+.435,.115,.043,.267,iron).rotation.x=.28;
-      box(p,x+.204*v,.118,z+.549,.126,.046,.093,rubber);
-    }
-    box(p,x,.757,z,.87,.097,.766,deepRed);
-    if(j%2===0) {
-      // Swing-arm changer, four clamping jaws and a bead-breaker shoe.
-      cyl(p,x,.85,z,.317,.317,.103,chrome,20);
-      for(const d of [-1,1])for(const k of [-1,1]){
-        box(p,x+d*.153,.922,z+k*.153,.123,.043,.065,iron,d*k*pi*.25);
-        box(p,x+d*.19,.95,z+k*.19,.043,.072,.063,chrome);
-      }
-      box(p,x-.16,1.077,z-.473,.169,1.97,.146,enamelSkin);
-      box(p,x-.16,1.941,z-.173,.168,.127,.812,deepRed);
-      cyl(p,x-.162,1.694,z+.182,.037,.037,.847,chrome,10);
-      box(p,x-.13,1.257,z+.184,.136,.073,.079,iron);
-      cyl(p,x-.16,2.153,z+.179,.042,.042,.126,rubber,10);
-      beam(p,[x+.391,.581,z-.241],[x+.629,.546,z+.211],.077,iron);
-      box(p,x+.624,.427,z+.217,.211,.225,.061,chrome,-.42);
-      tube(p,x,0,z,'bead',[[-.24,1.71,-.404],[-.494,1.435,-.256],[-.486,.858,-.093],[-.271,.514,.14]],.015,rubber,9);
-      if(j===0)tire(p,x,1.018,z);
-    }else{
-      // Balancer with spin shaft, safety hood and raised control head.
-      cyl(p,x+.639,.675,z,.062,.062,.674,chrome,12).rotation.z=pi/2;
-      tire(p,x+.67,.675,z,true);
-      cyl(p,x+.67,.675,z,.21,.21,.16,iron,14).rotation.z=pi/2;
-      cyl(p,x+.786,.675,z,.09,.09,.171,chrome,12).rotation.z=pi/2;
-      for(let k=-2;k<=2;k++){
-        box(p,x+.671,.675+.458*Math.cos(k*.453),z+.458*Math.sin(k*.453),.41,.063,.231,darkSkin).rotation.x=k*.453;
-      }
-      beam(p,[x+.353,.437,z-.306],[x+.602,.954,z-.389],.071,iron);
-      box(p,x-.17,1.115,z-.244,.103,.655,.089,iron);
-      box(p,x-.17,1.407,z-.171,.631,.39,.105,rubber);
-      panel(p,x-.17,1.407,z-.115,.579,.319,scope);
-      block(p,x+.717,z,.499,.819);
-    }
-    const dx=x+(j%2?-1.178:1.407);
-    const count=j===0?4:2;
-    for(let v=0;v<count;v++)tire(p,dx+rand()*.041,.127+v*.23,z+rand()*.035);
-    block(p,dx,z,.684,.684);shadow(p,dx,z,1.226,1.213,.74);
-  }
-
-  function diagnosticCart(p,x,z,angle){
-    const c=new T.Group();p.add(c);c.position.set(x,0,z);c.rotation.y=angle;
-    shadow(c,0,0,1.874,1.294,.71);block(c,0,0,.867,.631);
-    for(const d of [-1,1]){
-      box(c,d*.336,.639,0,.064,.953,.411,deepRed);
-      for(const q of [-1,1])cyl(c,d*.317,.084,q*.19,.073,.073,.064,rubber,10).rotation.z=pi/2;
-    }
-    for(let k=0;k<3;k++){
-      const y=.219+k*.39;
-      box(c,0,y,0,.833,.063,.543,darkSkin);
-      box(c,0,y+.054,.268,.839,.066,.031,enamel);
-    }
-    box(c,0,.376,-.069,.487,.21,.306,iron);
-    box(c,0,.704,.006,.616,.099,.292,rubber);
-    box(c,.332,1.146,-.211,.085,.34,.071,chrome);
-    box(c,.087,1.373,-.219,.826,.489,.087,reveal);
-    panel(c,.087,1.374,-.174,.762,.421,scope);
-    box(c,0,1.061,.083,.504,.042,.219,rubber);
-    box(c,.501,.936,0,.243,.051,.051,chrome);
-    box(c,.61,.936,0,.051,.061,.5,rubber);
-    tube(c,0,0,0,'obd',[[.365,1.265,-.216],[.526,1.111,.012],[.52,.523,.18],[.485,.377,.031],[.425,.438,-.17],[.302,.632,-.119]],.014,rubber,13);
-  }
-
-  function trolleyJack(p,x,z){
-    const q=new T.Group();p.add(q);q.rotation.y=.31;q.position.set(x,0,z);
-    shadow(q,0,0,1.073,1.863,.68);block(q,0,0,.502,1.299);
-    for(const d of [-1,1]){
-      box(q,.132*d,.119,0,.067,.151,.774,enamel).rotation.x=-.087;
-      for(const f of [-1,1])cyl(q,.162*d,.079,.309*f,.069,.069,.065,rubber,10).rotation.z=pi/2;
-    }
-    beam(q,[0,.112,.255],[0,.244,-.276],.141,iron);
-    cyl(q,0,.304,-.281,.099,.099,.082,rubber,10);
-    beam(q,[0,.124,.321],[0,1.194,.814],.048,chrome);
-    beam(q,[0,1.024,.736],[0,1.245,.842],.057,rubber);
-    box(q,0,.141,.311,.253,.129,.17,deepRed);
-  }
-  function accents(p,x,j,i){
-    const n=i*8+j;
-    // Each hall has different stations and a few tools left in active use.
-    if([0,1,5,7,16,23,30].includes(n))tireShop(p,x+(n%2?.78:-.83),n%4);
-    if(i===1||[2,17,20,28].includes(n))diagnosticCart(p,x+(j%2?1.838:-1.843),j%3===0?-44.35:-46.3,j%2?-.43:.41);
-    if([0,3,6,14,18,21,25,29].includes(n))trolleyJack(p,x+1.972,-43.926);
-    const c=x+(j%2?1:-1)*(.662+rand()*.653);
-    if(n%3!==0){
-      // Aerosol cans with silver shoulders and colored caps; folded shop towel.
-      for(let k=0;k<2+(n%2);k++){
-        const px=c+k*.099,h=.16+rand()*.051;
-        cyl(p,px,1.103+h/2,-50.811,.041,.041,h,k?chrome:enamel,8);
-        cyl(p,px,1.119+h,-50.811,.035,.035,.041,k?navy:deepRed,8);
-      }
-      box(p,c-.374,1.119,-50.774,.286,.03,.207,frame,.09);
-      box(p,c-.383,1.147,-50.786,.282,.027,.207,frame,.14);
-    }else{
-      box(p,c,1.175,-50.839,.481,.121,.319,rubber,.129);
-      box(p,c,1.236,-50.839,.486,.04,.324,deepRed,.129);
-      box(p,c,1.267,-50.839,.218,.034,.037,iron,.129);
-    }
+    result.push({x:spot.x,z:spot.z,number:n,group:g,occupied:false,fitted:false,shade:null});
   }
   const vent=print(192,128,(c,w,h)=>{
     c.fillStyle='#14202a';c.fillRect(0,0,w,h);
@@ -452,12 +158,6 @@ export function buildGarages(api) {
       c.fillStyle='#71808b';c.fillRect(0,i,w,1);
     }
     c.fillStyle='#15232e';c.fillRect(91,0,7,h);
-  });
-  const header=print(512,80,(c,w,h)=>{
-    c.fillStyle='#0b1720';c.fillRect(0,0,w,h);c.fillStyle='#ae1a29';c.fillRect(0,0,9,h);
-    c.fillStyle='white';c.font='bold italic 48px sans-serif';c.fillText('CHAMPION',30,59,275);
-    c.font='bold 19px sans-serif';c.fillText('TWO POST',346,34);c.fillText('SERVICE LIFT',346,60);
-    grit(c,w,h,12,.025);
   });
   function shutter(p,x,j){
     const z=-35.849;
@@ -475,7 +175,6 @@ export function buildGarages(api) {
     box(p,x,4.806,z-2.568,.345,.098,.113,led);
     box(p,x,4.971,-33.748,4.979,.052,.055,chrome);
     box(p,x,4.973,-33.751,2.178,.134,.136,iron);
-    panel(p,x,4.188,-40.342,1.236,.192,header);
   }
   function exterior(p,i){
     // Flush transom glazing and shallow ventilated metal fins on the upper side walls.
@@ -631,11 +330,9 @@ export function buildGarages(api) {
     const addDoor=buildDoors(p,i*pi/2);
     for(let j=0;j<8;j++){
       const n=i*8+j+1,x=-21+6*j, bay=String(n).padStart(2,'0');
-      workbench(p,x,n);lift(p,x,n);accents(p,x,j,i);shutter(p,x,j);
+      workbench(p,x);emptyBay(p,x,n);shutter(p,x,j);
       result.at(-1).door=addDoor(j,x);
-      drain(p,x-1.974-rand()*.126,-38.31-rand()*.844);
       panel(p,x+rand()*.13-.065,.022,-39.154,2.52,9.4+rand()*1.38,marks,(rand()-.5)*.061,-pi/2);
-      if(j<7) services(p,x+2.82,j);
       box(p,x,4.829,-33.33,5.417,.477,.626,iron);
       box(p,x,4.781,-32.993,5.23,.378,.053,navy);
       box(p,x,4.813,-32.913,1.218,.609,.135,navy);
