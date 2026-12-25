@@ -198,8 +198,12 @@ STOPS={
  'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Headquarters, seen from the Commons 10 m from hall A under the walk's own sun. The bays are lit
  # by their own lamps, as in the training garage, and the thin light lines on the hall fronts keep
- # a low warm glow. 13 samples.
- 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1),
+ # a low warm glow. It stands in the same courtyard as the Food truck stop, on the square slabs
+ # between the dome and hall A, so it takes the same settings: `plaza` for the slabs, which fill
+ # the lower half of the picture, `paving` and `lounge` for the floor under the dome and the lounge
+ # behind the visitor, and `water` with them (the cars hide the pool from this spot). 16 samples:
+ # the `2048 6` test took 61 seconds.
+ 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # DVI Training, inside Classroom 2 facing the screen. The room looks east over the Commons and
  # the sun stands in the west, so no sun reaches it: the eight lamp discs light the room, and the
  # sunlit Commons shows through the glass behind the visitor under the walk's own sun. 14 samples.
