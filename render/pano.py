@@ -12,7 +12,7 @@
 #   python3 render/pano.py 4096 40 roof
 #   python3 render/pano.py 4096 18 office
 #   python3 render/pano.py 4096 10 commons
-#   python3 render/pano.py 4096 14 simulators
+#   python3 render/pano.py 4096 13 simulators
 #   python3 render/pano.py 4096 10 electronics
 #   python3 render/pano.py 4096 14 toolwall
 #   python3 render/pano.py 4096 18 stairs
@@ -108,7 +108,7 @@ def mend(stop):
  # The denoiser does not know that the two ends of the picture meet behind the visitor. It leaves
  # a faint step there, strongest in the last three columns at each end: a line down a plain
  # surface, such as a seat back a hand away. This measures the step just inside those columns, row
- # by row and colour by colour, smooths it down the rows and shares it out over the last
+ # by row and colour by colour, smooths it down the plain rows and shares it out over the last
  # sixty-fourth of the picture on each side, so both sides meet in the middle. Then it draws the
  # three end columns on each side again as a straight run between their inner neighbours, except
  # in rows where strong detail crosses the ends (see below). It does the same to both eyes in
@@ -120,8 +120,20 @@ def mend(stop):
   if not os.path.exists(path):continue
   a=np.asarray(Image.open(path).convert('RGB')).astype(np.float32);H,W=a.shape[:2];M=W//64;K=3
   before=float(np.abs(a[:,0]-a[:,-1]).mean())
-  step=a[:,K:K+6].mean(1)-a[:,W-K-6:W-K].mean(1);pad=np.pad(step,((8,8),(0,0)),mode='edge')
-  step=np.clip(sum(pad[k:k+H] for k in range(17))/17.,-16.,16.)
+  step=a[:,K:K+6].mean(1)-a[:,W-K-6:W-K].mean(1)
+  # Only a plain row shows the denoiser's step. Where a band, a strip or a shadow edge crosses the
+  # ends at a slant, the two sides differ because the picture does, and sharing that out drew a
+  # step of its own down the band (the navy band round the dome at the Racing simulators: 8 grey
+  # levels on average, 16 at most). So a row counts in full only while its step is under 6 grey
+  # levels and neither side changes by more than 3 within its own six columns, and not at all
+  # from 12 and 6. The step is the mean of the rows that count among the seventeen around, and
+  # it fades out where fewer than half of them do.
+  inner=np.maximum(np.abs(a[:,K:K+3].mean(1)-a[:,K+3:K+6].mean(1)),np.abs(a[:,W-K-6:W-K-3].mean(1)-a[:,W-K-3:W-K].mean(1))).max(1)
+  plain=np.clip(1.-(np.maximum(np.abs(step).max(1),2.*inner)-6.)/6.,0.,1.);pad=np.pad(plain,(2,2),mode='edge')
+  plain=np.min([pad[k:k+H] for k in range(5)],axis=0)
+  pad=np.pad(step*plain[:,None],((8,8),(0,0)),mode='edge');count=np.pad(plain,(8,8),mode='edge')
+  count=sum(count[k:k+H] for k in range(17))
+  step=np.clip(sum(pad[k:k+H] for k in range(17))/np.maximum(count,1e-3)[:,None],-16.,16.)*np.clip(count/8.5,0.,1.)[:,None]
   fall=(1.-(np.arange(M)+.5)/M)[None,:,None]
   a[:,:M]-=step[:,None,:]/2.*fall;a[:,W-M:]+=step[:,None,:]/2.*fall[:,::-1]
   one,two=a[:,W-K-1].copy(),a[:,K].copy()
@@ -133,7 +145,7 @@ def mend(stop):
   keep=np.clip((np.max([pad[k:k+H] for k in range(5)],axis=0)-12.)/12.,0.,1.)[:,None]
   for c,r in zip(cols,runs):a[:,c]=keep*a[:,c]+(1.-keep)*r
   Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2)
-  print('MENDED',file,': the two ends differed by %.2f grey levels and now differ by %.2f;'%(before,float(np.abs(a[:,0]-a[:,-1]).mean())),int((keep>0).sum()),'of',H,'rows keep their own end columns across strong detail')
+  print('MENDED',file,': the two ends differed by %.2f grey levels and now differ by %.2f;'%(before,float(np.abs(a[:,0]-a[:,-1]).mean())),int((keep>0).sum()),'of',H,'rows keep their own end columns across strong detail, and',int((count<8.5).sum()),'are not plain enough to share a step out in full')
  sys.exit(0)
 if args[0]=='mend':mend(args[1])
 
@@ -228,8 +240,9 @@ STOPS={
  # Racing simulators, outdoors in the Commons under the walk's own sun: on the west side under the
  # canopy ring, about 10 m from the three simulators. The pool, the loungers and the stage are to
  # the left and hall B with its lit bays is to the right. It is the step after the Food truck and
- # stands in the same courtyard, so it takes the same settings as The Commons stop. 14 samples.
- 'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # stands in the same courtyard, so it takes the same settings as the Food truck stop. The visitor
+ # stands just outside the dome, on the square slabs, so `plaza` fills the lower half. 13 samples.
+ 'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Electronics wall, outdoors in the Commons under the walk's own sun: on the east side under the
  # canopy ring, about 10 m from the wall with its counter and stools. Headquarters with its lit
  # bays stands behind the wall and hall D is to the right. It is the step after the Racing
