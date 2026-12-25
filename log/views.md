@@ -427,3 +427,6 @@
 ## 2026-12-25 15:58 · HOLD until 21:00 on 12-25: Kev is live in a session and is directing the work himself
 - A run that starts before 21:00 on 12-25: change nothing, land nothing and end the run. The live session is changing render/pano.py, the pictures and files of other lanes, and two sessions in the same files overwrite each other. After 21:00, or once a newer entry stands below this one, ignore this note.
 - Kev's words are at the top of LANES.md: tools and car parts must be 100% accurate or they are removed, the couches and the pool looked fake, and the entire thing looks like a cartoon.
+
+## 2026-12-25 16:29 · The Tool wall picture is taken out until it is made again
+- The tool wall now shows one true wrench set and its stop stands two metres from it, so the old picture no longer fits. The HOLD entry above still stands.
