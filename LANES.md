@@ -50,6 +50,7 @@ The film is at sunset and blue hour. Kev's standing direction for the campus is 
 - Four halls around the Commons. Classrooms are added floors on the shops. Headquarters sits on hall A.
 - In the Commons: a food truck, racing simulators, an electronics wall, a tool wall, the coffee bar, billiards, the pool terrace and stage.
 - A stair a visitor can walk and a glass elevator a visitor can ride on each classroom building, with a sign at the foot.
+- The drag strip west of the circuit (track-strip.js, stop `strip`) and the 4x4 ground south-east of the boulevard (landscape-trail.js, stop `trail`). Both are built to published measures, listed in log/grounds.md. The valley floor was widened to hold them.
 - Light roofs with solar rows, skylights and planted strips. Each subject in tall letters between cedar battens on the outer wall.
 - Five cars in the Commons: the turntable car and four gallery cars a visitor can sit in. Tour stops and tests depend on them. They stay until Kev says they go. Add no more car displays in the Commons.
 

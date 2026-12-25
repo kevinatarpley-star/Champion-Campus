@@ -260,6 +260,19 @@ for(const [x,z] of [[34,293],[20,293],[0,293],[-12,293],[-50,293],[-91,303],[-10
  assert(seen&&!near,'the hills stand clear of the drag strip. landscape.js must keep the extra valley floor on the west side ('+near+')')
 }
 console.log('Drag strip: stop, walls, finish line, the walk in and the hills round it passed');
+// The 4x4 ground: the stop on the hill, a walk in from the boulevard, and the whole loop on foot.
+openStop('trail');tick(1);
+assert(spawn.y>7&&walkable(spawn.x,spawn.z)&&$('place').textContent==='4x4 area'&&$('interact').textContent==='Rock garden','4x4 stop '+$('place').textContent+' '+spawn.y.toFixed(1));
+action();tick(1);assert(walkable(spawn.x,spawn.z)&&spawn.y<6&&$('interact').textContent==='Top of the hill','rock garden');
+for(const [x,z] of [[59,293],[80,293],[103.8,293],[140,293],[183.8,305],[200,305],[212.5,305],[216,305],[221,305]])assert(walkable(x,z)||(go(x,z,0,0),walkable(x,z)),'the walk to the 4x4 area is open at '+x+','+z);
+{
+ const loop=[[-29,12],[-22,2],[-20,-14],[-20,-32],[-13,-52],[1,-69],[16,-70],[17,-48],[16,-24],[18,-4],[20,16],[14,34],[5,48],[1,62],[-10,72],[-23,66],[-27,48],[-26,30],[-29,12]];let last=null;
+ for(let i=1;i<loop.length;i++)for(let k=0;k<40;k++){const x=250+loop[i-1][0]+(loop[i][0]-loop[i-1][0])*k/40,z=293+loop[i-1][1]+(loop[i][1]-loop[i-1][1])*k/40,y=surfaceAt(x,z);assert(y!==null&&(last===null||Math.abs(y-last)<.62),'the 4x4 loop can be walked at '+x.toFixed(1)+','+z.toFixed(1));last=y}
+ let near=0;scene.traverse(o=>{if(o.isMesh&&o.material?.name==='Wooded hills'){const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);if(p.getY(i)>.5&&x>205&&x<283&&z>215&&z<360)near++}}});
+ assert(!near,'the hills stand clear of the 4x4 ground. landscape.js must keep the extra valley floor on the south-east side')
+}
+commons();tick(1);assert(!trail.root.visible,'the 4x4 ground is not drawn from the Commons');sky();tick(1);assert(trail.root.visible,'the 4x4 ground shows from the air');
+console.log('4x4 ground: stop, hill, rock garden, the walk in and the loop passed');
 sky();tick(1);assert(zoom===1.8&&camera.near===3&&camera.position.z>300,'overview takes in the whole campus');
 commons();tick(1);assert(camera.near===.095,'near plane restored on the ground');
 console.log('Bridge, ramps, boulevard, main entrance and wide overview passed');

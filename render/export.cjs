@@ -38,6 +38,11 @@ async function main(){
  const plant=buildLandscape(api)||{};
  (await import('../approach.js')).buildApproach(api,plant);
  (await import('../track-strip.js')).buildStrip(api,plant);
+ const trail=(await import('../landscape-trail.js')).buildTrail(api);
+ // The ground of the 4x4 area ('4x4 earth') is mixed in the walk's own shader. Its pictures go out by themselves:
+ // trail-where.png says what lies where (red clay, green sand, blue wet), trail-shade.png is the shade on it. Both
+ // cover x 213 to 287 and z 207 to 379, north at the top. trail-clay.png and trail-sand.png repeat every 3.4 and 3 m.
+ for(const [name,t] of Object.entries(trail.pictures))fs.writeFileSync(path.join(out,'trail-'+name+'.png'),t.image.toBuffer('image/png'));
  (await import('../facades.js')).buildFacades(api,academy);
  // Match the precise starting pose in campus.js drive() before any time step.
  const lap=.965,length=curve.getLength(),f=curve.getTangentAt(lap);

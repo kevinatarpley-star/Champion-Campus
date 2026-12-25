@@ -126,7 +126,9 @@ export function studio(renderer) {
 
 // Loads the finished pieces, four kinds at a time, and stands every copy of a kind in one draw call for
 // each zone. A zone is only drawn while the visitor is near it. On a phone the pictures are halved.
-const ZONES={commons:[0,1.5,0,34],hq1:[0,9.8,-42.7,26],hq2:[0,14.5,-42.7,26],c1:[-42.7,9.8,0,26],c2:[0,9.8,42.7,26],c3:[42.7,9.8,0,26],grounds:[0,2,0,75]};
+const ZONES={commons:[0,1.5,0,34],hq1:[0,9.8,-42.7,26],hq2:[0,14.5,-42.7,26],c1:[-42.7,9.8,0,26],c2:[0,9.8,42.7,26],c3:[42.7,9.8,0,26],grounds:[0,2,0,75],
+ // Two places of their own, far from the Commons: x, z, and how near a visitor on foot has to be. From the air they always show.
+ strip:[-140,0,250,270,true],trail:[250,0,293,215,true]};
 export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>{}}={}){
  const base='./exhibits/props/';
  const answer=await fetch(base+'props.json');if(!answer.ok)throw Error('No list of pieces');
@@ -205,8 +207,8 @@ export function nearProps(sets,camera){
  const {x,y,z}=camera.position,{frustum,clip,ball}=view,hidden=below(x,y,z);
  camera.updateMatrixWorld();frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  for(const s of sets){
-   const [a,b,c,r]=ZONES[s.zone],open=s.zone==='commons'||s.zone==='grounds';
-   const shown=!(hidden&&!open)&&Math.hypot(x-a,(y-b)*1.6,z-c)<r+(open?900:26);
+   const [a,b,c,r,lone]=ZONES[s.zone],open=s.zone==='commons'||s.zone==='grounds';
+   const shown=lone?y>30||Math.hypot(x-a,z-c)<r:!(hidden&&!open)&&Math.hypot(x-a,(y-b)*1.6,z-c)<r+(open?900:26);
    let near=0,far=0,moved=false,farMoved=false,rest=s.n;
    if(shown)for(let i=0;i<s.n;i++){
      const j=i*4;ball.center.fromArray(s.middle,j);ball.radius=s.middle[j+3];

@@ -40,3 +40,7 @@
 - Done live with Kev. campus.js, entry.js: the stop `strip`, its place on the map list and the walk to it (details in log/grounds.md). render/logic.cjs tests the stop, the walls, the walk in and the hills round it.
 - studio.js: a finished tree far away lost its leaf cover as the leaf picture shrank and stood as bare sticks from the air. Cover is now given back in step with the shrinking.
 - render/stills.cjs took its pictures before the finished pieces had loaded. It now waits. campus, entrance, bridge, strip and track are new.
+
+## 2026-12-25 18:15 · The 4x4 ground is a tour stop
+- Done live with Kev. campus.js, entry.js: the stop `trail`, its place on the map list and the walk to it (details in log/grounds.md). studio.js: two new zones for finished trees, `strip` and `trail`, drawn on foot only from near by and always from the air. The 4x4 ground is not drawn from the Commons at all. render/logic.cjs walks the whole loop.
+- views/trail.jpg and its thumbnail are a plain still, because a new stop needs one. The live views session is making the real picture. No other file in views/ or thumbs/ was touched.
