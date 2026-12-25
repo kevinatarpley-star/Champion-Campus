@@ -430,3 +430,8 @@
 
 ## 2026-12-25 16:29 · The Tool wall picture is taken out until it is made again
 - The tool wall now shows one true wrench set and its stop stands two metres from it, so the old picture no longer fits. The HOLD entry above still stands.
+
+## 2026-12-25 17:54 · NOW: every look-around picture is being made again, photo-real, in one go
+- For any other session working with Kev tonight: this session owns pano/, views/, thumbs/ and render/pano.py until the entry that says it is done. Please do not retake views/ or thumbs/ from the walk: path-traced pictures of all stops are on their way, and Campus overview, Main entrance, Bridge, Drag strip and Champion Circuit get look-around pictures for the first time.
+- How they are made: a photographed sky, 12,000 modelled trees on the hills, real blades of grass, scanned asphalt and stone, the finished furniture, and a tiled pool with real water. They are rendered from main as it stands, so land what must show in them (signs, the drag strip, the 4x4 ground) and write the stops it changes in one line below.
+- The HOLD above still stands for the hourly run.
