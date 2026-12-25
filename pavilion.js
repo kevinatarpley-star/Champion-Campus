@@ -1,6 +1,6 @@
 // South deck of the Commons. The performance platform faces the pool and lounge.
 export function buildPavilion(api){
- const {T,mat,scene,box,cyl,shadow,mesh,label,block,texture,prop}=api,pi=Math.PI;
+ const {T,mat,scene,box,cyl,shadow,mesh,label,block,texture,prop,stamp,plate}=api,pi=Math.PI;
  const p=new T.Group();p.name='Pool terrace';p.userData.dynamic=true;scene.add(p);
  const navy=mat(0x0c1923,.42,.53),brass=mat(0xad8149,.29,.73),steel=mat(0xc7d2dc,.18,.82),dark=mat(0x151a20,.77);
  const ivory=mat(0xe0ddce,.72),white=new T.MeshBasicMaterial({color:0xfff7e9}),red=mat(0xab142a,.42);
@@ -83,19 +83,18 @@ export function buildPavilion(api){
    cyl(p,x,5.748,26.697,.154,.184,.421,navy,16).rotation.x=-.42;
    cyl(p,x,5.535,26.794,.131,.13,.027,i%2?white:edge,16).rotation.x=-.42
  }
- const screen=texture(1536,640,(c,w,h)=>{
-   const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#07101b');g.addColorStop(.68,'#153149');g.addColorStop(1,'#070d19');c.fillStyle=g;c.fillRect(0,0,w,h);
-   for(let i=0;i<3;i++){c.beginPath();let x=1025+i*126;c.moveTo(x,730);c.lineTo(x+322,-20);c.lineTo(x+428,-20);c.lineTo(x+106,730);c.fillStyle=['#8f1328','#bc1931','#e12736'][i];c.fill()}
-   c.fillStyle='#fff';c.font='italic bold 156px Arial,sans-serif';c.fillText('CHAMPION',102,327,907);
-   c.font='bold 52px Arial,sans-serif';c.fillText('U  N  I  V  E  R  S  I  T  Y',119,415,847);
-   for(let j=0;j<640;j+=4){c.fillStyle='#00000027';c.fillRect(0,j,w,1)}
- });
+ // The stage screen shows Kev's own logo and his own line, on the navy of his logo file.
+ const screen=stamp(texture(1536,640,(c,w,h)=>{
+   const g=c.createRadialGradient(400,h/2,40,400,h/2,1150);g.addColorStop(0,'#0a2a63');g.addColorStop(.55,'#021338');g.addColorStop(1,'#010a22');c.fillStyle=g;c.fillRect(0,0,w,h);
+   c.fillStyle='#f1f2f4';c.font='bold 118px Georgia,"Times New Roman",serif';c.fillText('Raise',760,300,680);c.fillText('the Standard',760,430,690);
+   c.fillStyle='#a40e22';c.fillRect(764,478,300,7)
+ }),400,320,566);
  box(p,0,3.367,30.033,9.213,4.057,.139,mat(0x06080c,.37));
  mesh(p,new T.PlaneGeometry(9.052,3.812),new T.MeshBasicMaterial({map:screen}),0,3.367,29.941,pi);
  box(p,-2.93,1.385,28.196,.654,1.01,.523,navy);
  block(p,-2.93,28.196,.846,.695);
  box(p,-2.93,1.928,28.196,.875,.108,.58,wood).rotation.x=.105;
- label(p,'CU',-2.93,1.522,27.927,.366,.231,pi);
+ plate(p,-2.93,1.44,27.927,.6,pi);
  rail([-3.16,1.958,28.251],[-3.089,2.313,28.36],.014,steel);
  rail([-3.089,2.313,28.36],[-3.032,2.374,28.551],.026,dark);
  for(const d of [-1,1]){box(p,d*6.612,3.055,30.104,.041,4.49,.05,white)}
