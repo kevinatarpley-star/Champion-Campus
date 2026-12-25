@@ -14,7 +14,7 @@
 #   python3 render/pano.py 4096 10 commons
 #   python3 render/pano.py 4096 13 simulators
 #   python3 render/pano.py 4096 16 electronics
-#   python3 render/pano.py 4096 14 toolwall
+#   python3 render/pano.py 4096 13 toolwall
 #   python3 render/pano.py 4096 18 stairs
 #   python3 render/pano.py 4096 10 cockpit
 #   python3 render/pano.py 4096 16 gallery
@@ -255,8 +255,10 @@ STOPS={
  # canopy ring, about 10 m from the wall with its tools, its bench and its red chests. Hall B with
  # its lit bays is to the left, and Headquarters with its lit bays stands behind the wall and to
  # the right. It is the step after the Electronics wall and stands in the same courtyard, so it
- # takes the same settings as The Commons stop. 14 samples.
- 'toolwall':dict(eye=(-15.7281,1.64,-7.8985),ahead=(-17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # takes the same settings as the Food truck stop. The visitor stands just outside the dome, on
+ # the square slabs, so `plaza` fills the lower half, and the floor under the dome and the lounge
+ # are behind. 13 samples: the `2048 6` test took 72 seconds.
+ 'toolwall':dict(eye=(-15.7281,1.64,-7.8985),ahead=(-17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Stairs and elevator, outdoors in the Commons under the walk's own sun: in the south-west corner,
  # about 13 m from the glass elevator at the end of hall C, with the cherry in its round planter
  # beside it and the end of hall B to the right. The stage and the pool are to the left and behind,
