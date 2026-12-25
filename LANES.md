@@ -4,6 +4,7 @@ Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of
 
 ## What Kev has said, in his words (newest first)
 
+- "Any tool or car cart must be 100% accurate. If not remove it. The couches and pool looked fake. The entire thing looks like a cartoon. I want it to look real." (2026-12-25, after looking round the campus. This is the standing rule for every lane. A tool, a car part or a piece of shop equipment is built from its real, published dimensions and shape, with the source named in the log, or it is not there at all. An empty bench is better than a wrong tool.)
 - "I'd like a link after each pass so I can see the changes. Putting pictures in the chat is useless." (2026-12-24. So every landing names the place where it shows, the report gives a link to that place, and nobody sends pictures. See rules 6 and 11.)
 - "This of these for a reference in quality and realness" (2026-12-24, sent with his own thirty-second Champion University film; see "Kev's reference film" below)
 - "Can we make 10 shots with 10 different agents? ... so that way we have 10 every hour instead of one every hour we can get the campus looking like something a human being that's never imagined or talk about grand theft auto six level detail looks cheap compared to what Champion university is going to be you won't be able to tell that you're in a simulation it'll be like the matrix for automotive" (2026-12-24)
