@@ -2,7 +2,7 @@ import {helicopter} from './helicopter.js?v=d8641afb';
 // Ground level stays a clear-span eight-bay teaching garage. Vertical
 // circulation uses a separate collision plan for each upper floor.
 export function buildHQ(api){
- const {T,scene,box,cyl,mesh,mat,label,shadow,texture,prop}=api;
+ const {T,scene,box,cyl,mesh,mat,label,shadow,texture,prop,stamp}=api;
  const floors=[0,8.25,12.94,17.63],obstacles=floors.map(()=>[]),pi=Math.PI;
  const root=new T.Group();root.name='Champion House';root.userData.dynamic=true;scene.add(root);
  const navy=mat(0x0c1923,.38,.4),graphite=mat(0x192733,.33,.54),inox=mat(0xb6c3ce,.24,.81),copper=mat(0xb47c4c,.31,.62);
@@ -58,13 +58,12 @@ export function buildHQ(api){
    prop(p,'coffee-table',x,.039,z,.4,.86,zone);prop(p,'plant-small',x+.16,.462,z-.12,1,1,zone);prop(p,'books',x-.22,.462,z+.1,.5,.62,zone);
    shadow(p,x,z,5.6,4.54,.58,.042);
  }
- // The wall screens carry only the name. The made-up sector charts are gone.
- const display=new T.MeshBasicMaterial({map:texture(768,330,(c,w,h)=>{
-   const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#08131e');g.addColorStop(1,'#1b3545');c.fillStyle=g;c.fillRect(0,0,w,h);
-   c.fillStyle='#800000';c.fillRect(52,96,8,140);
-   c.fillStyle='#fff';c.font='bold 74px Arial, sans-serif';c.fillText('CHAMPION',84,160);
-   c.font='600 34px Arial, sans-serif';c.fillStyle='#c7d2dc';c.fillText('U N I V E R S I T Y',87,222)
- })});
+ // The wall screens carry Kev's own logo and his own line, nothing else.
+ const display=new T.MeshBasicMaterial({map:stamp(texture(1024,440,(c,w,h)=>{
+   const g=c.createRadialGradient(262,h/2,20,262,h/2,760);g.addColorStop(0,'#0a2a63');g.addColorStop(.55,'#021338');g.addColorStop(1,'#010a22');c.fillStyle=g;c.fillRect(0,0,w,h);
+   c.fillStyle='#f1f2f4';c.font='bold 78px Georgia,"Times New Roman",serif';c.fillText('Raise',508,205,460);c.fillText('the Standard',508,292,470);
+   c.fillStyle='#a40e22';c.fillRect(511,325,200,5)
+ }),262,220,392)});
  function desk(p,f,x,z,board){
    const w=board?6.06:3.55,d=board?1.67:1.22;
    block(f,x,z,w+.32,board?3.3:2.87);

@@ -9,3 +9,6 @@
 - Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
 - Offices: leather sofas, lounge chairs, leather chairs at the tables, marble and steel tables, cabinets, books and live plants in place of the box furniture. Carpet tiles and acoustic panels in place of the dot grid and the bare slab. The made-up sector charts on the wall screens are gone.
 - Classrooms: navy school chairs with chrome legs, plants and cabinets. The tool chests and the rack of tires are gone.
+
+## 2026-12-25 17:32 · Kev's logo on the headquarters wall screens
+- Done live with Kev, who sent his real logo and said to use it where it is needed. It comes from brand/ through api.stamp() and api.plate() (rule 13 in LANES.md). Checked in pictures from the stop and up close.
