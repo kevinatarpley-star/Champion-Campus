@@ -6,7 +6,7 @@
 #   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
 #   python3 render/pano.py 4096 11 garage
 #   python3 render/pano.py 4096 12 foodtruck
-#   python3 render/pano.py 4096 16 owner
+#   python3 render/pano.py 4096 12 owner
 #   python3 render/pano.py 4096 11 tools
 #   python3 render/pano.py 4096 12 pool
 #   python3 render/pano.py 4096 40 roof
@@ -142,7 +142,10 @@ def mend(stop):
   # A strut or a post that crosses the two ends at a slant would be drawn twice by a straight run,
   # as a notch six pixels wide. So a row keeps its own end columns where the run would move them
   # by 24 grey levels or more on average, takes the run where that is under 12, and blends between.
-  far=np.mean([np.abs(a[:,c]-r).mean(1) for c,r in zip(cols,runs)],axis=0);pad=np.pad(far,(2,2),mode='edge')
+  # A line thinner than the run (a dark joint between two ceiling panels) moves few of the six
+  # columns, so its mean stays low and it came out with a grey nick: half of the column that moves
+  # most counts as well.
+  off=np.array([np.abs(a[:,c]-r).mean(1) for c,r in zip(cols,runs)]);far=np.maximum(off.mean(0),off.max(0)/2.);pad=np.pad(far,(2,2),mode='edge')
   keep=np.clip((np.max([pad[k:k+H] for k in range(5)],axis=0)-12.)/12.,0.,1.)[:,None]
   for c,r in zip(cols,runs):a[:,c]=keep*a[:,c]+(1.-keep)*r
   Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2)
@@ -198,6 +201,10 @@ def pos(x,y,z): return Vector((x,-z,y))
 # For a Headquarters office floor: strips (strength of the long light lines under the ceiling,
 # which become the room's lamps), weave (the two distances in metres between which the carpet's
 # fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
+# And for the surfaces of that floor: carpet (how wide a carpet tile is, how far apart in tone two
+# may be and how much darker the walked ways are; it takes the place of weave), panels (how wide and
+# how long the acoustic panels of the ceiling are and how wide the joint between them is) and veneer
+# (how wide a sheet of walnut veneer is; it takes the place of wood).
 # For a lounge: leather (a tint for the cognac leather of the sofas, by colour, with a soft sheen).
 # For the sunken lounge of the Commons: lounge (cushion, a tint for the ribbed leather cushions, by
 # colour; floor, a lift for its dark stone floor; and if wanted shine, how rough that floor is where
@@ -242,8 +249,11 @@ STOPS={
  # Shop Owner Training, the first floor of Headquarters above hall A: beside the long table,
  # looking across it to the glass front and the Commons. The sun stands behind the building, so
  # the light lines under the ceiling light the floor and a lower sun reaches in through the west
- # glass and the gap beside the core. 16 samples.
- 'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),sun_height=22,exposure=2.55,strips=12.,weave=(2.2,4.5),navy=(3.8,3.8,5.2),wood=(.5,.48,.52)),
+ # glass and the gap beside the core. The floor is laid carpet tile (`carpet`), the ceiling hangs
+ # in acoustic panels (`panels`), the counter, the tables and the walls behind the desks are walnut
+ # veneer at its true size (`veneer`) and the sofas are a browner cognac than at the Executive
+ # offices (`leather`). 12 samples: the `2048 6` test took 82 seconds.
+ 'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),sun_height=22,exposure=2.55,strips=12.,navy=(3.8,3.8,5.2),leather=(.5,.86,1.3),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012),veneer=.8),
  # Tools, inside Classroom 2 facing the screen. The room looks west over the Commons, toward the
  # sun, so a low sun comes through the gallery glass and the glass front behind the visitor, lies
  # across the floor as far as the first tables and climbs the side wall. The lamp discs are turned
@@ -722,6 +732,180 @@ if stop.get('weave'):
   nt.links.new(bs.inputs['Base Color'].links[0].from_socket,plain.inputs[6]);plain.inputs[7].default_value=(mean[0],mean[1],mean[2],1.)
   nt.links.new(plain.outputs[2],bs.inputs['Base Color'])
   print('WEAVE',cloth.name,'fades to',[round(float(v),3) for v in mean],'between',stop['weave'],'m',flush=True)
+
+def surface(m):
+ # The helpers the office surfaces below are written with. `calc` does a sum, `span` maps one range
+ # onto another, `noise` is a cloud around .5, `mixed` blends two colours, `chance` is a number from
+ # 0 to 1 that stays the same for a slab, and `where` is the place in the world, in metres.
+ nt=m.node_tree;bs=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED')
+ def put(n,k,v):
+  if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
+  else:n.inputs[k].default_value=v
+ def calc(kind,one,two=0.):
+  n=nt.nodes.new('ShaderNodeMath');n.operation=kind;put(n,0,one);put(n,1,two);return n.outputs[0]
+ def span(value,a,c,lo,hi,smooth=False):
+  n=nt.nodes.new('ShaderNodeMapRange')
+  if smooth:n.interpolation_type='SMOOTHSTEP'
+  for k,v in (('Value',value),('From Min',a),('From Max',c),('To Min',lo),('To Max',hi)):put(n,k,v)
+  return n.outputs[0]
+ def join(x,y,z=0.):
+  n=nt.nodes.new('ShaderNodeCombineXYZ');put(n,0,x);put(n,1,y);put(n,2,z);return n.outputs[0]
+ def noise(vector,scale=1.,detail=2.,rough=.5,shift=None):
+  n=nt.nodes.new('ShaderNodeTexNoise');put(n,'Scale',scale);put(n,'Detail',detail);put(n,'Roughness',rough)
+  if shift:
+   move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';put(move,0,vector);move.inputs[1].default_value=shift;vector=move.outputs[0]
+  put(n,'Vector',vector);return n.outputs[0]
+ def mixed(fac,one,two):
+  n=nt.nodes.new('ShaderNodeMix');n.data_type='RGBA'
+  for k,v in ((0,fac),(6,one),(7,two)):put(n,k,(*v,1.) if isinstance(v,tuple) else v)
+  return n.outputs[2]
+ def scaled(colour,tone):
+  n=nt.nodes.new('ShaderNodeVectorMath');n.operation='SCALE';put(n,0,colour);put(n,'Scale',tone);return n.outputs[0]
+ def chance(x,y,z=0.):
+  n=nt.nodes.new('ShaderNodeTexWhiteNoise');n.noise_dimensions='3D';put(n,'Vector',join(x,y,z));return n.outputs['Value']
+ def times(*v):
+  r=v[0]
+  for k in v[1:]:r=calc('MULTIPLY',r,k)
+  return r
+ def bump(height,strength,distance):
+  n=nt.nodes.new('ShaderNodeBump');put(n,'Strength',strength);put(n,'Distance',distance);put(n,'Height',height);put(bs,'Normal',n.outputs[0])
+ def plain(colour,rough=.9):
+  # Only what the eye sees straight on, or through glass, carries the detail. Light that bounces off
+  # the surface meets its plain colour, which took the test render of the first stop to use it from 100 seconds to 82.
+  end=next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL');flat=nt.nodes.new('ShaderNodeBsdfPrincipled');both=nt.nodes.new('ShaderNodeMixShader')
+  put(flat,'Base Color',(*colour,1.));put(flat,'Roughness',rough);put(flat,'Specular IOR Level',.2)
+  put(both,0,nt.nodes.new('ShaderNodeLightPath').outputs['Is Camera Ray']);nt.links.new(flat.outputs[0],both.inputs[1]);nt.links.new(bs.outputs[0],both.inputs[2]);nt.links.new(both.outputs[0],end.inputs['Surface'])
+ geo=nt.nodes.new('ShaderNodeNewGeometry');sep=nt.nodes.new('ShaderNodeSeparateXYZ');put(sep,0,geo.outputs['Position'])
+ cam=nt.nodes.new('ShaderNodeCameraData')
+ from types import SimpleNamespace
+ return SimpleNamespace(nt=nt,bs=bs,put=put,calc=calc,span=span,join=join,noise=noise,mixed=mixed,scaled=scaled,chance=chance,times=times,bump=bump,plain=plain,
+  where=geo.outputs['Position'],toward=geo.outputs['Incoming'],x=sep.outputs[0],y=sep.outputs[1],z=sep.outputs[2],away=cam.outputs['View Distance'])
+
+if stop.get('carpet'):
+ # The office floors of Headquarters carry one small picture for the walk: a grid of threads two
+ # centimetres apart, the same everywhere. Under traced light it fills the lower half of the
+ # picture as a flat grey sheet of dots. `carpet` lays carpet tiles in its place and gives three
+ # numbers: how wide a tile is in metres, how far apart in tone two tiles may be and how much
+ # darker the carpet is where people walk. The tiles lie quarter-turned, as fitters lay them: the
+ # yarn runs along one and across the next, so each catches the light its own way as the visitor
+ # turns. The yarn is a heather of three slate blues with a pale thread here and there, with loops
+ # and seams that show near the feet and melt into one tone where they are finer than a pixel. The
+ # rugs under the lounges share that material and lie three centimetres higher: they get a deep
+ # navy wool with a pale line inside the edge.
+ size,apart,wear=stop['carpet'];b.context.view_layer.update()
+ hit,top,_,_,under,_=s.ray_cast(b.context.evaluated_depsgraph_get(),pos(*stop['eye']),Vector((0,0,-1)))
+ m=under.data.materials[0];g=surface(m);turn=under.matrix_world.to_3x3();rugs={}
+ for p in under.data.polygons:
+  if (turn@p.normal).z>.9 and .02<(under.matrix_world@p.center).z-top.z<.05:
+   for v in p.vertices:
+    w=under.matrix_world@under.data.vertices[v].co;rugs.setdefault(w.x>0,[]).append(w)
+ c=g.calc;ix,iy=c('FLOOR',c('DIVIDE',g.x,size)),c('FLOOR',c('DIVIDE',g.y,size))
+ quarter=c('FLOORED_MODULO',c('ADD',ix,iy),2.);other=c('SUBTRACT',1.,quarter)
+ along=c('ADD',g.times(g.x,quarter),g.times(g.y,other));across=c('ADD',g.times(g.y,quarter),g.times(g.x,other))
+ own=g.chance(ix,iy);seed=c('MULTIPLY',own,91.)
+ fine=g.span(g.away,2.4,6.,1.,0.,True);broad=g.span(g.away,6.,15.,1.,0.,True)
+ yarn=c('SUBTRACT',g.noise(g.join(c('MULTIPLY',across,190.),c('MULTIPLY',along,9.),seed),1.,2.,.55),.5)
+ streak=c('SUBTRACT',g.noise(g.join(c('MULTIPLY',across,44.),c('MULTIPLY',along,2.4),c('ADD',seed,17.)),1.,3.,.55),.5)
+ loop=c('SUBTRACT',g.noise(g.where,150.,1.,.5),.5)
+ h=c('ADD',c('ADD',g.times(yarn,fine,1.7),g.times(streak,broad,1.0)),g.times(loop,fine,.9))
+ mid=(.056,.071,.106);deep=(.020,.027,.046);pale=(.092,.115,.166)
+ wool=g.mixed(g.span(h,-.42,.42,0.,1.),deep,pale)
+ thread=g.times(g.span(g.noise(g.join(c('MULTIPLY',across,150.),c('MULTIPLY',along,22.),c('ADD',seed,41.)),1.,1.,.5),.72,.79,0.,1.,True),fine,.40)
+ wool=g.mixed(thread,wool,(.20,.215,.24))
+ edge=c('MULTIPLY',c('MINIMUM',c('ABSOLUTE',c('SUBTRACT',c('DIVIDE',g.x,size),c('ROUND',c('DIVIDE',g.x,size)))),c('ABSOLUTE',c('SUBTRACT',c('DIVIDE',g.y,size),c('ROUND',c('DIVIDE',g.y,size))))),size)
+ seam=g.times(g.span(edge,.0008,.0034,1.,0.,True),g.span(g.noise(g.where,11.,2.,.6),.36,.62,.3,1.,True),g.span(g.away,3.,9.,1.,.25,True))
+ walked=g.span(g.noise(g.where,.21,2.,.5,(3.,47.,1.)),.44,.66,0.,1.,True)
+ split=g.nt.nodes.new('ShaderNodeSeparateXYZ');g.put(split,0,g.toward)
+ lay=c('ADD',1.,g.times(c('ADD',g.times(split.outputs[0],quarter),g.times(split.outputs[1],other)),env('CARPET_LAY',.11)))
+ tone=g.times(lay,g.span(own,0.,1.,1.-apart,1.+apart),g.span(g.noise(g.where,.24,4.,.55),.32,.68,.94,1.06),c('SUBTRACT',1.,g.times(walked,wear)),c('SUBTRACT',1.,g.times(seam,.55)))
+ floor=g.scaled(wool,tone)
+ if rugs:
+  inside=None
+  for pts in rugs.values():
+   x0,x1,y0,y1=min(v.x for v in pts),max(v.x for v in pts),min(v.y for v in pts),max(v.y for v in pts)
+   d=c('MINIMUM',c('MINIMUM',c('SUBTRACT',g.x,x0),c('SUBTRACT',x1,g.x)),c('MINIMUM',c('SUBTRACT',g.y,y0),c('SUBTRACT',y1,g.y)))
+   inside=d if inside is None else c('MAXIMUM',inside,d)
+  line=g.times(g.span(inside,.150,.156,0.,1.),g.span(inside,.184,.190,1.,0.))
+  knot=g.span(c('ADD',g.times(c('SUBTRACT',g.noise(g.where,95.,2.,.6),.5),fine),g.times(c('SUBTRACT',g.noise(g.where,5.,3.,.55),.5),.5)),-.35,.35,.72,1.28)
+  rug=g.scaled(g.mixed(line,(.014,.027,.066),(.34,.31,.26)),knot);floor=g.mixed(c('GREATER_THAN',g.z,top.z+.012),floor,rug)
+ g.put(g.bs,'Base Color',floor);g.put(g.bs,'Roughness',.96);g.put(g.bs,'Metallic',0.);g.put(g.bs,'Specular IOR Level',.12)
+ g.put(g.bs,'Sheen Weight',env('CARPET_SHEEN',.22));g.put(g.bs,'Sheen Roughness',.5);g.put(g.bs,'Sheen Tint',(.74,.84,1.,1.))
+ g.bump(c('SUBTRACT',g.times(c('ADD',yarn,loop),fine,1.4),g.times(seam,.7)),.55,.0035)
+ g.plain(mid)
+ print('CARPET',m.name,'tiles of',size,'m,',apart,'apart, walked',wear,'darker, rugs:',len(rugs),flush=True)
+
+if stop.get('panels'):
+ # The ceiling of an office floor is one bare cream slab for the walk, with a shine like plastic,
+ # and it fills the upper half of the picture. `panels` hangs acoustic panels there: how wide one is
+ # in metres (a third of the way from one light line to the next, so the lines cover every third
+ # joint), about how long it is, and how wide the dark joint between two is. Only the faces that
+ # look straight down right above the visitor's floor are changed. The rest of the cream stays.
+ wide,long,gap=stop['panels'];b.context.view_layer.update()
+ hit,roof,_,_,over,_=s.ray_cast(b.context.evaluated_depsgraph_get(),pos(*stop['eye']),Vector((0,0,1)))
+ turn=over.matrix_world.to_3x3();faces=[p for p in over.data.polygons if (turn@p.normal).z<-.9 and abs((over.matrix_world@p.center).z-roof.z)<.01 and p.area>1.]
+ ys=[(over.matrix_world@over.data.vertices[v].co).y for p in faces for v in p.vertices];y0,y1=min(ys),max(ys);deep=(y1-y0)/max(1,round((y1-y0)/long))
+ m=over.data.materials[faces[0].material_index].copy();m.name='Acoustic ceiling';g=surface(m);c=g.calc
+ px,py=c('DIVIDE',g.x,wide),c('DIVIDE',c('SUBTRACT',g.y,y0),deep)
+ near=c('MINIMUM',g.times(c('ABSOLUTE',c('SUBTRACT',px,c('ROUND',px))),wide),g.times(c('ABSOLUTE',c('SUBTRACT',py,c('ROUND',py))),deep))
+ joint=g.span(near,gap*.40,gap*.62,1.,0.,True);soft=g.span(near,gap*.5,gap*.5+.035,1.,0.,True)
+ own=g.chance(c('FLOOR',px),c('FLOOR',py),7.);close=g.span(g.away,3.,8.,1.,0.,True)
+ fibre=c('SUBTRACT',g.noise(g.where,62.,4.,.65),.5)
+ tone=g.times(g.span(own,0.,1.,.965,1.035),c('SUBTRACT',1.,g.times(soft,.10)),c('ADD',1.,g.times(fibre,close,.30)),g.span(g.noise(g.where,.5,3.,.5),.32,.68,.975,1.025))
+ g.put(g.bs,'Base Color',g.mixed(joint,g.scaled((.83,.81,.765),tone),(.010,.010,.011)))
+ g.put(g.bs,'Roughness',.92);g.put(g.bs,'Metallic',0.);g.put(g.bs,'Specular IOR Level',.15)
+ g.bump(c('SUBTRACT',g.times(fibre,close,.5),joint),.5,.006)
+ g.plain((.80,.78,.735));over.data.materials.append(m)
+ for p in faces:p.material_index=len(over.data.materials)-1
+ print('PANELS',over.name,len(faces),'faces are acoustic panels of',round(wide,3),'by',round(deep,3),'m',flush=True)
+
+if stop.get('veneer'):
+ # Every piece of walnut in the walk shows one small drawing of wood pulled over its whole face, so
+ # a counter six metres long is a smear of brown blots. `veneer` gives the width of a sheet of
+ # veneer in metres. Every face of the walnut then carries real walnut at its true size:
+ # upright on counters and walls, lengthwise on table tops, rails and edges, laid in sheets that
+ # mirror each other two by two (book-matched), with a hairline joint between them.
+ import numpy as np
+ leafed=[]
+ for m in b.data.materials:
+  if not m.use_nodes or not m.name.startswith('Surface'):continue
+  t=next((n for n in m.node_tree.nodes if n.type=='TEX_IMAGE'),None)
+  if t is None or tuple(t.image.size)!=(128,512):continue
+  px=np.empty(128*512*4,np.float32);t.image.pixels.foreach_get(px);r,gr,bl=px.reshape(-1,4)[:,:3].mean(0)
+  if r>1.4*gr and gr>1.2*bl:leafed.append(m)
+ b.context.view_layer.update()
+ for m in leafed:
+  for o in b.data.objects:
+   if o.type!='MESH' or m.name not in [k.name for k in o.data.materials if k]:continue
+   me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float64);me.vertices.foreach_get('co',co);co=co.reshape(-1,3)
+   M=np.array(o.matrix_world);co=co@M[:3,:3].T+M[:3,3]
+   uv=me.uv_layers.new(name='Veneer');out=np.zeros((len(me.loops),2),np.float32);sheet=stop['veneer']
+   for p in me.polygons:
+    v=co[list(p.vertices)];lo,hi=v.min(0),v.max(0);d=hi-lo;nz=(M[:3,:3]@np.array(p.normal))[2]
+    if abs(nz)<.5:
+     side=0 if d[0]>=d[1] else 1
+     a,l=(side,2) if d[2]>=.3 else (2,side)
+    else:a,l=(1,0) if d[0]>=d[1] else (0,1)
+    w=max(d[a],1e-4);k=max(1,round(w/sheet));mark=int(abs(np.sin(((lo+hi)/2)@np.array([12.9898,78.233,37.719])))*43758)%60
+    for i,li in enumerate(p.loop_indices):out[li]=((v[i,a]-lo[a])/w*k*min(1.,w/sheet/k)+2*mark,v[i,l]+mark*3.7)
+   uv.data.foreach_set('uv',out.ravel())
+  g=surface(m);c=g.calc;at=g.nt.nodes.new('ShaderNodeUVMap');at.uv_map='Veneer'
+  split=g.nt.nodes.new('ShaderNodeSeparateXYZ');g.put(split,0,at.outputs[0]);U,V=split.outputs[0],split.outputs[1]
+  pair=c('FLOOR',c('DIVIDE',U,2.));f=c('PINGPONG',U,1.);x=c('MULTIPLY',f,sheet);seed=c('MULTIPLY',g.chance(pair,3.),83.)
+  close=g.span(g.away,3.,8.,1.,0.,True)
+  warp=c('SUBTRACT',g.noise(g.join(c('MULTIPLY',x,2.6),c('MULTIPLY',V,.75),seed),1.,2.,.5),.5)
+  rings=c('SUBTRACT',g.noise(g.join(c('ADD',c('MULTIPLY',x,30.),c('MULTIPLY',warp,17.)),c('MULTIPLY',V,.7),c('ADD',seed,5.)),1.,3.,.62),.5)
+  lines=c('SUBTRACT',g.noise(g.join(c('ADD',c('MULTIPLY',x,150.),c('MULTIPLY',warp,70.)),c('MULTIPLY',V,2.6),c('ADD',seed,11.)),1.,2.,.55),.5)
+  pores=g.times(g.span(g.noise(g.join(c('ADD',c('MULTIPLY',x,430.),c('MULTIPLY',warp,150.)),c('MULTIPLY',V,17.),c('ADD',seed,19.)),1.,1.,.5),.60,.72,0.,1.,True),close)
+  h=c('ADD',c('MULTIPLY',rings,1.55),c('MULTIPLY',lines,.75))
+  colour=g.mixed(g.span(h,-.36,.36,0.,1.),(.031,.0155,.0085),(.150,.079,.041))
+  tone=g.times(g.span(g.noise(g.join(c('MULTIPLY',x,4.),c('MULTIPLY',V,2.2),c('ADD',seed,29.)),1.,3.,.5),.32,.68,.84,1.16),g.span(g.chance(c('FLOOR',U),9.),0.,1.,.94,1.06),c('SUBTRACT',1.,c('MULTIPLY',pores,.42)))
+  joint=g.times(g.span(c('MULTIPLY',f,sheet),.0006,.0018,1.,0.,True),g.span(g.away,3.,9.,1.,.3,True))
+  other=g.times(g.span(c('MULTIPLY',c('SUBTRACT',1.,f),sheet),.0006,.0018,1.,0.,True),g.span(g.away,3.,9.,1.,.3,True))
+  tone=g.times(tone,c('SUBTRACT',1.,c('MULTIPLY',c('MAXIMUM',joint,other),.6)))
+  g.put(g.bs,'Base Color',g.scaled(colour,tone));g.put(g.bs,'Metallic',0.);g.put(g.bs,'Roughness',g.span(h,-.36,.36,.56,.44));g.put(g.bs,'Specular IOR Level',.38);g.put(g.bs,'Coat Weight',.05);g.put(g.bs,'Coat Roughness',.25)
+  g.bump(g.times(c('ADD',c('MULTIPLY',pores,-1.),c('MULTIPLY',lines,.4)),close),.16,.0012)
+  g.plain((.085,.046,.025))
+  print('VENEER',m.name,'in sheets of',stop['veneer'],'m',flush=True)
 
 if stop.get('roofing'):
  # The roof of Headquarters is one flat grey sheet for the walk. Seen from a step above it, under
