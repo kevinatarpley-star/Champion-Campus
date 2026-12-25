@@ -124,6 +124,23 @@ export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>
    })());
    return pictures.get(file)
  }
+ // The lighter twin for far away: a shorter index list over the same points. A tree keeps every
+ // third leaf and grows it, so the crown stays full.
+ function light(geo,data,part){
+   const far=part.far,out=new T.BufferGeometry();if(!far)return null;
+   for(const k of ['normal','uv'])out.setAttribute(k,geo.getAttribute(k));
+   if(!far.leaf){
+     out.setAttribute('position',geo.getAttribute('position'));
+     out.setIndex(new T.BufferAttribute(part.wide?new Uint32Array(data,far.index,far.i):new Uint16Array(data,far.index,far.i),1));return out
+   }
+   const from=new Int16Array(data,part.position,part.v*4),to=from.slice(),index=[];
+   for(let leaf=0;leaf<part.v;leaf+=8*far.leaf){
+     for(let c=0;c<3;c++){let mid=0;for(let i=0;i<8;i++)mid+=from[(leaf+i)*4+c]/8;for(let i=0;i<8;i++){const at=(leaf+i)*4+c;to[at]=Math.max(-32767,Math.min(32767,mid+(from[at]-mid)*far.grow))}}
+     for(const q of [leaf,leaf+4])index.push(q,q+1,q+2,q,q+2,q+3)
+   }
+   out.setAttribute('position',new T.InterleavedBufferAttribute(new T.InterleavedBuffer(to,4),3,0,true));
+   out.setIndex(new T.BufferAttribute(part.v>65535?new Uint32Array(index):new Uint16Array(index),1));return out
+ }
  const kinds=[...new Set(placed.map(p=>p.name))];
  const worker=async()=>{for(let name;(name=kinds.shift());){
    const spec=list[name];if(!spec)continue;
@@ -139,19 +156,50 @@ export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>
        const [map,normalMap,orm]=await Promise.all([part.color&&picture(part.color,true),!coarse&&part.bumps&&picture(part.bumps),part.orm&&picture(part.orm)]);
        const m=new T.MeshStandardMaterial({map:map||null,normalMap:normalMap||null,roughnessMap:orm||null,metalnessMap:orm||null,roughness:part.rough??1,metalness:part.metal??(orm?1:0),side:part.both?T.DoubleSide:T.FrontSide,alphaTest:part.cut||0});
        m.name='Prop '+name;
-       const byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
-       for(const [zone,all] of byZone){
-         const o=new T.InstancedMesh(geo,m,all.length);all.forEach((at,i)=>o.setMatrixAt(i,new T.Matrix4().multiplyMatrices(at,fit)));
-         o.name='Prop '+name+' '+zone;o.castShadow=!coarse;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.visible=false;scene.add(o);sets.push({o,zone})
-       }
+       const twin=light(geo,data,part),byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
+       for(const [zone,all] of byZone)sets.push(stand(T,scene,{name,zone,geo,twin,m,fit,all,half:spec.half,open:zone==='commons'||zone==='grounds',coarse}))
      }
      refresh()
    }catch(e){/* A piece that cannot be fetched is left out. */}
  }};
  await Promise.all([worker(),worker(),worker(),worker()]);return sets
 }
-export function nearProps(sets,{x,y,z}){
- for(const {o,zone} of sets){const [a,b,c,r]=ZONES[zone];o.visible=Math.hypot(x-a,(y-b)*1.6,z-c)<r+(zone==='commons'||zone==='grounds'?62:26)}
+// Every copy of one part in one zone. The full shape and its lighter twin share one list of places. Out of
+// doors the sun's shadow pass still draws every copy, so a tree behind the visitor keeps its shadow.
+function stand(T,scene,{name,zone,geo,twin,m,fit,all,half,open,coarse}){
+ const n=all.length,places=new Float32Array(n*16),middle=new Float32Array(n*4),one=new T.Matrix4(),at=new T.Vector3();
+ all.forEach((w,i)=>{one.multiplyMatrices(w,fit).toArray(places,i*16);at.setFromMatrixPosition(one).toArray(middle,i*4);middle[i*4+3]=one.getMaxScaleOnAxis()*1.6});
+ const make=(g,shade)=>{
+   const o=new T.InstancedMesh(g,m,n);o.instanceMatrix.array.set(places);o.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   o.name='Prop '+name+' '+zone;o.castShadow=shade;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.userData.liveInstances=true;o.visible=false;
+   o.userData.seen=0;o.onBeforeShadow=()=>{o.count=n};o.onBeforeRender=()=>{o.count=o.userData.seen};scene.add(o);return o
+ };
+ return {name,zone,n,places,middle,switchAt:Math.max(11,half*7),o:make(geo,open&&!coarse),far:twin?make(twin,false):null,order:new Int32Array(n).fill(-1),farOrder:new Int32Array(n).fill(-1)}
+}
+let view=null;
+// Under the four halls a floor hides the rooms above. Everywhere else a room shows from near by. What stands
+// outdoors shows from anywhere, until it is only a few dots tall.
+const below=(x,y,z)=>{const a=Math.max(Math.abs(x),Math.abs(z)),b=Math.min(Math.abs(x),Math.abs(z));return y<6&&a>31.8&&a<54&&b<24.5};
+export function nearProps(sets,camera){
+ if(!sets.length)return;
+ view||={frustum:new T.Frustum(),clip:new T.Matrix4(),ball:new T.Sphere()};
+ const {x,y,z}=camera.position,{frustum,clip,ball}=view,hidden=below(x,y,z);
+ camera.updateMatrixWorld();frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+ for(const s of sets){
+   const [a,b,c,r]=ZONES[s.zone],open=s.zone==='commons'||s.zone==='grounds';
+   const shown=!(hidden&&!open)&&Math.hypot(x-a,(y-b)*1.6,z-c)<r+(open?900:26);
+   let near=0,far=0,moved=false,farMoved=false,rest=s.n;
+   if(shown)for(let i=0;i<s.n;i++){
+     const j=i*4;ball.center.fromArray(s.middle,j);ball.radius=s.middle[j+3];
+     const dist=Math.hypot(s.middle[j]-x,s.middle[j+1]-y,s.middle[j+2]-z),seen=ball.radius>dist*.0045&&frustum.intersectsSphere(ball),light=s.far&&dist>s.switchAt;
+     // Copies the camera sees come first. The others follow, for the shadow pass alone.
+     const to=seen&&!light?near++:--rest;
+     if(s.order[to]!==i){s.order[to]=i;moved=true;s.o.instanceMatrix.array.set(s.places.subarray(i*16,i*16+16),to*16)}
+     if(seen&&light){if(s.farOrder[far]!==i){s.farOrder[far]=i;farMoved=true;s.far.instanceMatrix.array.set(s.places.subarray(i*16,i*16+16),far*16)}far++}
+   }
+   s.o.userData.seen=near;s.o.visible=shown&&(near>0||s.o.castShadow);if(moved)s.o.instanceMatrix.needsUpdate=true;
+   if(s.far){s.far.userData.seen=far;s.far.visible=shown&&far>0;if(farMoved)s.far.instanceMatrix.needsUpdate=true}
+ }
 }
 
 // A batch may span the whole site. For a single camera without shadow passes,

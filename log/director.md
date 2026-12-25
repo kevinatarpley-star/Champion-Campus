@@ -23,3 +23,8 @@
 - Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
 - studio.js: api.prop() and loadProps() (one draw call for each kind in each zone, after the first frame, half-size pictures on phones). campus.js: the V8 exhibit, the pace car and the lift controls are gone, a bay offers the next bay, the lap is seen from a driver's eye height, and the tone is AgX with a print curve in place of ACES. entry.js: the V8 and Driver's seat stops are gone; Classic car gallery is now Courtyard garden and Turntable close-up is The lounge.
 - render/logic.cjs still checks any car or lift that stands on the campus in full, and now also that every finished piece is on the list with its files, author, source and licence.
+
+## 2026-12-25 16:56 · The walk draws only the pieces the camera sees, and the smoke test waits for all of them
+- Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
+- studio.js: finished pieces are culled one by one, far ones use their lighter twin, and a floor hides the rooms above. Measured with everything loaded: garage 677,362 to 183,854 triangles, stairs 871,051 to 266,943, commons 801,150 to 522,584, advisor 494,857 to 276,859. Trees now show from the air and from the entrance.
+- render/smoke.cjs and render/capture.cjs wait until every piece has loaded. Before this the numbers changed from run to run.

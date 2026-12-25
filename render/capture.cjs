@@ -23,7 +23,7 @@ const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
     const [name,what]=shot.split('=');
     await page.evaluate(async what=>{
       const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\w+$/.test(n));
-      const m=await import(src);
+      const m=await import(src);await m.furnished;
       if(what.includes(':')){const [fn,args]=what.split(':');m.guide[fn](...args.split(',').map(Number))}
       else m.openStop(what)
     },what);

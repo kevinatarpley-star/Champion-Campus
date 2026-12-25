@@ -386,7 +386,7 @@ function project(){
    place('Champion Circuit',remaining===0?'Lap complete':Math.round((1-remaining)*length)+' / '+Math.round(length)+' m');
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
- nearProps(propSets,camera.position);
+ nearProps(propSets,camera);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
 }
