@@ -3,7 +3,7 @@ import {reflections} from './reflections.js?v=dd1558b8';
 import {shopFinish} from './shop-finish.js?v=566b0027';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=aaa56f57';
-import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=be7ada52';
+import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=419e6e84';
 import {environment} from './atmosphere.js?v=91998f7c';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=f24c22f3';
@@ -72,7 +72,8 @@ const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);pac
 // Separate halls are culled independently, including their distant small hardware.
 for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
 const workLight={value:0};
-const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
+api.redraw=()=>{changed=true};
+const mapsReady=Promise.all([api.crestReady,shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
 lightWater(terrace,poolTime,api.sun);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);

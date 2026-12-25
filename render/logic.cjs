@@ -4,6 +4,11 @@ let ids=new Map(),update;
 function element(id){if(!ids.has(id))ids.set(id,{style:{},addEventListener(){},append(){},add(){},setAttribute(){},querySelector(){return element('label')},focus(){},close(){this.open=false},showModal(){this.open=true}});return ids.get(id)}
 globalThis.document={getElementById:element,createElement:(n)=>n==='canvas'?createCanvas(100,100):element(n),querySelector:element};
 globalThis.requestAnimationFrame=fn=>{if(fn.name==='frame')update=fn;else setTimeout(fn,1)};
+// Kev's own logo is the only one on the page: his picture, in every place that shows a brand, and no mark drawn beside it.
+for(const f of ['index.html','campus.html']){
+  const html=fs.readFileSync(f,'utf-8'),spots=html.split('class="brand"').length-1,crests=html.split('<div class="brand"><img src="./brand/crest.webp"').length-1;
+  if(!spots||spots!==crests||!fs.existsSync('brand/crest.webp')||!fs.existsSync('brand/logo-original.jpg')){console.error('The logo on '+f+' is not the one in brand/.');process.exit(1)}
+}
 // Look-around pictures: each one belongs to a tour stop, is a full 360 by 180 degree
 // picture with a power-of-two width, and was rendered from that stop's own eye position.
 const entrySource=fs.readFileSync('entry.js','utf-8'),aroundSource=fs.readFileSync('around.js','utf-8'),panoSource=fs.readFileSync('render/pano.py','utf-8');

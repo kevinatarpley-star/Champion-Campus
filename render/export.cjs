@@ -1,6 +1,6 @@
 // Developer build only. Run node render/export.cjs. No WebGL or UI is involved.
 const fs=require('node:fs'), path=require('node:path');
-const {createCanvas,GlobalFonts}=require('@napi-rs/canvas');
+const {createCanvas,GlobalFonts,loadImage}=require('@napi-rs/canvas');
 const out=path.join(__dirname,'exported');
 fs.mkdirSync(out,{recursive:true});
 // Skia's bare "sans-serif" fallback can be a serif face on Linux.
@@ -18,6 +18,8 @@ function canvasElement(){
 globalThis.document={createElement:canvasElement};
 globalThis.matchMedia=()=>({matches:false});
 async function main(){
+ // Kev's own logo for every sign that carries it (stamp and plate in studio.js).
+ globalThis.crestImage=await loadImage(path.join(__dirname,'..','brand','crest.webp'));
  const [{studio},{environment},{createCarFactory},{buildCommons},{hangout},{buildGarages},{buildTrack},{buildLandscape}]=await Promise.all(
  ['studio','atmosphere','cars','commons','hangout','garages','track','landscape'].map(n=>import('../'+n+'.js')));
  const renderer={capabilities:{getMaxAnisotropy:()=>8}},api=studio(renderer),{scene,T}=api;

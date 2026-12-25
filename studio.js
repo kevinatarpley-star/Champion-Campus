@@ -106,7 +106,22 @@ export function studio(renderer) {
    for(let d of dynamic)batch(d);
    for(let i=root.children.length-1;i>=0;i--){let e=root.children[i];if(e.isGroup&&!e.children.length&&!e.userData.dynamic)e.removeFromParent()}
  }
- return {T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch,prop,placed,planted:[]}
+ // Kev's own logo, from his file. Signs show that picture and nothing drawn by hand.
+ // stamp() puts it on a finished sign texture, centre x,y and height h in the sign's own pixels.
+ // plate() hangs it on a wall by itself. An offline export hands the picture over as crestImage.
+ const crestReady=globalThis.crestImage?Promise.resolve(globalThis.crestImage):typeof Image==='undefined'?Promise.resolve(null)
+   :new Promise(r=>{const i=new Image();i.onload=()=>r(i);i.onerror=()=>r(null);i.src='./brand/crest.webp'});
+ function stamp(map,x,y,h){
+   const put=i=>{if(!i)return;const w=h*i.width/i.height;map.image.getContext('2d').drawImage(i,x-w/2,y-h/2,w,h);map.needsUpdate=true;out.redraw?.()};
+   if(globalThis.crestImage)put(globalThis.crestImage);else crestReady.then(put);return map
+ }
+ let plateMaterial;
+ function plate(parent,x,y,z,h,r=0){
+   plateMaterial||=new T.MeshBasicMaterial({map:stamp(texture(639,700,()=>{}),319.5,350,700),transparent:true,depthWrite:false,toneMapped:false});
+   const o=mesh(parent,plane,plateMaterial,x,y,z,r);o.scale.set(h*639/700,h,1);o.renderOrder=3;return o
+ }
+ const out={T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch,prop,placed,planted:[],stamp,plate,crestReady};
+ return out
 }
 
 // Loads the finished pieces, four kinds at a time, and stands every copy of a kind in one draw call for

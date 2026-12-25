@@ -19,6 +19,6 @@
     {"id": "cars", "minute": 37, "name": "Cars and the helicopter", "see": "gallery", "owns": ["cars*.js", "vehicle-surfaces*.js", "helicopter*.js", "exhibits/**", "render/pack-v8.cjs"]},
     {"id": "light", "minute": 43, "name": "Light and materials", "see": "garage", "owns": ["reflections*.js", "recovery*.js", "light*.js", "mats/**", "render/bake*"]},
     {"id": "rooms", "minute": 49, "name": "Classrooms and headquarters rooms", "see": "advisor", "owns": ["academy*.js", "headquarters*.js"]},
-    {"id": "director", "minute": 55, "name": "Director", "owns": ["campus.js", "campus.css", "entry.js", "entry.css", "index.html", "campus.html", "studio.js", "lanes.json", "LANES.md", "README.md", "CAMPUS_BUILD_LOG.md", "views/**", "thumbs/**", "render/logic.cjs", "render/capture.cjs", "render/export.cjs", "render/stamp.cjs", "render/land.cjs", "render/lane.cjs", "render/smoke.cjs", "render/stills.cjs", "render/see.cjs", "log/*.md"]}
+    {"id": "director", "minute": 55, "name": "Director", "owns": ["brand/**", "campus.js", "campus.css", "entry.js", "entry.css", "index.html", "campus.html", "studio.js", "lanes.json", "LANES.md", "README.md", "CAMPUS_BUILD_LOG.md", "views/**", "thumbs/**", "render/logic.cjs", "render/capture.cjs", "render/export.cjs", "render/stamp.cjs", "render/land.cjs", "render/lane.cjs", "render/smoke.cjs", "render/stills.cjs", "render/see.cjs", "log/*.md"]}
   ]
 }

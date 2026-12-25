@@ -28,3 +28,10 @@
 - Done live with Kev, who said: any tool or car part must be 100% accurate, if not remove it; the couches and pool looked fake; the entire thing looks like a cartoon.
 - studio.js: finished pieces are culled one by one, far ones use their lighter twin, and a floor hides the rooms above. Measured with everything loaded: garage 677,362 to 183,854 triangles, stairs 871,051 to 266,943, commons 801,150 to 522,584, advisor 494,857 to 276,859. Trees now show from the air and from the entrance.
 - render/smoke.cjs and render/capture.cjs wait until every piece has loaded. Before this the numbers changed from run to run.
+
+## 2026-12-25 17:30 · Kev's real logo is in, and the made-up one is out
+- Done live with Kev, who sent his logo file and said: make sure to use the correct logo when needed. Also from him: people should ask whether we live in a simulation because the campus feels so real, and there is space for a 4x4 area and a drag strip.
+- brand/ holds his file (logo-original.jpg) and crest.webp, the same picture with only the plain navy round it made see-through. studio.js: stamp() and plate() put it on signs, export.cjs hands it to the offline renders. Rule 13 in LANES.md now says how to use it, and render/logic.cjs fails if the page shows any other mark.
+- It stands on the page header, the loading screen, the browser tab and home screen icon, the stage screen, the lectern, the headquarters wall screens and the two entrance pillars. The three red stripes and the CU mark are gone from all of them.
+- Checked in pictures at 1240 x 804, 440 x 894 and 844 x 390 with touch: nothing covers it and it covers no button or name.
+- FOR THE VIEWS LANE, first after the HOLD ends: pano/pool.jpg still shows the old striped stage screen and the CU lectern, and views/pool.jpg is its first frame. Make that stop again with the Tool wall.

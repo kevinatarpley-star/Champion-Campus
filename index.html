@@ -6,13 +6,15 @@
 <meta name="robots" content="noindex,nofollow">
 <meta name="theme-color" content="#0c1923">
 <title>Champion University | Walk the campus</title>
-<link rel="stylesheet" href="./campus.css?v=33304431">
-<link rel="stylesheet" href="./entry.css?v=7a30e1f9">
+<link rel="icon" type="image/png" sizes="64x64" href="./brand/icon-64.png">
+<link rel="apple-touch-icon" href="./brand/icon-180.png">
+<link rel="stylesheet" href="./campus.css?v=849a06ed">
+<link rel="stylesheet" href="./entry.css?v=58180c7c">
 </head>
 <body>
 <canvas id="world" tabindex="0" aria-label="Champion University. Drag to look, use the joystick or arrow keys to walk."></canvas>
 <header>
- <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
+ <div class="brand"><img src="./brand/crest.webp" width="639" height="700" alt="Champion University" draggable="false"></div>
  <nav><button id="aerial" aria-label="Aerial view"><svg viewBox="0 0 24 24"><path d="M12 3 2 8.5 12 14l10-5.5L12 3zm-10 10 10 5.5L22 13M2 17l10 5 10-5"/></svg><span>Aerial view</span></button>
  <button id="map" aria-controls="directory"><svg viewBox="0 0 24 24"><path d="M2 5 9 2l6 3 7-3v17l-7 3-6-3-7 3V5zM9 2v17m6-14v17"/></svg>Campus map</button></nav>
 </header>
@@ -30,13 +32,13 @@
  <a class="sim" href="./workshop.html">Original workshop simulator <span>→</span></a>
  <a class="sim" href="https://champion-university-hpgsss.subscribepage.io/?utm_source=virtual-campus&amp;utm_medium=cta" target="_blank" rel="noopener">Free DVI Playbook preview <span>↗</span></a>
 </dialog>
-<div id="load"><div class="brand"><i></i><div>CHAMPION<span>UNIVERSITY</span></div></div><progress></progress><small>Opening the Commons…</small></div>
+<div id="load"><div class="brand"><img src="./brand/crest.webp" width="639" height="700" alt="Champion University" draggable="false"></div><progress></progress><small>Opening the Commons…</small></div>
 <div id="error" hidden><h2>3D view unavailable</h2><p>This browser couldn’t open the campus. Try a browser with WebGL enabled, or use the original workshop.</p><a href="./workshop.html">Open the workshop →</a></div>
 <div id="entry" aria-label="Rendered campus tour">
  <img id="photograph" src="./views/headquarters.jpg" alt="Headquarters" fetchpriority="high" draggable="false">
  <canvas id="around" aria-hidden="true"></canvas>
  <div class="introline">
-  <div class="brand"><i aria-hidden="true"></i><div>CHAMPION<span>UNIVERSITY</span></div></div>
+  <div class="brand"><img src="./brand/crest.webp" width="639" height="700" alt="Champion University" draggable="false"></div>
   <div class="browse">
    <button id="fit" title="Show entire image" aria-pressed="false" aria-label="Show entire image"><svg viewBox="0 0 24 24"><path d="M3 9V4h5m8 0h5v5M3 15v5h5m8 0h5v-5"/><path d="M7 9h10v6H7z"/></svg></button>
    <button id="prev" aria-label="Previous view"><svg viewBox="0 0 24 24"><path d="M15 5 8 12l7 7"/></svg></button>
@@ -56,5 +58,5 @@
   <div id="tape" class="tape" role="group" aria-label="Campus views"></div>
  </div>
 </div>
-<script type="module" src="./entry.js?v=0862385e"></script>
+<script type="module" src="./entry.js?v=04d382b8"></script>
 </body></html>
