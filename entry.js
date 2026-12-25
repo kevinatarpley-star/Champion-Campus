@@ -120,10 +120,10 @@ async function launch(){
    if(!loaded){
      // Keep the lightweight still tour independent. Only fetch the engine and
      // model code once the visitor actually asks to walk.
-     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=623229a6','garages.js?v=4a08c72f','headquarters.js?v=ad91fd52','academy.js?v=01de647b','approach.js?v=9360d057','plaza.js?v=73de9903','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=27390f82']){
+     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=623229a6','garages.js?v=aa2a706e','headquarters.js?v=ad91fd52','academy.js?v=01de647b','approach.js?v=9360d057','plaza.js?v=73de9903','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=27390f82']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=e994fd5e');
+     app=await import('./campus.js?v=03553b18');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;
