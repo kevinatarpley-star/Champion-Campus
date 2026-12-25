@@ -17,7 +17,7 @@
 #   python3 render/pano.py 4096 14 toolwall
 #   python3 render/pano.py 4096 18 stairs
 #   python3 render/pano.py 4096 10 cockpit
-#   python3 render/pano.py 4096 13 gallery
+#   python3 render/pano.py 4096 16 gallery
 #   python3 render/pano.py 4096 10 detail
 #   python3 render/pano.py 4096 12 cafe
 #   python3 render/pano.py 4096 18 billiards
@@ -260,8 +260,12 @@ STOPS={
  # own sun, on the east side under the dome, about five metres from the teal coupe on its round
  # plinth. The stage screen, the pool and hall C stand behind the car, the food truck and hall D
  # are to the left, and the lounge with the turntable car is to the right. It stands in the same
- # courtyard as The Commons stop, so it takes the same settings. 13 samples.
- 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # courtyard as The Commons stop, so it takes the same settings, with `lounge`, `paving` and
+ # `plaza` as at the Food truck stop: the visitor stands on the paving under the dome, the lounge
+ # lies a few steps to the right and the square slabs begin past the dome's edge. 16 samples: the
+ # `2048 6` test took 60 seconds, and a sample at 4096 wide then cost 40 to 42, so each eye took
+ # about eleven minutes.
+ 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
  # Turntable close-up, the stop after the Classic car gallery: outdoors in the Commons under the
  # walk's own sun, down in the sunken lounge under the dome, about three metres from the nose of
  # the fastback on its turntable, with the sofas all round and the four halls above the steps. It
