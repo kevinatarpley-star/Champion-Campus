@@ -2,7 +2,7 @@ import {helicopter} from './helicopter.js?v=d8641afb';
 // Ground level stays a clear-span eight-bay teaching garage. Vertical
 // circulation uses a separate collision plan for each upper floor.
 export function buildHQ(api){
- const {T,scene,box,cyl,mesh,mat,label,shadow,texture}=api;
+ const {T,scene,box,cyl,mesh,mat,label,shadow,texture,prop}=api;
  const floors=[0,8.25,12.94,17.63],obstacles=floors.map(()=>[]),pi=Math.PI;
  const root=new T.Group();root.name='Champion House';root.userData.dynamic=true;scene.add(root);
  const navy=mat(0x0c1923,.38,.4),graphite=mat(0x192733,.33,.54),inox=mat(0xb6c3ce,.24,.81),copper=mat(0xb47c4c,.31,.62);
@@ -11,10 +11,21 @@ export function buildHQ(api){
  const wood=api.salonFinishes.walnut;
  const clear=new T.MeshStandardMaterial({color:0x83bbce,opacity:.22,transparent:true,roughness:.12,metalness:.28,side:T.DoubleSide,depthWrite:false});
  const tint=clear.clone();tint.color.setHex(0x5d96b7);tint.opacity=.38;
- const fabric=new T.MeshStandardMaterial({roughness:.87,map:texture(256,256,(c,w,h)=>{
-   c.fillStyle='#515763';c.fillRect(0,0,w,h);
-   for(let i=0;i<256;i++){c.fillStyle=i%3?'#272b3036':'#dbceaa24';c.fillRect(i,0,1,256);c.fillRect(0,i,256,1)}
- })});fabric.map.wrapS=fabric.map.wrapT=T.RepeatWrapping;fabric.map.repeat.set(28,13);
+ // Carpet tiles half a metre wide, laid quarter-turned: four of them in a picture one metre across.
+ const fabric=new T.MeshStandardMaterial({roughness:.96,map:texture(1024,1024,(c,w,h)=>{
+   let s=4127;const r=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296),u=w/2;
+   for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+     const turn=(i+j)%2,v=r()*10-5;c.save();c.beginPath();c.rect(i*u,j*u,u,u);c.clip();c.fillStyle='rgb('+[74+v,78+v,86+v].join(',')+')';c.fillRect(i*u,j*u,u,u);
+     for(let k=0;k<5200;k++){const a=r(),x=i*u+r()*u,y=j*u+r()*u,l=8+r()*46,t=.8+r()*1.5;c.fillStyle=a<.46?'rgba(42,46,54,.42)':a<.9?'rgba(116,121,131,.34)':'rgba(172,175,180,.36)';turn?c.fillRect(x-l/2,y,l,t):c.fillRect(x,y-l/2,t,l)}
+     c.strokeStyle='rgba(16,20,30,.55)';c.lineWidth=2;c.strokeRect(i*u,j*u,u,u);c.restore()
+   }
+ })});fabric.map.wrapS=fabric.map.wrapT=T.RepeatWrapping;fabric.map.repeat.set(47.8,19.77);
+ // Acoustic panels under the slab, a third of the way from one light line to the next.
+ const soffit=new T.MeshStandardMaterial({roughness:.92,map:texture(512,1024,(c,w,h)=>{
+   c.fillStyle='#dedcd8';c.fillRect(0,0,w,h);let s=977;const r=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+   for(let k=0;k<9000;k++){c.fillStyle=r()<.5?'rgba(255,255,255,.10)':'rgba(90,86,78,.09)';c.fillRect(r()*w,r()*h,1+r()*2,1+r()*2)}
+   c.fillStyle='rgba(20,20,20,.13)';c.fillRect(0,0,9,h);c.fillRect(0,0,w,9);c.fillStyle='#17181a';c.fillRect(0,0,4,h);c.fillRect(0,0,w,4)
+ })});soffit.map.wrapS=soffit.map.wrapT=T.RepeatWrapping;soffit.map.repeat.set(47.68/(4.15/3),8);soffit.map.offset.x=.5-(47.68/(4.15/3)/2)%1+.5;
  const plane=new T.PlaneGeometry();
  const pane=(p,x,y,z,w,h,a=0,m=clear)=>{const o=mesh(p,plane,m,x,y,z,a);o.scale.set(w,h,1);return o};
  const panel=mat(0x172c41,.3,.2);
@@ -33,52 +44,26 @@ export function buildHQ(api){
    s.lineTo(-a,-b+r);s.quadraticCurveTo(-a,-b,-a+r,-b);
    const o=mesh(root,new T.ExtrudeGeometry(s,{depth:h,bevelEnabled:false,curveSegments:8}),m,0,y,z);o.rotation.x=-pi/2;
  }
- function chair(p,x,z,a){
-   const c=new T.Group();c.position.set(x,0,z);c.rotation.y=a;p.add(c);
-   cyl(c,0,.192,0,.051,.048,.332,inox,10);
-   for(let i=0;i<5;i++){const b=i*2*pi/5;
-    box(c,.139*Math.sin(b),.067,.139*Math.cos(b),.026,.043,.287,graphite,b);
-    cyl(c,.275*Math.sin(b),.044,.275*Math.cos(b),.037,.037,.063,black,7)}
-   box(c,0,.432,0,.603,.119,.556,black);
-   box(c,0,.68,-.26,.574,.613,.079,black).rotation.x=-.13;
-   for(const side of [-1,1]){
-    box(c,side*.292,.558,-.054,.027,.213,.036,inox);
-    box(c,side*.292,.671,-.058,.063,.034,.319,black);
-   }
- }
- const leaf=mat(0x345947,.85),leaf2=mat(0x1d4236,.86);
- const blade=new T.SphereGeometry(1,7,4);
- function plant(p,f,x,z){
-   block(f,x,z,.71,.71);cyl(p,x,.356,z,.362,.294,.712,cream,20);cyl(p,x,.715,z,.329,.32,.017,black,18);
-   for(let i=0;i<14;i++){
-     let a=i*2.4,s=Math.sin(a),c=Math.cos(a),h=1.05+.055*i;
-     const o=mesh(p,blade,i%2?leaf:leaf2,x+.224*s,h,z+.224*c);
-     o.scale.set(.129,.466,.039);o.rotation.set(.68-.026*i,a,.13,'YXZ');
-     beam(p,[x,.693,z],[o.position.x,h,o.position.z],.012,.012,leaf2)
-   }
- }
+ // Seats, tables and plants are finished pieces with photographed surfaces (exhibits/props).
+ const chair=(p,f,x,z,a)=>prop(p,'chair',x,0,z,a,1.02,'hq'+f);
+ function plant(p,f,x,z,big=false){block(f,x,z,.71,.71);shadow(p,x,z,1.1,1.1,.5,.012);prop(p,big?'plant-low':'plant-tall',x,.009,z,x*1.7+z,big?1.35:1.42,'hq'+f)}
  function lounge(p,f,x,z){
-   block(f,x,z,3.65,3.1);
+   block(f,x,z,4.4,3.3);const zone='hq'+f;
    box(p,x,.022,z,4.89,.034,3.98,fabric);
    for(const d of [-1,1]){
-    box(p,x+d*1.287,.246,z,.89,.288,3.04,graphite);
-    box(p,x+d*1.64,.576,z,.233,.589,3.165,leather);
-    for(let j=-1;j<=1;j++){
-     box(p,x+d*1.238,.417,z+j*.974,.725,.17,.957,leather);
-     box(p,x+d*1.493,.67,z+j*.974,.18,.495,.951,leather).rotation.z=-.16*d;
-    }
-    for(const k of [-1,1])box(p,x+d*1.282,.495,z+k*1.503,.896,.395,.171,leather)
+    prop(p,'sofa',x,.039,z+d*1.32,d>0?0:pi,1.12,zone);
+    prop(p,'lounge-chair',x+d*1.95,.039,z,d*pi/2-d*.18,1,zone);
+    prop(p,'side-table',x+d*1.5,.039,z-d*1.42,.1,.62,zone)
    }
-   cyl(p,x,.23,z,.338,.362,.427,navy,28);cyl(p,x,.457,z,.636,.636,.061,cream,40);
-   for(let j=0;j<3;j++)box(p,x+.102,.501+j*.03,z,.352,.029,.265,[red,graphite,stone][j],.17*j);
+   prop(p,'coffee-table',x,.039,z,.4,.86,zone);prop(p,'plant-small',x+.16,.462,z-.12,1,1,zone);prop(p,'books',x-.22,.462,z+.1,.5,.62,zone);
    shadow(p,x,z,5.6,4.54,.58,.042);
  }
+ // The wall screens carry only the name. The made-up sector charts are gone.
  const display=new T.MeshBasicMaterial({map:texture(768,330,(c,w,h)=>{
    const g=c.createLinearGradient(0,0,w,h);g.addColorStop(0,'#08131e');g.addColorStop(1,'#1b3545');c.fillStyle=g;c.fillRect(0,0,w,h);
-   c.fillStyle='#fff';c.font='bold 29px sans-serif';c.fillText('CHAMPION    /    CIRCUIT',32,54);
-   c.font='15px sans-serif';c.fillText('SECTOR  01                  SECTOR  02                  SECTOR  03',35,94);
-   for(let i=0;i<3;i++){c.strokeStyle=['#ec3942','#b8dfed','#ca956b'][i];c.lineWidth=3;c.beginPath();
-    for(let n=0;n<685;n++)c.lineTo(35+n,134+i*63+18*Math.sin(n/20+i)*Math.cos(n/46)+8*Math.sin(n/6));c.stroke()}
+   c.fillStyle='#800000';c.fillRect(52,96,8,140);
+   c.fillStyle='#fff';c.font='bold 74px Arial, sans-serif';c.fillText('CHAMPION',84,160);
+   c.font='600 34px Arial, sans-serif';c.fillStyle='#c7d2dc';c.fillText('U N I V E R S I T Y',87,222)
  })});
  function desk(p,f,x,z,board){
    const w=board?6.06:3.55,d=board?1.67:1.22;
@@ -91,7 +76,7 @@ export function buildHQ(api){
    box(p,x,.7,z,w-.073,.019,d-.051,copper);
    for(const sign of [-1,1])for(let j=0;j<(board?4:1);j++){
      const offset=board?(j-1.5)*1.31:0;
-     chair(p,x+offset,z+sign*(d*.5+.478),sign===1?pi:0);
+     chair(p,f,x+offset+.04*Math.sin(j*5+sign),z+sign*(d*.5+.20),(sign===1?0:pi)+.10*Math.sin(j*7+sign*3+x));
      box(p,x+offset,.809,z+sign*d*.335,.408,.018,.27,graphite);
      if(board)cyl(p,x+offset+.314,.86,z+sign*.482,.038,.034,.134,cream,12)
    }
@@ -99,8 +84,7 @@ export function buildHQ(api){
     box(p,x+.393,1.051,z,.079,.472,.083,inox);
     box(p,x+.393,1.245,z,1.05,.502,.056,black);
     pane(p,x+.393,1.245,z-.032,.994,.452,pi,display);
-    box(p,x-.766,.831,z,.372,.059,.275,red,.13);
-    cyl(p,x-.758,.938,z,.043,.043,.153,cream,12)
+    prop(p,'books',x-.95,.797,z+.05,.3,.8,'hq'+f);prop(p,'plant-small',x+1.35,.797,z-.1,2,1,'hq'+f)
    }
    shadow(p,x,z,w*1.42,4.12,.54,.012);
    box(p,x,3.057,z,w*.891,.074,.114,graphite);
@@ -116,7 +100,7 @@ export function buildHQ(api){
    if(f===3)break;
    const p=new T.Group();root.add(p);p.position.y=y;
    box(p,0,-.022,-42.72,47.8,.062,19.77,fabric);
-   box(p,0,4.029,-42.79,47.68,.073,19.908,cream);
+   box(p,0,4.029,-42.79,47.68,.073,19.908,soffit);
    // Curtain wall: separately glazed panels between deep thermal fins.
    for(const d of [-1,1]){
     const front=d===1,z=front?-32.81:-52.64;
@@ -163,7 +147,7 @@ export function buildHQ(api){
      box(p,d*16,1.94,-51.917,5.02,2.187,.177,black);
      pane(p,d*16,1.94,-51.812,4.91,2.102,0,display);
      desk(p,f,d*16,-47.32,f===1);lounge(p,f,d*15.71,-37.754);
-     plant(p,f,d*21.84,-34.62);plant(p,f,d*9.637,-39.4);plant(p,f,d*21.445,-50.859);
+     plant(p,f,d*21.84,-34.62);plant(p,f,d*9.637,-39.4);plant(p,f,d*21.445,-50.859,true);prop(p,'cabinet',d*11.9,.009,-51.72,0,1,'hq'+f);prop(p,'plant-low',d*11.2,.689,-51.72,2,.7,'hq'+f);prop(p,'books',d*12.5,.689,-51.72,0,.9,'hq'+f);
      box(p,d*22.938,.429,-42.133,.82,.85,6.2,navy);
      box(p,d*22.938,.875,-42.133,.861,.043,6.253,cream);
      block(f,d*22.938,-42.133,.87,6.253);

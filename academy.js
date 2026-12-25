@@ -3,7 +3,7 @@
 // Index 0 is the headquarters floor that already sits on Garage A.
 export const subjects=['Shop Owner Training','DVI Training','Service Advisor Training','Tools'];
 export function buildAcademy(api){
- const {T,scene,box,cyl,mesh,mat,label,texture}=api;
+ const {T,scene,box,cyl,mesh,mat,label,texture,prop}=api;
  const F=8.25,H=4.2,pi=Math.PI,result=[null];
  const steel=mat(0x0d1116,.46,.5),charcoal=mat(0x161c23,.62,.2),band=mat(0x0b1622,.42,.34),red=mat(0x800000,.36,.3);
  const enamel=mat(0xc8141f,.27,.3),chrome=mat(0xbdc6c9,.26,.78),rubber=mat(0x14181b,.82),seat=mat(0x1b2026,.7),inox=mat(0xaeb7bd,.28,.8);
@@ -78,34 +78,17 @@ export function buildAcademy(api){
      c.fillStyle='#ffffff22';c.fillRect(72,246,624,2)
    })})
  }
- function chair(p,x,z){
-   box(p,x,.47,z,.47,.075,.45,seat);
-   box(p,x,.84,z+.245,.44,.42,.045,seat).rotation.x=.14;
-   box(p,x,.6,z+.225,.05,.2,.03,chrome);
-   cyl(p,x,.25,z,.028,.028,.38,chrome,8);
-   for(let k=0;k<5;k++){const a=k*2*pi/5;box(p,x+.15*Math.sin(a),.05,z+.15*Math.cos(a),.035,.03,.3,steel,a)}
- }
  function pendant(p,x,z){
    box(p,x,H-.55,z,.02,1.1,.02,steel);
    cyl(p,x,3.0,z,.07,.34,.24,steel,24);
    cyl(p,x,2.875,z,.3,.3,.012,lamp,20)
- }
- function toolChest(p,x,z){
-   box(p,x,.55,z,.96,.86,.5,enamel);
-   box(p,x,1.0,z,1.0,.04,.54,rubber);
-   for(let k=0;k<6;k++)box(p,x,.24+k*.13,z+.257,.8,.02,.03,chrome);
-   for(const dx of [-.4,.4])for(const dz of [-.19,.19])cyl(p,x+dx,.06,z+dz,.055,.055,.05,rubber,10).rotation.z=pi/2
  }
  function bench(p,x,z){
    box(p,x,.45,z,3.6,.86,.6,charcoal);
    box(p,x,.905,z,3.7,.05,.66,inox);
    for(const dx of [-1.2,0,1.2])for(let k=0;k<4;k++)box(p,x+dx,.2+k*.18,z+.306,1.0,.02,.03,chrome)
  }
- function tireRack(p,x,z){
-   for(const dx of [-1.15,1.15])for(const dz of [-.26,.26])box(p,x+dx,.98,z+dz,.06,1.96,.06,enamel);
-   for(const y of [.2,1.02,1.9])box(p,x,y,z,2.36,.05,.58,enamel);
-   for(const y of [.56,1.38])for(let k=0;k<4;k++)cyl(p,x-.84+k*.56,y,z,.33,.33,.25,rubber,20).rotation.z=pi/2
- }
+ // Tool chests and a rack of tires stood here as simple shapes: gone under Kev's rule of 2026-12-25.
  for(let i=1;i<4;i++){
    const title=subjects[i],name=title.toUpperCase(),angle=i*pi/2,co=Math.cos(angle),si=Math.sin(angle);
    const root=new T.Group();root.name='Academy '+'ABCD'[i];root.rotation.y=angle;root.userData.dynamic=true;scene.add(root);
@@ -170,18 +153,18 @@ export function buildAcademy(api){
        box(p,x,.74,z,4.6,.05,.8,walnut);
        for(const e of [-1,1])box(p,x+e*2.1,.36,z,.06,.72,.7,steel);
        box(p,x,.62,z-.3,4.2,.12,.03,steel);
-       for(const e of [-1.65,-.55,.55,1.65])chair(p,x+e,z+.72);
+       for(const e of [-1.65,-.55,.55,1.65])prop(p,'school-chair',x+e,0,z+.66+.05*Math.sin(x*7+e*5+z),.12*Math.sin(x*3+e*11+z*5),.94,'c'+i);
        pendant(p,x,z);block(x,z+.35,4.7,1.7)
      }
-     toolChest(p,cx+5.9,-51.5);block(cx+5.9,-51.5,1.05,.6);
+     prop(p,'plant-tall',cx+5.9,0,-51.6,r*2,1.3,'c'+i);block(cx+5.9,-51.6,.6,.6);
      bench(p,cx-5.2,-51.7);block(cx-5.2,-51.7,3.7,.66);
      wash(p,cx+5.9,-52.59);wash(p,cx-5.2,-52.59);
      // Gallery seating faces the Commons.
-     box(p,cx,.24,-35.3,2.8,.12,.72,steel);box(p,cx,.4,-35.3,2.7,.2,.66,seat);block(cx,-35.3,2.8,.72);
+     prop(p,'sofa',cx,0,-35.35,pi,1.1,'c'+i);prop(p,'side-table',cx+1.42,0,-35.3,.15,.62,'c'+i);prop(p,'plant-low',cx-1.5,0,-35.3,r,1,'c'+i);block(cx,-35.3,3.6,.9);
      pendant(p,cx,-36.6)
    });
-   tireRack(p,20.6,-38.6);block(20.6,-38.6,2.4,.6);
-   toolChest(p,-20.9,-38.7);block(-20.9,-38.7,1.05,.6);
+   prop(p,'cabinet',20.4,0,-39.45,pi,1,'c'+i);block(20.4,-39.45,2.5,.6);prop(p,'plant-low',21.1,.68,-39.45,1,.8,'c'+i);
+   prop(p,'plant-tall',-20.9,0,-38.9,.7,1.35,'c'+i);block(-20.9,-38.9,.6,.6);
    result[i]={
      floor:F,angle,title,obstacles,
      local:(x,z)=>[x*co-z*si,x*si+z*co],
