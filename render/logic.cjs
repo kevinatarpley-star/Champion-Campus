@@ -28,6 +28,17 @@ const lookAround=[...aroundSource.match(/const around=\{([^}]*)\}/)[1].matchAll(
  if(!pose)throw Error('No render pose in render/pano.py for '+key);
  return [key,pose[1].split(',').map(Number),pose[2].split(',').map(Number)]
 });
+// The arrows between the pictures: every place stands and faces as its picture does, every arrow leads to a
+// picture on the tour, and a visitor can get from the overview to every picture and back.
+if(aroundSource.includes('export const places')){const read=name=>new Function('return '+aroundSource.match(new RegExp('export const '+name+'=(\\{[^;]*\\});'))[1])(),places=read('places'),ways=read('ways'),keys=lookAround.map(v=>v[0]);
+for(const [key,eye,ahead] of lookAround){
+  const p=places[key],turn=Math.atan2(ahead[0]-eye[0],-(ahead[2]-eye[2]));
+  if(!p||eye.some((v,i)=>Math.abs(v-p[i])>.002)||Math.abs(Math.atan2(Math.sin(turn-p[3]),Math.cos(turn-p[3])))>.002)throw Error('around.js: the place of '+key+' is not where render/pano.py takes its picture');
+  for(const to of (ways[key]||'').split(' '))if(!keys.includes(to)||to===key)throw Error('around.js: the way from '+key+' to '+(to||'nowhere')+' has no picture');
+}
+const reach=(from,next)=>{const seen=new Set([from]);for(const k of seen)for(const n of next(k))seen.add(n);return seen.size};
+if(reach('campus',k=>ways[k].split(' '))!==keys.length||reach('campus',k=>keys.filter(n=>ways[n].split(' ').includes(k)))!==keys.length)throw Error('around.js: some picture cannot be reached by the arrows, or has no way back');
+console.log('Arrows join all',keys.length,'look-around pictures')}
 // Report links: each lane's usual place can be opened, and the link maker, the entry page and
 // the walk agree on the words a link may carry.
 const lanesFile=JSON.parse(fs.readFileSync('lanes.json','utf-8')),seeTool=require('./see.cjs');
@@ -319,6 +330,9 @@ drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused')
 recoverGraphics();if(shown){openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection')}else{commons();tick(1);assert(simpleMaterials&&walkable(spawn.x,spawn.z),'low graphics')}
 for(const [key,eye,ahead] of ${JSON.stringify(lookAround)}){
  openStop(key);tick(1);const dx=ahead[0]-eye[0],dz=ahead[2]-eye[2],far=Math.hypot(dx,dz);
+ // The overview hangs in the air over the grounds, and Champion Circuit stands on the grid: nobody walks there.
+ if(key==='campus'){assert(mode==='aerial'&&eye[1]>20&&Math.hypot(eye[0],eye[2])<400,'the overview picture hangs over the campus');continue}
+ if(key==='track'){let near=1e9;for(let i=0;i<=2000;i++){const p=curve.getPointAt(i/2000);near=Math.min(near,Math.hypot(p.x-eye[0],p.z-eye[2]))}assert(mode==='lap'&&near<4&&Math.abs(eye[1]-1.64)<.02,'the circuit picture stands on the track');continue}
  assert(Math.hypot(spawn.x-eye[0],spawn.y-eye[1],spawn.z-eye[2])<.02,'look-around picture stands at the '+key+' stop');
  assert(Math.hypot(Math.sin(yaw)-dx/far,-Math.cos(yaw)-dz/far)<.002,'look-around picture faces the way the '+key+' stop faces');
 }

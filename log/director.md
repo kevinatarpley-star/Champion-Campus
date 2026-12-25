@@ -44,3 +44,6 @@
 ## 2026-12-25 18:15 · The 4x4 ground is a tour stop
 - Done live with Kev. campus.js, entry.js: the stop `trail`, its place on the map list and the walk to it (details in log/grounds.md). studio.js: two new zones for finished trees, `strip` and `trail`, drawn on foot only from near by and always from the air. The 4x4 ground is not drawn from the Commons at all. render/logic.cjs walks the whole loop.
 - views/trail.jpg and its thumbnail are a plain still, because a new stop needs one. The live views session is making the real picture. No other file in views/ or thumbs/ was touched.
+
+## 2026-12-25 18:41 · The test knows pictures from the air, from the track and the arrows between them
+- render/logic.cjs: a look-around picture of the Campus overview hangs in the air and one of Champion Circuit stands on the grid, so those two are checked for that. When around.js lists places and ways (the arrows a visitor walks along from picture to picture), each place must match render/pano.py, each arrow must lead to a picture, and every picture must be reachable from the overview and back.
