@@ -17,6 +17,7 @@
 #   python3 render/pano.py 4096 18 stairs
 #   python3 render/pano.py 4096 10 cockpit
 #   python3 render/pano.py 4096 13 gallery
+#   python3 render/pano.py 4096 10 detail
 #   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
 #   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
 #   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
@@ -146,6 +147,9 @@ def pos(x,y,z): return Vector((x,-z,y))
 # which become the room's lamps), weave (the two distances in metres between which the carpet's
 # fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
 # For a lounge: leather (a tint for the cognac leather of the sofas, by colour, with a soft sheen).
+# For the sunken lounge of the Commons: lounge (cushion, a tint for the ribbed leather cushions, by
+# colour; floor, a lift for its dark stone floor; and if wanted shine, how rough that floor is where
+# it is most and least polished), so the sofas read as cognac leather and the floor as honed slate.
 # For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
 # which lays a clear surface that mirrors over the pool's painted floor.
 # For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
@@ -237,12 +241,20 @@ STOPS={
  # are to the left, and the lounge with the turntable car is to the right. It stands in the same
  # courtyard as The Commons stop, so it takes the same settings. 13 samples.
  'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
- # Places with no picture in pano/ yet (see log/views.md). Turntable close-up, the stop after the
- # Classic car gallery: down in the lounge beside the turntable car, with the settings of The
- # Commons stop. The main entrance and the bridge view were tried at 2048 wide with 6 samples: the
- # entrance waits for hills that hold up when the visitor turns round, and the bridge waits for
- # the grass and the boulevard buildings.
- 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.)),
+ # Turntable close-up, the stop after the Classic car gallery: outdoors in the Commons under the
+ # walk's own sun, down in the sunken lounge under the dome, about three metres from the nose of
+ # the fastback on its turntable, with the sofas all round and the four halls above the steps. It
+ # takes the settings of The Commons stop, and `lounge` for the cushions and the stone floor, which
+ # fill the lower half of the picture from down here. 10 samples: the `2048 6` test took 112
+ # seconds here, more than at any other Commons stop.
+ 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
+ # Places with no picture in pano/ yet (see log/views.md). Pit Lane Coffee and Billiards are the
+ # two stops after the Turntable close-up: both stand on the paving beside the lounge, so they
+ # take the settings of The Commons stop and `lounge`. The main entrance and the bridge view
+ # were tried at 2048 wide with 6 samples: the entrance waits for hills that hold up when the
+ # visitor turns round, and the bridge waits for the grass and the boulevard buildings.
+ 'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
+ 'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
 }
@@ -356,6 +368,23 @@ for m in b.data.materials:
   bs.inputs['Base Color'].default_value=(col[0]*stop['leather'][0],col[1]*stop['leather'][1],col[2]*stop['leather'][2],1.)
   val('Roughness',.46);val('Coat Weight',.25);val('Coat Roughness',.35)
   print('LEATHER',m.name,'tinted',stop['leather'],flush=True)
+ if m.name.startswith('Lounge floor') and stop.get('lounge'):
+  # The sunken lounge of the Commons has a dark stone floor that the walk draws for its simple
+  # lights. Down in the lounge under traced light it fills the lower half of the picture close to
+  # black and dead flat. `floor` lifts it to a honed dark slate, with soft clouds in its tone and a
+  # shine that varies a little from place to place, so the turntable's light line, the sofas and
+  # the sky through the dome mirror in it softly, as they would in stone that is walked on.
+  k=env('LOUNGE_FLOOR',stop['lounge']['floor']);where=nt.nodes.new('ShaderNodeNewGeometry')
+  def stone(scale,detail,shift,lo,hi):
+   n=nt.nodes.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=scale;n.inputs['Detail'].default_value=detail;n.inputs['Roughness'].default_value=.55
+   move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';move.inputs[1].default_value=shift;nt.links.new(where.outputs['Position'],move.inputs[0]);nt.links.new(move.outputs[0],n.inputs['Vector'])
+   r=nt.nodes.new('ShaderNodeMapRange');r.inputs['From Min'].default_value=.3;r.inputs['From Max'].default_value=.7;r.inputs['To Min'].default_value=lo;r.inputs['To Max'].default_value=hi
+   nt.links.new(n.outputs[0],r.inputs['Value']);return r.outputs[0]
+  tone=nt.nodes.new('ShaderNodeMath');tone.operation='MULTIPLY';nt.links.new(stone(.55,4.,(13.,5.,0.),.86,1.14),tone.inputs[0]);nt.links.new(stone(6.,3.,(3.,29.,0.),.95,1.05),tone.inputs[1])
+  paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';paint.inputs[0].default_value=(col[0]*k,col[1]*k,col[2]*k);nt.links.new(tone.outputs[0],paint.inputs['Scale'])
+  nt.links.new(paint.outputs[0],bs.inputs['Base Color']);shine=[float(v) for v in os.getenv('LOUNGE_SHINE').split(',')] if os.getenv('LOUNGE_SHINE') else stop['lounge'].get('shine',(.26,.40))
+  nt.links.new(stone(.8,3.,(41.,17.,0.),*shine),bs.inputs['Roughness'])
+  print('LOUNGE',m.name,'lifted',k,'with clouds in tone and shine',flush=True)
  if m.name.startswith('Car paint'):
   val('Coat Weight',.84);val('Coat Roughness',.082);val('Roughness',.205)
  if m.name.startswith('Car glass'):
@@ -424,6 +453,22 @@ for m in b.data.materials:
    tint=nt.nodes.new('ShaderNodeVectorMath');tint.operation='MULTIPLY';tint.inputs[1].default_value=stop['wood']
    nt.links.new(bs.inputs['Base Color'].links[0].from_socket,tint.inputs[0]);nt.links.new(tint.outputs[0],bs.inputs['Base Color'])
    print('WOOD',m.name,'tinted',stop['wood'],flush=True)
+ if t and stop.get('lounge') and m.name.startswith('Surface') and tuple(t.image.size)==(512,256):
+  # The ribbed cushions of the lounge sofas in the Commons are a picture of stitched cognac leather
+  # (512 x 256 and red-brown: found by that, because its number in the export can change). The
+  # walk draws it bright for its simple lights, and under the open dome it came out a flat bright
+  # orange. `cushion` tints it down, each colour by its own factor, gives it the soft sheen of
+  # leather, and lets the stitched channels of the picture sink in a little, so the ribs catch light.
+  import numpy as np
+  px=np.empty(512*256*4,np.float32);t.image.pixels.foreach_get(px);r,g,bl=px.reshape(-1,4)[:,:3].mean(0)
+  if r>1.4*g and g>1.2*bl:
+   hide=[float(v) for v in os.getenv('LOUNGE_CUSHION').split(',')] if os.getenv('LOUNGE_CUSHION') else stop['lounge']['cushion']
+   tint=nt.nodes.new('ShaderNodeVectorMath');tint.operation='MULTIPLY';tint.inputs[1].default_value=hide
+   nt.links.new(bs.inputs['Base Color'].links[0].from_socket,tint.inputs[0]);nt.links.new(tint.outputs[0],bs.inputs['Base Color'])
+   val('Roughness',.46);val('Coat Weight',.25);val('Coat Roughness',.35)
+   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=env('LOUNGE_RIBS',.35);bump.inputs['Distance'].default_value=.006
+   nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
+   print('LOUNGE',m.name,'cushions tinted',hide,flush=True)
  if t and m.name.startswith(('Terrazzo','Block wall')):
   school=m.name.startswith('Block wall academy')
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.5 if school else .42
