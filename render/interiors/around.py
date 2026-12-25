@@ -10,11 +10,11 @@ ROOT=os.path.join(os.path.dirname(os.path.abspath(__file__)),'../..')
 STOPS=dict(
  garage=('hall:a',0,-17.9,-42.3,1.5707963,.35,(0,.12,84)),
  lobby=('hall:a',0,11.6,-34.7,.72,.7,(0,.30,88)),
- reception=('hall:b',1,10.4,-43.2,-1.05,.8,(-.25,.10,84)),
- waiting=('hall:a',0,19.2,-42.6,2.4,.75,(0,.05,84)),
+ reception=('hall:b',1,10.4,-43.2,-1.05,.8,(-.62,.03,88)),
+ waiting=('hall:a',0,19.2,-42.6,2.4,.75,(.12,-.04,90)),
  lesson=('hall:a',0,1.2,-34.6,.75,.0,(.3,.0,84)),
  office2=('hall:a',0,5.5,-48.0,.55,.0,(0,-.1,86)),
- restroom=('hall:a',0,12.2,-48.75,-.62,.0,(0,-.04,88)),
+ restroom=('hall:a',0,12.2,-48.75,-.62,.0,(-.3,-.08,90)),
  lecture=('lecture',None,0,11.35,0,.85,(0,.10,88)))
 def still(key):
     from PIL import Image
