@@ -35,3 +35,9 @@
 ## 2026-12-25 01:01 · Terrazzo under the dome, slate in the lounge, a lit kitchen in the truck
 - Done live with Kev ("still looks like a20 year old video game shading and lighting it needs to be better", "Does this look real to you?").
 - commons.js: polished terrazzo and honed slate that mirror the room. plaza-truck.js: clear dark glass that mirrors, and its lamps light the kitchen. plaza.js: the lamp over the wrenches lights them.
+
+## 2026-12-26 02:16 · Real wood, stone counters, cast planters, no painted glow
+- Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
+- commons-wood.js (new): api.timber lays the walnut scan on every wooden piece at its true size: grain along the piece, planks on wide tops, book-matched veneer on walls, end grain on the ends. Walnut, oak and deck in use. The drawn wood is gone.
+- The bar counter is ground stone, the planters are cast concrete with mulch in a low mound, the sunken lounge has honed stone slabs. Brass is a metal now, not an orange paint.
+- The billiards table has wooden rails and frame. The painted halos round the lamps are gone: the lamps light the counter.

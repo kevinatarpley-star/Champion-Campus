@@ -1,9 +1,10 @@
 // A circular automotive salon. The four walking axes continue into the training halls.
+import {woodwork} from './commons-wood.js';
 export function buildCommons(api){
- const {T,scene,box,mesh,cyl,mat,block,glow,shadow,texture,label,prop}=api;
+ const {T,scene,box,mesh,cyl,mat,block,shadow,texture,label,prop}=api;
  const pi=Math.PI,tau=2*pi,navy=mat(0x0c1923,.38,.26),steel=mat(0x262f33,.34,.67),
- silver=mat(0xb0b7bc,.26,.86),brass=mat(0xc48a4a,.32,.64),cognac=mat(0x96522f,.6,.05),
- leather=mat(0x593023,.61,.09),stone=mat(0x3a4146,.43,.16),dark=mat(0x191d1e,.47,.22),
+ silver=mat(0xb0b7bc,.26,.86),brass=mat(0xcaa56a,.24,1),
+ dark=mat(0x191d1e,.47,.22),
  red=mat(0xc41e2d,.31,.35),glass=new T.MeshStandardMaterial({color:0x7399ae,metalness:.31,roughness:.1,transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false}),
  led=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),white=new T.MeshBasicMaterial({color:0xfffbeb,toneMapped:false});
  // Grain, pores and seams in material space, shared by the café and gallery.
@@ -22,29 +23,13 @@ export function buildCommons(api){
    }
    c.putImageData(im,0,0);
  }
- const walnut=finish(128,512,(c,w,h)=>{
-   c.fillStyle='#995536';c.fillRect(0,0,w,h);
-   for(let i=0;i<360;i++){
-     const x=random()*w,y=random()*h,l=12+random()*350;
-     c.strokeStyle=random()<.5?'#ffd0963d':'#2e130851';
-     c.lineWidth=.4+1.8*random();c.beginPath();c.moveTo(x,y);
-     c.quadraticCurveTo(x+8*Math.sin(x/13),y+l*.43,x+2*Math.cos(x/8),y+l);c.stroke();
-   }
-   stipple(c,w,h,17)
- },.43);
- walnut.color.setHex(0x95afc4); // Takes the red out of the drawn grain: real walnut is brown.
- const granite=finish(512,512,(c,w,h)=>{
-   c.fillStyle='#39383a';c.fillRect(0,0,w,h);
-   for(let j=0;j<17;j++){
-     let x=random()*640-64,y=-50;
-     c.strokeStyle=j%3===0?'#ddd8b72c':'#dce1dd14';
-     c.lineWidth=.4+1.6*random();c.beginPath();c.moveTo(x,y);
-     while(y<h){x+=6+random()*28-14;y+=4+random()*17;c.lineTo(x,y)}
-     c.stroke();
-   }
-   for(let i=0;i<4500;i++){c.fillStyle=i%3?'#dedad128':'#1417146c';c.fillRect(w*random(),h*random(),random()*3,random()*2)}
-   stipple(c,w,h,18);
- },.24,.15);
+ woodwork(api);
+ const timber=(color,name,o)=>{const m=new T.MeshStandardMaterial({color,roughness:.45,metalness:0});m.name=name;return api.timber(m,o)};
+ const walnut=timber(api.WALNUT,'Walnut'),oak=timber(api.OAK,'Oak'),oakRing=timber(api.OAK,'Oak',{ring:true}),deck=timber(api.DECK,'Deck',{worn:1,plank:.4});
+ // The planters are cast in a light concrete. The counters are stone, ground and polished.
+ const planterStone=new T.MeshStandardMaterial({color:0xb4b0a6,roughness:.75,metalness:0});planterStone.name='Cast stone';api.cast?.(planterStone);
+ const granite=new T.MeshStandardMaterial({color:0xb9b5ac,roughness:.2,metalness:0});granite.name='Counter stone';api.terrazzo?.(granite);
+ const soil=new T.MeshStandardMaterial({color:0x4a3527,roughness:.95,metalness:0});soil.name='Mulch';api.mulch?.(soil);
  const paving=finish(512,512,(c,w,h)=>{
    c.fillStyle='#9e998e';c.fillRect(0,0,w,h);
    for(let i=0;i<2500;i++){
@@ -54,22 +39,10 @@ export function buildCommons(api){
    stipple(c,w,h,24)
  },.45,.05);
  paving.map.repeat.set(12,12);api.terrazzo?.(paving);
- const benchLeather=finish(512,256,(c,w,h)=>{
-   c.fillStyle='#a65832';c.fillRect(0,0,w,h);
-   for(let j=0;j<6;j++){
-     const x=w*j/6, g=c.createLinearGradient(x,0,x+w/6,0);
-     g.addColorStop(0,'#452314');g.addColorStop(.035,'#78371d');g.addColorStop(.16,'#a85532');
-     g.addColorStop(.52,'#ae5e3a');g.addColorStop(.86,'#a55734');g.addColorStop(1,'#73391f');
-     c.fillStyle=g;c.fillRect(x,0,w/6+1,h);
-   }
-   c.strokeStyle='#572311';c.lineWidth=5;c.strokeRect(7,7,w-14,h-14);
-   c.lineWidth=1.7;c.strokeStyle='#f1be8d';c.setLineDash([4,4]);c.strokeRect(13,13,w-26,h-26);
-   stipple(c,w,h,22);
- },.54,.04);
  const smoothHide=finish(256,256,(c,w,h)=>{
    c.fillStyle='#6c3623';c.fillRect(0,0,w,h);stipple(c,w,h,24);
  },.54);
- api.salonFinishes={walnut,granite,smoothHide};
+ api.salonFinishes={walnut,oak,deck,granite,smoothHide,brass,planterStone,soil};
  const exhibits=[];
  function pivot(angle,x=0,z=0){let p=new T.Group();p.position.set(x,0,z);p.rotation.y=angle;scene.add(p);return p}
  const annuli=new Map();
@@ -98,7 +71,7 @@ export function buildCommons(api){
  // Recessed lounge, stepped edges, softly illuminated risers.
  const depths=[[-.59,6.5],[-.45,6.86],[-.30,7.18],[-.15,7.49],[0,7.82]];
  // The floor of the sunken lounge: honed slate, sealed, so lamps and sky lie on it.
- const slate=new T.MeshStandardMaterial({color:0x59636a,roughness:.24,metalness:0});slate.name='Lounge floor';
+ const slate=new T.MeshStandardMaterial({color:0x59636a,roughness:.24,metalness:0});slate.name='Lounge floor';api.slabs?.(slate,{size:.9,tint:[.128,.126,.120],shine:.42});
  cyl(scene,0,-.67,0,6.55,6.55,.16,slate,128);
  for(let i=1;i<depths.length;i++){
    const [y,r]=depths[i],ri=depths[i-1][1];
@@ -128,10 +101,12 @@ export function buildCommons(api){
    const [x,z]=seat('coffee-table',q+17,4.32,.84);block(scene,x,z,1.12,1.12);shadow(scene,x,z,1.9,1.9,.5,-.585);
    seat('side-table',q-11.4,5.15,.62);
  }
+ // Mulch lies in a low mound and runs out under the rim.
+ const mound=new T.LatheGeometry([[0,1],[.25,.97],[.5,.86],[.72,.62],[.88,.30],[1,-.06]].reverse().map(([x,y])=>new T.Vector2(x,y)),48);
  // The tree in the middle stands under the open eye of the dome, in a round stone bed with a
  // timber seat all the way round.
- cyl(scene,0,-.33,0,2.62,2.66,.52,granite,96);cyl(scene,0,-.075,0,2.34,2.34,.05,mat(0x2c231b,.98),72);
- ring(2.36,2.66,-.058,stone);
+ cyl(scene,0,-.33,0,2.62,2.66,.52,planterStone,96);mesh(scene,mound,soil,0,-.07,0).scale.set(2.37,.09,2.37);
+ ring(2.36,2.66,-.058,planterStone);
  for(let i=0;i<72;i++){const p=pivot(tau*i/72);box(p,0,-.085,2.86,.232,.045,.56,walnut)}
  for(let i=0;i<18;i++){const p=pivot(tau*(i+.5)/18);box(p,0,-.35,2.86,.05,.48,.42,steel)}
  belt(3.02,-.125,.012,led);shadow(scene,0,0,7.6,7.6,.6,-.584);
@@ -159,7 +134,6 @@ export function buildCommons(api){
  }
  cyl(scene,0,12.247,0,4.52,4.52,.17,glass,64);
  // Forked columns carry a deep, timber-lined canopy.
- const oak=[0x804823,0x8d572f,0x714329,0x966038].map(c=>mat(c,.54,.14));
  for(let i=0;i<12;i++){
    let p=pivot((i+.5)*tau/12);
    shadow(p,0,16.55,4,4,.68,.015);block(p,0,16.55,.61,.73);
@@ -176,11 +150,11 @@ export function buildCommons(api){
       strut(p,[side*.069,4.16,16.32],[side*3.47,7.87,16.648],.044,.025,brass)
    }
    strut(p,[0,4.75,16.55],[0,8.99,13.15],.285,.405,steel);
-   for(let j=-2;j<=2;j++)box(p,j*.1,2.4,16.89,.073,4.35,.032,oak[(j+2)%4]);
+   for(let j=-2;j<=2;j++)box(p,j*.1,2.4,16.89,.073,4.35,.032,oak);
  }
  belt(18,7.95,.61,navy);belt(18.014,7.653,.047,red);belt(17.93,8.29,.064,silver);
  for(let i=0;i<9;i++){
-   let r=15.01+i*.338;const o=ring(r,r+.302,7.645,oak[i%4]);o.material.side=T.DoubleSide;
+   let r=15.01+i*.338;const o=ring(r,r+.302,7.645,oakRing);o.material.side=T.DoubleSide;
  }
  for(let r of [14.97,17.8])ring(r,r+.069,7.622,led);
  for(let i=0;i<4;i++){
@@ -217,8 +191,8 @@ export function buildCommons(api){
  // it is accurate to the real one (Kev, 2026-12-25).
  for(let i=0;i<4;i++){
    const p=pivot((i+.5)*pi/2),r=12.7;
-   cyl(p,0,.22,r,1.62,1.66,.44,granite,64);cyl(p,0,.452,r,1.40,1.40,.03,mat(0x2c231b,.98),48);
-   ring(1.40,1.66,.446,stone,0,tau,p,0,r);
+   cyl(p,0,.22,r,1.62,1.66,.44,planterStone,64);mesh(p,mound,soil,0,.44,r).scale.set(1.41,.07,1.41);
+   ring(1.40,1.66,.446,planterStone,0,tau,p,0,r);
    for(let k=0;k<44;k++){const a=tau*k/44,b=new T.Group();b.position.set(0,0,r);b.rotation.y=a;p.add(b);box(b,0,.445,1.84,.232,.045,.46,walnut);if(k%4===0)box(b,0,.21,1.84,.05,.42,.34,steel)}
    block(p,0,r,3.7,3.7);shadow(p,0,r,5.6,5.6,.6,.015);
    prop(p,i%2?'ash':'cherry',0,.44,r,i*1.3,i%2?.66:1.06);

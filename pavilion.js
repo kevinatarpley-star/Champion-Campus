@@ -2,9 +2,9 @@
 export function buildPavilion(api){
  const {T,mat,scene,box,cyl,shadow,mesh,label,block,texture,prop,stamp,plate}=api,pi=Math.PI;
  const p=new T.Group();p.name='Pool terrace';p.userData.dynamic=true;scene.add(p);
- const navy=mat(0x0c1923,.42,.53),brass=mat(0xad8149,.29,.73),steel=mat(0xc7d2dc,.18,.82),dark=mat(0x151a20,.77);
+ const navy=mat(0x0c1923,.42,.53),brass=mat(0xcaa56a,.24,1),steel=mat(0xc7d2dc,.18,.82),dark=mat(0x151a20,.77);
  const ivory=mat(0xe0ddce,.72),white=new T.MeshBasicMaterial({color:0xfff7e9}),red=mat(0xab142a,.42);
- const edge=new T.MeshBasicMaterial({color:0xffd697}),blue=new T.MeshBasicMaterial({color:0x78e9f8}),wood=api.salonFinishes.walnut;
+ const edge=new T.MeshBasicMaterial({color:0xffd697}),blue=new T.MeshBasicMaterial({color:0x78e9f8}),{walnut:wood,deck}=api.salonFinishes;
  function rail(a,b,r,m){
    const v=new T.Vector3(...b).sub(new T.Vector3(...a));
    const o=cyl(p,(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2,r,r,v.length(),m,10);
@@ -28,7 +28,7 @@ export function buildPavilion(api){
  mesh(p,surface,water,0,.218,21.52).rotation.x=-pi/2;
  block(p,0,21.52,13.65,7.21);
  box(p,0,.052,21.52,22,.094,8.46,dark);
- for(let j=0;j<90;j++)box(p,-10.89+.245*j,.105,21.52,.238,.025,8.46,wood);
+ for(let j=0;j<90;j++)box(p,-10.89+.245*j,.105,21.52,.238,.025,8.46,deck);
  for(const d of [-1,1]){
    for(let j=-8;j<=8;j++)box(p,j*.803,.213,21.52+d*3.472,.796,.241,.4,ivory);
    for(let j=-4;j<=4;j++)box(p,d*6.683,.213,21.52+j*.728,.394,.241,.723,ivory);
@@ -51,7 +51,7 @@ export function buildPavilion(api){
  // Stage proscenium, flanking stairs, ribbed acoustic panels and suspended sound arrays.
  const z=28.54;
  box(p,0,.418,z,14.08,.832,4.993,navy);
- for(let j=0;j<56;j++)box(p,-6.875+j*.25,.857,z,.242,.047,4.975,wood);
+ for(let j=0;j<56;j++)box(p,-6.875+j*.25,.857,z,.242,.047,4.975,deck);
  box(p,0,.753,26.024,14.047,.043,.055,edge);
  box(p,0,.24,26.024,14.047,.043,.055,brass);
  for(const d of [-1,1]){

@@ -13,7 +13,7 @@ export function buildPlaza(api){
  const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
  const navy=mat(0x0b1f3b,.34,.42),steel=mat(0x0d1116,.46,.5),chrome=mat(0xbdc6c9,.26,.78),inox=mat(0xaeb7bd,.28,.8);
  const red=mat(0xc8141f,.3,.3),maroon=mat(0x800000,.36,.3),rubber=mat(0x14181b,.82),dark=mat(0x0a0d11,.6,.2),pale=mat(0xe9e7df,.55,.05);
- const oak=mat(0x9a6a3f,.58,.05),glassy=mat(0x101820,.12,.7),amber=mat(0xd69a2c,.5,.1);
+ const {oak}=api.salonFinishes,glassy=mat(0x101820,.12,.7),amber=mat(0xd69a2c,.5,.1);
  const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm plaza';
  const plane=new T.PlaneGeometry();
  const lit=(w,h,draw)=>{const m=new T.MeshBasicMaterial({map:texture(w,h,draw),toneMapped:false});m.name='Screen';return m};

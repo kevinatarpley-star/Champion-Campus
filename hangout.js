@@ -1,10 +1,8 @@
 // Social spaces on opposite sides of the circular gallery.
 export function hangout(api){
- const {T,scene,box,mat,cyl,mesh,texture,label,shadow,block,glow}=api;
- const {walnut:wood,granite,smoothHide:leather}=api.salonFinishes||{
-   walnut:mat(0x874828,.58,.08),granite:mat(0x343536,.31,.28),smoothHide:mat(0x733622,.68,.04)
- };
- const pi=Math.PI,navy=mat(0x0b1c29,.43,.22),brass=mat(0xb28148,.35,.68),
+ const {T,scene,box,mat,cyl,mesh,texture,label,shadow,block}=api;
+ const {walnut:wood,granite,smoothHide:leather,brass}=api.salonFinishes;
+ const pi=Math.PI,navy=mat(0x0b1c29,.43,.22),
        chrome=mat(0xb3b5b9,.23,.86),dark=mat(0x131c24,.49,.35),
        white=mat(0xede6cf,.35,.05),red=mat(0xb51825,.32,.38),
        strip=new T.MeshBasicMaterial({color:0xffdaa0}),bean=mat(0x402011,.62,.03);
@@ -102,7 +100,7 @@ export function hangout(api){
    cyl(bar,x,1.275,z,.049,.052,.014,dark);
    shadow(bar,x,z,.237,.204,.51,1.135);
  }
- const shade=new T.CylinderGeometry(.044,.203,.173,32,1,true);
+ const shade=new T.CylinderGeometry(.044,.203,.173,48,1,true);
  const cushion=new T.LatheGeometry([[0,0],[.205,0],[.237,.008],[.249,.024],[.251,.066],[.242,.102],[.213,.111],[.03,.123],[0,.123]].map(([x,y])=>new T.Vector2(x,y)),24);
  const footRing=new T.TorusGeometry(.181,.012,6,22);
  for(const x of [-1.61,-.54,.54,1.61]){
@@ -110,10 +108,8 @@ export function hangout(api){
    cyl(bar,x,2.548,.782,.073,.073,.052,brass);
    cyl(bar,x,2.114,.782,.026,.046,.091,dark);
    mesh(bar,shade,brass,x,2.014,.782);
-   cyl(bar,x,1.928,.782,.195,.195,.017,strip);
-   cyl(bar,x,1.932,.782,.206,.208,.014,navy);
-   glow(bar,x,1.899,.782,.634,.314,0xffc57a,.29);
-   glow(bar,x,1.135,.881,.506,.105,0xffcd92,.12);
+   cyl(bar,x,1.930,.782,.195,.195,.013,strip,48);
+   cyl(bar,x,1.932,.782,.206,.208,.014,navy,48);
    cyl(bar,x,.368,1.808,.047,.071,.69,brass);cyl(bar,x,.062,1.808,.213,.26,.074,dark);
    mesh(bar,cushion,leather,x,.67,1.808);
    cyl(bar,x,.665,1.808,.246,.242,.027,brass);
@@ -142,14 +138,15 @@ export function hangout(api){
  });
  const felt=new T.MeshStandardMaterial({map:clothMap,roughness:1});
  box(pool,0,.551,0,2.83,.33,1.528,wood);
- box(pool,0,.402,0,2.86,.037,1.55,brass);
- box(pool,0,.729,0,2.952,.065,1.668,brass);
+ box(pool,0,.402,0,2.86,.037,1.55,wood);
+ box(pool,0,.729,0,2.952,.065,1.668,wood);
+ for(const k of [-1,1]){box(pool,0,.700,k*.8335,2.93,.007,.004,brass);box(pool,k*1.4755,.700,0,.004,.007,1.65,brass)}
  box(pool,0,.771,0,2.927,.032,1.66,felt);
  const pocketLip=new T.TorusGeometry(.066,.008,6,20);
  const feltEdge=mat(0x135e4a,.91,.02);
  for(let s of [-1,1]){
-   box(pool,0,.806,.776*s,2.942,.066,.121,leather);
-   box(pool,1.403*s,.806,0,.126,.066,1.666,leather);
+   box(pool,0,.806,.776*s,2.942,.066,.121,wood);
+   box(pool,1.403*s,.806,0,.126,.066,1.666,wood);
    box(pool,0,.564,s*.769,2.64,.24,.03,dark);
    box(pool,0,.564,s*.791,.694,.138,.016,brass);
    box(pool,0,.564,s*.803,.667,.114,.014,navy);
@@ -216,9 +213,8 @@ export function hangout(api){
  for(let i=-1;i<=1;i++){
    const x=.772*i;
    cyl(pool,x,2.286,0,.036,.036,.186,brass,12);
-   cyl(pool,x,2.197,0,.104,.261,.204,navy,24);
-   cyl(pool,x,2.099,0,.261,.265,.021,brass,24);
-   cyl(pool,x,2.083,0,.242,.242,.016,strip,24);
-   glow(pool,x,2.042,0,.77,.41,0xffd294,.17);
+   cyl(pool,x,2.197,0,.104,.261,.204,navy,48);
+   cyl(pool,x,2.099,0,.261,.265,.021,brass,48);
+   cyl(pool,x,2.083,0,.242,.242,.016,strip,48);
  }
 }
