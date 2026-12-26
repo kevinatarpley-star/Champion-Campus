@@ -3,6 +3,7 @@
 // Usage: node render/capture.cjs <baseUrl> <outDir> <width> <height> <scale> name=stop | name=fn:arg,arg ...
 //   name=garage                 opens a tour stop through openStop()
 //   name=go:-21,0,-1.5708,0.42  calls guide.go(x, z, yaw, pitch) in campus.js
+//   name='roof;look:-.64,-.1'   one after the other: a stop, then turned to yaw, pitch
 // Environment: Q='?graphics=full' keeps shadows and reflections on a software
 // renderer, CLEAN=1 hides the interface, PLAYWRIGHT and CHROME override paths.
 const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
@@ -24,8 +25,10 @@ const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
     await page.evaluate(async what=>{
       const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\w+$/.test(n));
       const m=await import(src);await m.furnished;
-      if(what.includes(':')){const [fn,args]=what.split(':');m.guide[fn](...args.split(',').map(Number))}
-      else m.openStop(what)
+      for(const step of what.split(';')){
+        if(step.includes(':')){const [fn,args]=step.split(':');m.guide[fn](...args.split(',').map(Number))}
+        else m.openStop(step)
+      }
     },what);
     await page.waitForTimeout(what==='v8'?6000:2600);
     await page.screenshot({path:out+'/'+name+'.png'});

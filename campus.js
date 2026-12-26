@@ -249,7 +249,7 @@ function pool(){go(.45,14.3,-3.101,.025)}
 function stage(){go(0,28.5,0,-.063)}
 const levelNames=['Headquarters',subjects[0],'Executive offices','Helipad'];
 function toFloor(i){
- const [x,z,a,t]=[null,[4.8,-43.06,-2.29,-.09],[-12.1,-42.32,-2.475,-.12],[2.55,-32.55,-.64,.013]][i];
+ const [x,z,a,t]=[null,[4.8,-43.06,-2.29,-.09],[-12.1,-42.32,-2.475,-.12],[2.55,-32.55,3.286,-.13]][i];
  enter('walk');level=i;
  spawn.set(x,height(x,z),z);yaw=a;pitch=t
 }
@@ -647,5 +647,6 @@ export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideEl
  info(){changed=true;project();renderer.render(scene,camera);changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
  ride(at){drive();lap=at;lapPaused=true;changed=true},
+ look(turn,tilt){yaw=turn;pitch=tilt;changed=true},
  // Render checks only: show or hide everything that uses one named material.
  toggle(name){scene.traverse(o=>{if(o.material?.name===name)o.visible=!o.visible});changed=true}};

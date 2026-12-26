@@ -22,7 +22,7 @@ Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of
 
 - Outdoors: a beautiful spring day. Clear blue sky, fair-weather cloud, high warm-white sun, fresh green grass, cherry and dogwood in bloom, tulips, water, wooded hills. Never dusk, never grey, never bare. The sun lives in one place: `api.sun` in atmosphere.js.
 - Indoors, from Kev's own reference photos: navy blue painted block walls (navy, never charcoal or black), red tool chests, black benches with steel tops, tall black-framed windows, warm sun through a window with long soft shadows, polished concrete, worn edges, real tools. Cinematic and real, like a film still of a working shop.
-- The courtyard is a place people want to stay: food, games, screens, tools to pick up, music, shade and seats. Cars are the backdrop there, not the show.
+- The courtyard is a place people want to stay: food, games, screens, tools to pick up, music, shade and seats. No cars there.
 - Buildings: navy block, glass in black frames, cedar, a bright roofline, red used sparingly, real roofs. No plain dark boxes.
 - Natural means grown and used, not drawn with a ruler: uneven edges, variety, wear, soft light, nothing floating, nothing repeating in a grid.
 - Real means the eye finds no shortcut: rounded edges, thickness, joints, fixings, cables that sag, dirt where hands and tires touch.
@@ -52,7 +52,8 @@ The film is at sunset and blue hour. Kev's standing direction for the campus is 
 - A stair a visitor can walk and a glass elevator a visitor can ride on each classroom building, with a sign at the foot.
 - The drag strip west of the circuit (track-strip.js, stop `strip`) and the 4x4 ground south-east of the boulevard (landscape-trail.js, stop `trail`). Both are built to published measures, listed in log/grounds.md. The valley floor was widened to hold them.
 - Light roofs with solar rows, skylights and planted strips. Each subject in tall letters between cedar battens on the outer wall.
-- Five cars in the Commons: the turntable car and four gallery cars a visitor can sit in. Tour stops and tests depend on them. They stay until Kev says they go. Add no more car displays in the Commons.
+- No car, lift, tool cart, shop machine or helicopter stands anywhere. Kev's rule of 2026-12-25 took out everything automotive that could not be proved accurate. The 32 bays are empty on purpose, and so is the landing pad on Headquarters, which is marked the way the FAA asks. Never fill them with something drawn from memory.
+- Trees, furniture, sky, ground, asphalt and stone come from scans and models with a free licence (exhibits/props, mats/scans; each folder lists its sources). New pieces of that kind come from there too, not from boxes and drawn pictures.
 
 ## Rules for every lane
 
@@ -105,11 +106,9 @@ There is no headset here. Say so in every log entry, test what can be tested wit
 
 1. Screens that change: the electronics wall and the stage screen redraw a few times a second.
 2. String lights and banners that sway a little. Steam at the food truck.
-3. A pit-stop wheel-change station: a wheel on a hub stand, an impact gun on a hose, a timer board.
-4. An electric-vehicle chassis with its battery on show.
-5. More shade and seats near the food truck. Music gear on the stage.
+3. More shade and seats near the food truck. Music gear on the stage, built from its maker's drawings.
 
-Nothing that adds another car on display. People only if they can look real. The test keeps two points fixed: (18.56, 18.56) is inside the food truck and solid, and (16.27, 17.54) in front of it is open.
+No car and no car part on display unless it is built from published dimensions, with the source in the log. People only if they can look real. The test keeps two points fixed: (18.56, 18.56) is inside the food truck and solid, and (16.27, 17.54) in front of it is open.
 
 ### Buildings and arrival (`buildings`, minute 19)
 
@@ -117,41 +116,39 @@ Nothing that adds another car on display. People only if they can look real. The
 
 1. Shrubs, hedges and planting beds along the hall walls. `buildFacades(api,academy,ctx)` receives `ctx.plant` (tree and grove from landscape.js), `ctx.stairs` and `ctx.approach`.
 2. Entry canopies with warm light at the hall ends, and depth around the windows.
-3. Real fronts, entries and roofs for the ten boulevard buildings in approach.js, which are still shells with painted glass. They stay unnamed.
-4. The parked cars are simple shapes: give them glass, wheels and colour variety without raising the frame cost.
+3. Real fronts, entries and roofs for the ten boulevard buildings in approach.js. They stay unnamed. No lit yellow windows at noon.
+4. The parking fields stay empty: no made-up cars.
 
 ### Trees, grass, water, sky and circuit (`grounds`, minute 25)
 
 "more natural. Thing beautiful spring day in automotive heaven."
 
 1. Try a lower, warmer sun: the same spring day about two hours before sunset, sun still well up, sky still blue. Kev's film gets much of its realness from long warm light. Change `SUN` and the light colour in atmosphere.js, take pictures at the campus, entrance, bridge, commons and stairs stops, and land it only if those pictures are clearly better. Say in your log what you tried, so the director can retake the tour pictures.
-2. Trees are flat leaf cards up close. Give them rounder crowns with depth, instanced.
+2. The trees are modelled, and the woods on the hills are pictures of those same trees (exhibits/props/cards.webp, planted in landscape.js, stood up by `raise` in studio.js). Next: undergrowth and fallen wood at the edge of the woods, where a visitor walks up to them.
 3. Lake ripples and drifting cloud. Petals falling near the cherry trees.
 4. Grass and flowers along paths and around the lakes that do not look mown with a ruler.
 5. The circuit: worn racing line, rubber on the kerbs, tire walls, marshal posts.
-6. Hills that read as woods, not as a painted wall. Tall evergreens among the flowering trees, as in the film.
+6. The land past the woods, seen from the air, is still one flat green.
 
 ### Training garages (`shops`, minute 31)
 
 The reference photos: navy painted block, red tool chests, black benches with steel tops, warm window light, polished concrete, worn edges, real tools.
 
-1. Lifts with real arms, pads and columns in place of boxes.
-2. Tool chests with drawer pulls and casters. Benches with a vise, a lamp and tools laid out.
-3. Hoses and cords that hang and sag. Oil drains, jacks and stands with round parts.
-4. Floors with tire marks and stains. Walls with scuffs at hand height.
+Kev: "Any tool or car cart must be 100% accurate. If not remove it." The bays were cleared for that reason.
+
+1. A lift, a tool chest, a machine or a tool comes back only when it is built from its maker's published drawing (name the document in the log), or from the make, model and photos of the real one in Kev's shop. The live session has asked him for those. Until then the bay stays empty.
+2. Hoses and cords that hang and sag, on real reels, under the same rule.
+3. Floors with tire marks and stains. Walls with scuffs at hand height.
 
 There are 32 bays. A piece repeated in every bay must be the same geometry and material so it is instanced.
 
-### Cars and the helicopter (`cars`, minute 37)
+### Finished pieces: furniture, trees, and cars when they are accurate (`cars`, minute 37)
 
-"quality isnt there". The cars are the first thing a car person judges.
+Kev: "Any tool or car cart must be 100% accurate. If not remove it. The couches and pool looked fake." The invented cars and the invented helicopter are gone. This lane now keeps the finished pieces in exhibits/props.
 
-1. Wheels and tires: round tread shoulders, real rims, brake discs behind them.
-2. Glass with thickness and a visible cabin behind it.
-3. Lights with lenses and depth. Panel gaps, door handles, mirrors, wipers.
-4. Body curvature: fewer flat panels and hard creases.
-
-The tests check every car part for complete triangles, valid indices and mapped texture coordinates, and the far-away version of each car shares its vertex buffers. Keep both.
+1. More furniture, plants and small things people use, from sources with a free licence (Poly Haven and ambientCG are CC0). props.json lists every piece with its maker, source and licence; exhibits/props/tools holds the scripts that pack them.
+2. Each piece needs a light version for far away, a picture size a phone can carry, and its real size in metres.
+3. No car, car part or aircraft drawn in code. One comes back only from a real, measured model with a free licence, or from Kev's own files, with the source in the log. cars.js and vehicle-surfaces.js stay for the tests and show nothing.
 
 ### Light and materials (`light`, minute 43)
 

@@ -58,8 +58,8 @@ async function main(){
  // Finished pieces and trees are not in the scene file: render/pano.py stands them up itself, from
  // exhibits/props, at the places written here.
  const list=api.placed.map(({name,zone,g})=>({name,zone,at:g.matrixWorld.toArray()}));
- fs.writeFileSync(path.join(out,'props.json'),JSON.stringify({props:list,trees:api.planted}));
- console.log('Pieces',list.length,'trees',api.planted.length);
+ fs.writeFileSync(path.join(out,'props.json'),JSON.stringify({props:list,trees:[]}));
+ console.log('Pieces',list.length,'trees in the woods of the walk',api.wood.length);
  // These stone surfaces share a browser material with the gallery plinths.
  // Split the lounge and treads for the offline renderer. Only give them a
  // fallback planar UV if the original material does not already have a map.

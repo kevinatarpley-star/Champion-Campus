@@ -187,7 +187,7 @@ for(const i of [1,2,3]){
  action();tick(1);assert(level===i&&walkable(spawn.x,spawn.z)&&!target&&!parked,'elevator '+i);
  assert(!walkable(0,-30)&&!walkable(-25,-41),'building limits');
  if(i<3)assert(!walkable(-8.36,-39)&&walkable(-8.36,-43),'glass and doorway');
- else assert(!walkable(-5,-40.5)&&height(-10,-41)>19.5,'helipad');
+ else assert(height(-5,-40.5)>19.5&&height(-10,-41)>19.5,'helipad');
 }
 $('walk').onclick();tick(1);assert(!level&&spawn.y===1.64,'ground floor');
 openStop('pool');tick(1);assert(!walkable(0,21.5)&&!walkable(0,26.03),'water and apron');

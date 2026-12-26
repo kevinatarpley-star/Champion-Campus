@@ -61,3 +61,12 @@
 ## 2026-12-25 21:10 · Pictures from mats/ on a texture, and fine parts only near by
 - studio.js: api.picture(file,w,h,draw) puts a picture out of mats/ on a texture; the drawing stands in until it has loaded. render/export.cjs hands such pictures to the offline renders (campusPictures, add the file name there).
 - campus.js: a module may return nearBy(position) to show its fine parts to a visitor near by and hide them from the air and from the entrance. plaza.js does.
+
+## 2026-12-25 22:13 · Woods made of the real trees, one sheet for short lettering, and LANES.md follows Kev's rule
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- studio.js: `raise` stands pictures of the modelled trees wherever a module pushes to `api.wood` ([kind,x,y,z,size,turn,light,warmth]), in blocks of 240 m so a phone draws only what is ahead. Single trees far away are those pictures too. The drawn belt of trees shows only until they have loaded.
+- studio.js: short words (32 bay numbers, letters) share one picture. Textures after a walk round all six stops: 289 before, 237 now. smoke.cjs now counts them after all six stops (260); it used to count at the first stop only, so the answer changed with the place a run started from.
+- studio.js: userData.flat on a material marks a thin sheet that takes shadows and casts none (a roof or a floor that striped itself).
+- campus.js: the Helipad stop looks out over the campus. guide.look(yaw,pitch) for checks: capture.cjs takes 'roof;look:-.64,-.1'.
+- LANES.md: the jobs that asked for cars, lifts, a pit stop and an electric chassis are gone. Kev's rule: accurate or not there.
+- Measured with everything of tonight in: commons 441,905 (700,000), campus 619,038 (was 995,140), entrance 588,992 (was 849,395), garage 178,500, stairs 288,539, advisor 269,051.
