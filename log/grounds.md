@@ -22,3 +22,10 @@
 - The clay, sand and wet ground are mixed in the material's own shader, so recovery.js must leave '4x4 earth' alone (userData.whole). For offline renders export.cjs writes its pictures as trail-*.png.
 - The painted tree line has four times the leaves, each much smaller, and real pines and ash stand in front of it here.
 - Checked in pictures on desktop and on phone settings (plain and low graphics). Cost at the stop: 368,419 triangles on desktop, 260,056 on a phone. Not checked: a real phone or a headset. No vehicle stands on it, and none until one is accurate.
+
+## 2026-12-25 19:29 · A real sky, modelled trees everywhere, and natural lawns
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- atmosphere.js: the sky is a photograph (mats/sky.jpg, Poly Haven, CC0), the same one as in the look-around pictures. The painted sky stays as the stand-in until it has loaded. The lawns lost their mint green: base tone 92,109,55, patches of thinner and drier turf, and a quarter of the flowers.
+- landscape.js: all 181 trees of the grounds are modelled ones (api.prop): cherry for pink, flowering dogwood for white, oak and ash in new leaf. The leaf cards, the petal clouds and the painted bark are gone.
+- Measured with everything loaded: campus 942,380 triangles (ceiling 1,050,000), entrance 796,635 (1,060,000), commons 453,265 (700,000), stairs 372,243 (450,000), advisor 327,346 (410,000), garage 155,004 (350,000).
+- Next, most fake first: the belt of crowns on the ridge and the painted hills (from the air they are a hedge and a carpet). The look-around pictures show the goal: 12,000 modelled trees. For the walk, pictures of those trees on standing cards would do from 90 m on. Then real blades of grass near the visitor.

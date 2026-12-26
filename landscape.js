@@ -1,21 +1,12 @@
 // Piedmont planting in spring: fresh leaf, cherry and dogwood in bloom. Geometry and foliage maps are seeded and generated once.
-export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,planted=[]}) {
+export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop}) {
   let seed = 403;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const tau=Math.PI*2, V=(...v)=>new T.Vector3(...v);
   const bed=mat(0x372b23,.98), stone=mat(0x86877f,.85), nosing=mat(0xb3afa3,.78), rim=mat(0x17232a,.45,.3);
   const bronze=mat(0xa8703f,.45,.45), wood=mat(0x976345,.8);
   const planter=new T.Group();planter.name='Gardens';scene.add(planter);
-  const bark=texture(128,256,(ctx,w,h)=>{
-    ctx.fillStyle='#635444';ctx.fillRect(0,0,w,h);
-    for(let j=0;j<1500;j++){
-      let x=rnd()*w,y=rnd()*h;ctx.fillStyle=rnd()<.5?'#30271f55':'#d0b7903d';
-      ctx.fillRect(x,y,.4+2*rnd(),1+33*rnd());
-    }
-  });
-  const timber=new T.MeshStandardMaterial({map:bark,roughness:.99});timber.name='Tree bark';
-  // A cloud of small individual leaves with a ragged silhouette. Three-dimensional
-  // sprays arrange these at differing inclinations, including overhead views.
+  // A cloud of small individual leaves with a ragged silhouette, for the belt of crowns on the ridge.
   const canopy=texture(256,256,(c,w,h)=>{
     for(let i=0;i<90;i++) {
       const a=rnd()*tau, r=Math.sqrt(rnd())*.4,
@@ -29,24 +20,6 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pl
     }
   });
   canopy.anisotropy=1;
-  const leaf=new T.MeshStandardMaterial({map:canopy,vertexColors:true,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});leaf.name='Tree leaves';
-  // Clouds of petals for the flowering trees, with a little new leaf showing through.
-  function petals(light,deep,leafy){
-    const map=texture(256,256,(c,w,h)=>{
-      for(let i=0;i<96;i++){
-        const a=rnd()*tau,r=Math.sqrt(rnd())*.41,x=w*(.5+Math.cos(a)*r),y=h*(.5+Math.sin(a)*r);
-        for(let j=0;j<30;j++){
-          const t=rnd()*tau,d=Math.sqrt(rnd())*26,k=rnd()*rnd();
-          const col=rnd()<leafy?[118+44*k,172+30*k,84]:light.map((v,n)=>v+(deep[n]-v)*k);
-          c.fillStyle='rgb('+col.map(Math.round).join(',')+')';
-          c.beginPath();c.ellipse(x+Math.sin(t)*d,y+Math.cos(t)*d,1.4+rnd()*2.6,1.6+rnd()*3.4,rnd()*tau,0,tau);c.fill();
-        }
-      }
-    });
-    map.anisotropy=1;
-    return new T.MeshStandardMaterial({map,vertexColors:true,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
-  }
-  const blossom={pink:petals([255,216,228],[234,128,168],.07),white:petals([255,255,250],[228,236,214],.13)};blossom.pink.name=blossom.white.name='Tree blossom';
   // Fallen petals lie in a loose ring under each flowering tree.
   const litter=texture(128,128,(c,w,h)=>{
     for(let i=0;i<620;i++){
@@ -65,67 +38,16 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pl
     if(rgb)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
     g.setIndex(ind); g.computeVertexNormals(); return g;
   };
-  // One mesh for the branch network and one for the canopy for each growth habit.
-  function treeShape(kind,bloom) {
-    let v=[],u=[],i=[], clusters=[];
-    function stem(p,q,base,tip) {
-      const d=q.clone().sub(p).normalize(), unit=V(.13,.11,1).cross(d).normalize(), second=d.clone().cross(unit),k=v.length/3;
-      const sides=base>.12?8:base>.04?5:3;for(let j=0;j<=sides;j++){
-        const a=tau*j/sides, n=unit.clone().multiplyScalar(Math.cos(a)).addScaledVector(second,Math.sin(a));
-        v.push(...p.clone().addScaledVector(n,base).toArray(), ...q.clone().addScaledVector(n,tip).toArray());
-        u.push(j/sides,0,j/sides,1);
-        if(j){const p=k+2*j;i.push(p-2,p,p-1,p,p+1,p-1);}
-      }
-    }
-    let top=V(.12,2.4,-.09), wide=kind===0?1.1:.87;
-    stem(V(0,0,0),V(0,.55,0),.215,.151);stem(V(0,.5,0),top,.155,.117);stem(top,V(.05,5.45,.08),.12,.028);
-    for(let j=0;j<14;j++){
-      let a=j*2.39+kind,l=wide*(.87+rnd()*.92)*(1-j/25),h=j*.155;
-      let a0=top.clone().add(V(0,h,0)),a1=a0.clone().add(V(l*.45*Math.sin(a),.56+rnd()*.7,l*.45*Math.cos(a)));
-      let a2=a1.clone().add(V(l*.75*Math.sin(a),.37+rnd()*.66,l*.75*Math.cos(a)));
-      stem(a0,a1,.074-j*.003,.043);stem(a1,a2,.044,.014);
-      clusters.push(a2);
-      for(const dir of [-1,1]){
-        let a3=a1.clone().add(V(Math.sin(a+dir*.76)*l*.64,.78+rnd()*.55,Math.cos(a+dir*.76)*l*.64));
-        stem(a1,a3,.031,.007);clusters.push(a3);
-      }
-    }
-    const branches=makeGeo(v,u,null,i);
-    v=[];u=[];i=[];
-    const colors=[];
-    for(const [j,p] of clusters.entries())for(let n=0;n<3;n++){
-      const a=j*.73+tau*n/3, tilt=.05+rnd()*1.34,r=.65+rnd()*.5;
-      let right=V(Math.cos(a),0,Math.sin(a)).multiplyScalar(r);
-      let up=V(-Math.sin(a)*Math.sin(tilt),Math.cos(tilt),Math.cos(a)*Math.sin(tilt)).multiplyScalar(r);
-      let k=v.length/3;
-      const c=bloom?(.72+.28*rnd())*(.56+.44*Math.min(1,p.y/5)):(.42+.17*rnd())*(p.y/4.7)**1.9;
-      for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-        const q=p.clone().addScaledVector(right,x).addScaledVector(up,y);
-        v.push(...q.toArray()); u.push((x+1)/2,(y+1)/2);
-        const bright=c*(y>0?1:bloom?.84:.63);
-        if(bloom)colors.push(bright,bright,bright);else colors.push((kind?.71:.94)*bright,bright,.84*bright);
-      }
-      i.push(k,k+1,k+2,k,k+2,k+3);
-    }
-    return [branches,makeGeo(v,u,colors,i)];
-  }
-  const trees=[treeShape(0),treeShape(1)],blooms=[treeShape(0,true),treeShape(1,true)];
   const fallen=(x,y,z,s,flower)=>{mesh(planter,flat,carpet[flower],x,y+.035,z,rnd()*tau).scale.set(6.6*s,1,6.6*s)};
-  // flower is 'pink' for cherry, 'white' for dogwood, or left out for a tree in new leaf.
+  // Every tree is a modelled one (exhibits/props): cherry for 'pink', flowering dogwood for 'white', oak or
+  // ash in new leaf when flower is left out. s is about an eighth of the height in metres.
+  const inLeaf=[['oak',.93],['oak-2',.8],['ash',.88]];
   function tree(x,y,z,s,flower) {
-    const form=(flower?blooms:trees)[rnd()<.5?0:1],r=rnd()*tau;planted.push([x,y,z,s,flower||'',r]);
-    mesh(planter,form[0],timber,x,y,z,r).scale.setScalar(s);
-    mesh(planter,form[1],flower?blossom[flower]:leaf,x,y,z,r).scale.setScalar(s);
-    if(flower)fallen(x,y,z,s,flower);
+    const pick=rnd(),turn=rnd()*tau,[name,k]=flower?[flower==='white'?'dogwood':'cherry',1.28]:inLeaf[Math.floor(pick*3)];
+    prop(planter,name,x,y-.04,z,turn,s*k*(.92+.16*((pick*7)%1)),Math.abs(x-10)<82&&Math.abs(z)<66?'grounds':'outer');
+    if(flower)fallen(x,y,z,s,flower)
   }
-  // A lighter tree for groves seen from a distance: a plain trunk under the same canopy.
-  const bole=new T.CylinderGeometry(.09,.2,5.3,6,1,true);bole.translate(0,2.65,0);
-  function grove(x,y,z,s,flower) {
-    const form=(flower?blooms:trees)[rnd()<.5?0:1],r=rnd()*tau;planted.push([x,y,z,s,flower||'',r]);
-    mesh(planter,bole,timber,x,y,z,r).scale.setScalar(s);
-    mesh(planter,form[1],flower?blossom[flower]:leaf,x,y,z,r).scale.setScalar(s);
-    if(flower)fallen(x,y,z,s,flower);
-  }
+  const grove=tree;
   function sedgeGeometry(){
     const v=[],rgb=[],i=[];
     for(let j=0;j<22;j++){

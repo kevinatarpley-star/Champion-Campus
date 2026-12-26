@@ -1,15 +1,19 @@
-// A clear spring day: high sun, blue sky, fair-weather cloud and fresh grass, all generated on device.
+// A clear spring day: high sun, a photographed sky and fresh grass. Until the photograph has loaded, and
+// wherever it cannot be, a painted sky stands in for it.
 export function environment(api,renderer) {
  const {T,scene,texture,mesh,box}=api;
  // One sun for the sky, the light, the shadow map and the painted shadows beyond its reach.
  const SUN=[-40,46,-24];api.sun=SUN;
  const sky=new T.Mesh(new T.SphereGeometry(312,48,24),new T.ShaderMaterial({
-  uniforms:{sun:{value:new T.Vector3(...SUN).normalize()}},side:T.BackSide,depthWrite:false,
+  uniforms:{sun:{value:new T.Vector3(...SUN).normalize()},photo:{value:null},real:{value:0}},side:T.BackSide,depthWrite:false,
   vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*vec4(mat3(viewMatrix)*position,1.0);}',
-  fragmentShader:`uniform vec3 sun; varying vec3 d;
+  fragmentShader:`uniform vec3 sun;uniform sampler2D photo;uniform float real; varying vec3 d;
   float hash(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
   float noise(vec2 p){vec2 a=floor(p),b=fract(p);b=b*b*(3.-2.*b);return mix(mix(hash(a),hash(a+vec2(1,0)),b.x),mix(hash(a+vec2(0,1)),hash(a+vec2(1)),b.x),b.y);}
-  void main(){vec3 v=normalize(d);float l=max(0.,dot(v,sun)),h=max(0.,v.y);
+  void main(){vec3 v=normalize(d);
+  // The photograph holds the upper half of the sky and has its film curve already.
+  if(real>.5){gl_FragColor=vec4(texture2D(photo,vec2(atan(v.x,-v.z)*.15915494+.5,1.-min(acos(clamp(v.y,-1.,1.))*.63661977,.998))).rgb,1.);return;}
+  float l=max(0.,dot(v,sun)),h=max(0.,v.y);
   vec3 col=mix(vec3(.74,.86,.97),vec3(.30,.56,.93),smoothstep(.0,.40,h));col=mix(col,vec3(.10,.31,.76),pow(h,.9));
   // Fair-weather cumulus with bright tops and soft grey bases.
   vec2 p=v.xz/(.2+h)*vec2(1.5,2.3)+vec2(3.7,1.9);float n=noise(p)*.5+noise(p*2.03)*.27+noise(p*4.1)*.15+noise(p*8.3)*.08;
@@ -23,6 +27,12 @@ export function environment(api,renderer) {
   }`}));
  sky.renderOrder=-10;sky.frustumCulled=false;scene.add(sky);
  scene.fog=new T.FogExp2(0xcfe1f1,.0019);
+ // Kloofendal 48d Partly Cloudy, Pure Sky (Poly Haven, CC0), turned so its sun stands where ours does.
+ // It is the sky of the look-around pictures too, so the walk and the pictures share one day.
+ if(typeof Image!=='undefined')new T.TextureLoader().load('./mats/sky.jpg',t=>{
+  t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.wrapS=T.RepeatWrapping;const u=sky.material.uniforms;u.photo.value=t;u.real.value=1;
+  scene.fog.color.set(0xc3cad5);api.redraw?.()
+ });
  let env=texture(512,256,(c,w,h)=>{
    c.scale(.5,.5);w*=2;h*=2;let g=c.createLinearGradient(0,0,0,h);
    for(let [v,k] of [[0,'#2c64bd'],[.3,'#7aaee8'],[.46,'#d7e8f7'],[.492,'#f3f7f9'],[.505,'#587046'],[.57,'#48603a'],[1,'#6d7166']])g.addColorStop(v,k);
@@ -51,10 +61,10 @@ export function environment(api,renderer) {
  // Spring turf: fine fresh green underfoot. Broad lighter and darker drifts lie over it so
  // no two lawns look alike, at eye level or from the air.
  let turf=texture(1024,1024,(c,w,h)=>{
-   c.fillStyle='rgb(88,136,61)';c.fillRect(0,0,w,h);
+   c.fillStyle='rgb(92,109,55)';c.fillRect(0,0,w,h);
    // Patches a stride or two across: thicker growth, thin spots, clover.
    for(let i=0;i<300;i++){
-     const x=rand()*w,y=rand()*h,r=10+rand()*62,v=rand(),tone=v<.42?'140,186,84':v<.8?'54,102,46':'112,150,64',a=.1+rand()*.2;
+     const x=rand()*w,y=rand()*h,r=10+rand()*62,v=rand(),tone=v<.42?'126,138,74':v<.8?'60,78,40':'122,118,68',a=.1+rand()*.2;
      for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
        if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
        const g=c.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);g.addColorStop(0,'rgba('+tone+','+a.toFixed(3)+')');g.addColorStop(1,'rgba('+tone+',0)');
@@ -63,11 +73,11 @@ export function environment(api,renderer) {
    }
    for(let i=0;i<26000;i++){
      const x=rand()*w,y=rand()*h,l=3+rand()*7,v=rand();
-     c.strokeStyle=v<.5?'rgba(150,196,92,.3)':v<.8?'rgba(52,98,44,.3)':'rgba(186,206,112,.24)';c.lineWidth=1;
+     c.strokeStyle=v<.5?'rgba(138,156,84,.3)':v<.8?'rgba(56,74,38,.32)':'rgba(170,164,104,.24)';c.lineWidth=1;
      c.beginPath();c.moveTo(x,y);c.lineTo(x+(rand()-.5)*2.4,y-l);c.stroke()
    }
    // Spring lawn flowers in loose colonies: daisies and a few dandelions.
-   for(let i=0;i<34;i++){
+   for(let i=0;i<9;i++){
      const cx=rand()*w,cy=rand()*h,spread=18+rand()*46,gold=rand()<.3;
      for(let j=0;j<16+rand()*26;j++){
        const a=rand()*6.283,d=Math.sqrt(rand())*spread,x=(cx+Math.cos(a)*d+w)%w,y=(cy+Math.sin(a)*d+h)%h;
@@ -84,7 +94,7 @@ export function environment(api,renderer) {
  let drift=texture(1024,1024,(c,w,h)=>{
    for(let i=0;i<150;i++){
      // Every drift is drawn nine times so the tile wraps without a seam.
-     const x=rand()*w,y=rand()*h,r=26+rand()*104,tone=rand()<.52?'170,204,96':'36,82,40',a=.08+rand()*.13;
+     const x=rand()*w,y=rand()*h,r=26+rand()*104,tone=rand()<.52?'148,146,84':'42,58,34',a=.08+rand()*.13;
      for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
        if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
        const g=c.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);g.addColorStop(0,'rgba('+tone+','+a.toFixed(3)+')');g.addColorStop(1,'rgba('+tone+',0)');
