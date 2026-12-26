@@ -29,3 +29,6 @@
 - landscape.js: all 181 trees of the grounds are modelled ones (api.prop): cherry for pink, flowering dogwood for white, oak and ash in new leaf. The leaf cards, the petal clouds and the painted bark are gone.
 - Measured with everything loaded: campus 942,380 triangles (ceiling 1,050,000), entrance 796,635 (1,060,000), commons 453,265 (700,000), stairs 372,243 (450,000), advisor 327,346 (410,000), garage 155,004 (350,000).
 - Next, most fake first: the belt of crowns on the ridge and the painted hills (from the air they are a hedge and a carpet). The look-around pictures show the goal: 12,000 modelled trees. For the walk, pictures of those trees on standing cards would do from 90 m on. Then real blades of grass near the visitor.
+
+## 2026-12-25 21:22 · Painted grid lines meet edge to edge
+- track.js: the painted boxes of the starting grid lay in one another at the corners and showed black dots in the look-around pictures.

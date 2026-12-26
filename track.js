@@ -126,7 +126,8 @@ export function buildTrack({T, scene, box, cyl, mat, label, block, plate}) {
   for(let i=0;i<10;i++){
     const x=-4-i*4.36, z=95+(i%2===0?-2.6:2.6);
     box(circuit,x,.06,z,.12,.012,2.65,white);
-    for(const s of [-1,1]) box(circuit,x-.7,.06,z+s*1.26,1.5,.012,.13,white);
+    // The painted strips meet edge to edge. Where two lie in one another the paint turns black in the pictures.
+    for(const s of [-1,1]) box(circuit,x-.755,.06,z+s*1.26,1.39,.012,.13,white);
   }
   const gate=new T.Group();gate.position.set(0,0,95);gate.rotation.y=-Math.PI/2;
   circuit.add(gate);
