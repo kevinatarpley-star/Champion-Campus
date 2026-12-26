@@ -16,7 +16,19 @@ export function foodTruck(api,parent,{menu,x:X0=0,z:Z0=0}){
  const paint=mat(0x0b1f3b,.32,.25),white=mat(0xe6e4dc,.42,.05),steel=mat(0xb4babd,.3,.85),black=mat(0x0c0e11,.55,.1),rubber=mat(0x15171a,.86,0),dark=mat(0x23272c,.62,.35),red=mat(0x8e1220,.4,.15);
  const wheelWhite=mat(0xd9d8d2,.45,.1),bright=mat(0xd4dade,.14,.95),pan=mat(0x9ca3a7,.34,.75);
  const glass=new T.MeshStandardMaterial({color:0x5f686d,roughness:.035,metalness:.78});glass.name='Van glass';
- const lens=mat(0xe9eef0,.12,.5),amber=mat(0xc8720f,.25,.1),tail=mat(0x9c0d14,.22,.1),glow=new T.MeshBasicMaterial({color:0xffe2b8});glow.name='LED warm kitchen';
+  // The glass of a sealed beam (200 by 142 mm, the size every such lamp has) is pressed in fields of flutes that spread the
+ // light. What shows is the silvered bowl behind it, broken into streaks.
+ const flutes=(()=>{
+   const col=[-101,-66,-27,27,66,101],row=[-72,-27,24,72],wide=[9,6.2,4.1,6.2,9],hash=(i,j)=>((i*7+j*13)%5)/5;
+   const t=texture(512,364,(c,w,h)=>{const im=c.createImageData(w,h);for(let q=0;q<h;q++)for(let p=0;p<w;p++){
+     const x=(p+.5)/w*200-100,y=71-(q+.5)/h*142,i=col.findIndex((a,n)=>x>=a&&x<col[n+1]),j=row.findIndex((a,n)=>y>=a&&y<row[n+1]),lean=(hash(i,j)-.4)*.5;
+     let nx=.42*Math.sin(6.2832*(x+lean*y)/wide[i]),ny=j===2?.24*Math.sin(6.2832*y/7.5):.06*Math.sin(6.2832*y/23);
+     const dx=Math.min(x-col[i],col[i+1]-x),dy=Math.min(y-row[j],row[j+1]-y);if(dx<.9)nx=(x-col[i]<1?-1:1)*.55;if(dy<.9)ny=(y-row[j]<1?-1:1)*.55;
+     const l=Math.hypot(nx,ny,1),k=(q*w+p)*4;im.data.set([(nx/l*.5+.5)*255,(ny/l*.5+.5)*255,(1/l*.5+.5)*255,255],k)}
+     c.putImageData(im,0,0)});t.colorSpace=T.NoColorSpace;return t})();
+ const lens=mat(0xe9eef0,.12,.5),amber=mat(0xc8720f,.25,.1),beam=new T.MeshStandardMaterial({color:0xdfe5e8,roughness:.07,metalness:.94,normalMap:flutes}),blinker=new T.MeshStandardMaterial({color:0xd06a08,roughness:.12,metalness:.28,normalMap:flutes});beam.name='Sealed beam';blinker.name='Turn signal';
+ const pressed=(w,h,rise)=>{const s=new T.PlaneGeometry(w,h,14,10),p=s.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i)*2/w,y=p.getY(i)*2/h;p.setZ(i,rise*(1-x**4)*(1-y**4));if(Math.abs(x)>.99&&Math.abs(y)>.99){p.setX(i,p.getX(i)*.93);p.setY(i,p.getY(i)*.91)}}s.computeVertexNormals();return s};
+ const tail=mat(0x9c0d14,.22,.1),glow=new T.MeshBasicMaterial({color:0xffe2b8});glow.name='LED warm kitchen';
  const L=285*inch,W=96*inch/2,H=122*inch,front=L/2,back=-L/2,bumper=12*inch,rear=back+bumper,rearAxle=back+84*inch,frontAxle=rearAxle+158*inch,R=.405,bulk=rear+171*inch,doorW=.79,doorX=bulk+.10+doorW/2;
  // ---- Body: one side view, rounded over its long edges. The serving window goes through the curb side.
  const winX=-.30,winW=2.44,winH=.96,winY=2.13,low=.60,nose=front-.16,arch=.545,rise=(a,y)=>Math.sqrt(arch*arch-(y-R)**2);
@@ -68,7 +80,7 @@ export function foodTruck(api,parent,{menu,x:X0=0,z:Z0=0}){
  add(black,plate(panel(1.00,.36,.05),.05,.012),[nose-.004,1.045,0],[0,pi/2,0]);for(let i=0;i<7;i++)add(dark,soft(.034,.022,.94,.009),[nose+.018,.905+i*.047,0]);
  for(const q of [-1,1]){
    // Halogen lamps of the 200 x 142 mm sealed beam size in a dark bezel, the turn lamp beside each.
-   add(dark,plate(panel(.42,.25,.05),.045,.014),[nose-.012,1.06,q*.755],[0,pi/2,0]);add(bright,plate(panel(.222,.164,.03),.02,.007),[nose+.012,1.06,q*.70],[0,pi/2,0]);add(lens,plate(panel(.200,.142,.024),.03,.012,{steps:4}),[nose+.014,1.06,q*.70],[0,pi/2,0]);add(amber,plate(panel(.09,.142,.02),.028,.01),[nose+.010,1.06,q*.875],[0,pi/2,0])
+   add(dark,plate(panel(.42,.25,.05),.045,.014),[nose-.012,1.06,q*.755],[0,pi/2,0]);add(bright,plate(panel(.222,.164,.03),.02,.007),[nose+.012,1.06,q*.70],[0,pi/2,0]);add(beam,pressed(.200,.142,.011),[nose+.033,1.06,q*.70],[0,pi/2,0]);add(amber,plate(panel(.09,.142,.02),.016,.008),[nose+.010,1.06,q*.875],[0,pi/2,0]);add(blinker,pressed(.080,.132,.007),[nose+.027,1.06,q*.875],[0,pi/2,0])
  }
  add(black,soft(.16,.27,2.30,.065,4),[front-.08,.665,0]);add(dark,soft(.02,.05,2.1,.008),[front+.001,.665,0]);
  // Clearance and marker lamps: five amber in front, red behind, one low at each corner.

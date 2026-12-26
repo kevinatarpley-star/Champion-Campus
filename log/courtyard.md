@@ -45,3 +45,7 @@
 ## 2026-12-26 02:44 · Stone, soil and cedar for everyone
 - Done live with Kev ("Does this look real to you?").
 - commons-wood.js: api.stonework(colour), api.woods(colour,name) and api.earth() give any module cast stone, real wood or mulch. Kiosks, stage and columns are clad in sheets with joints.
+
+## 2026-12-26 03:54 · The food truck has pressed headlamp glass
+- Done live with Kev ("Does this look real to you?").
+- plaza-truck.js: his picture of the nose showed white plates where the headlamps are. They are sealed beams of 200 by 142 mm now, silvered, with fields of flutes pressed in the glass; the turn signals are ribbed amber.
