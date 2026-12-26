@@ -71,7 +71,7 @@ vec3 mirrorTap(float layer,vec3 d,float lod){d=normalize(d);return textureLod(uM
 // Where a ray that starts at p leaves the room, seen from the place the picture was taken.
 vec3 mirrorRay(vec3 p,vec3 r,vec3 lo,vec3 hi,vec3 eye){vec3 s=vec3(r.x<0.?-1.:1.,r.y<0.?-1.:1.,r.z<0.?-1.:1.),t=(mix(lo,hi,s*.5+.5)-p)*s/max(abs(r),vec3(1e-4));return p+r*max(min(t.x,min(t.y,t.z)),.02)-eye;}
 bool mirrorAt(vec3 p,vec3 r,float rough,out vec3 c){
-  float lod=clamp(log2(max(163.*rough*rough,1.)),0.,7.);vec2 e=abs(p.xz);float d=max(e.x,e.y),w=min(e.x,e.y);
+  float lod=clamp(log2(max(float(textureSize(uMirror,0).x)*.318*rough*rough,1.)),0.,8.);vec2 e=abs(p.xz);float d=max(e.x,e.y),w=min(e.x,e.y);
   if(d>32.7&&d<53.05&&w<24.3&&p.y<(p.z<-32.&&e.x<24.6?17.55:12.75)){
     // Every hall as if it were the north one.
     vec3 h,v;if(e.x>e.y){if(p.x<0.){h=vec3(-p.z,p.y,p.x);v=vec3(-r.z,r.y,r.x);}else{h=vec3(p.z,p.y,-p.x);v=vec3(r.z,r.y,-r.x);}}else if(p.z<0.){h=p;v=r;}else{h=vec3(-p.x,p.y,-p.z);v=vec3(-r.x,r.y,-r.z);}
@@ -149,7 +149,8 @@ const handled=`
 {
   vec3 hP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,hN=abs(normalize(cross(dFdx(hP),dFdy(hP))));vec2 hU=hN.y>.6?hP.xz:hN.x>hN.z?hP.zy:hP.xy;
   float hA=texture2D(uWear,hU*.37).b,hB=texture2D(uWear,hU.yx*1.9+.3).b,hC=texture2D(uWear,hU*.083+.7).b,hS=(hA+hB*.7+hC*1.3)/3.-.715;
-  float hM=uWearOn*(1.-.7*smoothstep(.2,.6,metalnessFactor));
+  // Nobody touches a ceiling, and metal is kept.
+  float hM=uWearOn*(1.-.7*smoothstep(.2,.6,metalnessFactor))*mix(.12,1.,smoothstep(-.8,-.3,inverseTransformDirection(normalize(vNormal),viewMatrix).y));
   diffuseColor.rgb*=1.+hM*clamp(hS*1.3,-.05,.05);roughnessFactor=clamp(roughnessFactor*(1.-hM*clamp(hS*4.5,-.24,.20)),.03,1.);
 }
 #endif
@@ -183,6 +184,27 @@ if(abs(vPieceK)>.01){
     vec3 a=cross(eY,normal),b=cross(normal,eX);float d=dot(eX,a);
     if(abs(d)>1e-14)normal=normalize(abs(d)*normal+sign(d)*(dot(g,eU)*a+dot(g,eV)*b));
   }
+  #ifdef CLAD
+  // A building is clad in sheets eight feet long. Between them runs a dark joint of twelve millimetres, and no
+  // two sheets hang quite in line, so the sky in them breaks at every joint.
+  if(vPieceK>.5&&vPieceK<1.5&&max(eS.x,max(eS.y,eS.z))>3.6){
+    vec3 cN=max(floor(eS/2.44+.5),1.),cW=eS/cN,cP=vPieceP/cW+.5*cN,cI=floor(cP+.5),cD=abs(cP-cI)*cW;float cX=max(length(eX),length(eY));
+    vec3 cU=step(1.5,cN)*(1.-step(.5,eA))*step(.5,cI)*step(cI,cN-.5),cL=clamp((.006-cD)/cX+.5,0.,1.)*min(1.,.012/cX)*cU;
+    float cM=max(cL.x,max(cL.y,cL.z));vec3 cQ=floor(cP)+floor(vPieceO*512.+.5)*vec3(.137,.271,.419)+eA*7.;
+    vec3 cR=fract(sin(vec3(dot(cQ,vec3(12.9898,78.233,37.719)),dot(cQ,vec3(39.346,11.135,83.155)),dot(cQ,vec3(73.156,52.235,9.151))))*43.7585);
+    normal=normalize(normal+(viewMatrix*vec4((cR-.5)*.016,0.)).xyz);diffuseColor.rgb*=(.96+.08*cR.x)*(1.-.88*cM);roughnessFactor=mix(roughnessFactor,.95,cM);metalnessFactor*=1.-cM;
+  }
+  #endif
+}
+#endif
+`;
+// Glass (realGlass in light-finish.js marks it): what lies behind a pane is dimmed by it, what the pane mirrors is added
+// whole. Blended the usual way a pane shows a quarter of what it mirrors, and a wall of windows looks like gauze.
+const paned=`
+#ifdef PREMULTIPLIED_ALPHA
+{
+  vec3 pF=F_Schlick(material.specularColor,material.specularF90,saturate(dot(normal,normalize(vViewPosition))));
+  gl_FragColor=vec4(max(gl_FragColor.rgb-totalSpecular,vec3(0.))*gl_FragColor.a+totalSpecular,mix(gl_FragColor.a,1.,dot(pF,vec3(.3333))));
 }
 #endif
 `;
@@ -198,7 +220,13 @@ export function installLight(T,{small=false}={}){
   const sun=`#if ( NUM_DIR_LIGHTS > 0 ) && defined( RE_Direct )
   DirectionalLight directionalLight=directionalLights[0];getDirectionalLightInfo(directionalLight,directLight);
   #if defined(USE_SHADOWMAP)&&NUM_DIR_LIGHT_SHADOWS>1
-    if(receiveShadow&&dot(geometryNormal,directLight.direction)>0.)directLight.color*=sunlit(vDirectionalShadowCoord[0].xyz,vDirectionalShadowCoord[1].xyz);
+    if(receiveShadow&&dot(geometryNormal,directLight.direction)>0.){
+      float lit=sunlit(vDirectionalShadowCoord[0].xyz,vDirectionalShadowCoord[1].xyz);
+      #ifdef CROWN
+        lit=mix(CROWN,1.,lit);   // Leaves and petals let a part of the sun through to the ones behind them.
+      #endif
+      directLight.color*=lit;
+    }
   #endif
   RE_Direct(directLight,geometryPosition,geometryNormal,geometryViewDir,geometryClearcoatNormal,material,reflectedLight);
 #endif
@@ -214,6 +242,7 @@ export function installLight(T,{small=false}={}){
   lib.vertexShader=pieces.replace('#ifdef PIECE','#ifdef PIECE\nattribute float aPiece;')+lib.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+measured);
   lib.fragmentShader=pieces+lib.fragmentShader
     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+eased)
+    .replace('#include <premultiplied_alpha_fragment>',paned)
     .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#define SUN_FEEL '+(small?5:8)+'\n#define SUN_TAPS '+(small?9:18)+'\n'+shade)
     .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+mirror+declare.replace('uniform float uBounceOn;','uniform vec2 uBounceFlag;\n#define uBounceOn uBounceFlag.x\n'))
     .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\nuniform sampler2D uWear;\n#define uWearOn uBounceFlag.x\n')
@@ -274,11 +303,11 @@ export function sunlight(T,scene,direction,{small=false}={}){
     }}
 }
 
-// The fourteen pictures: one tall sheet, 512 by 256 for each.
+// The fourteen pictures: one tall sheet, each twice as wide as it is high.
 export async function loadMirrors(T,done=()=>{}){
   const im=await createImageBitmap(await (await fetch('./mats/mirrors.webp')).blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
   const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);im.close?.();
-  const n=c.height/256,m=mirrors.value;m.image={data:new Uint8Array(g.getImageData(0,0,512,c.height).data.buffer),width:512,height:256,depth:n};
+  const w=c.width,h=w/2,n=c.height/h,m=mirrors.value;m.image={data:new Uint8Array(g.getImageData(0,0,w,c.height).data.buffer),width:w,height:h,depth:n};
   m.colorSpace=T.SRGBColorSpace;m.wrapS=T.RepeatWrapping;m.wrapT=T.ClampToEdgeWrapping;m.minFilter=T.LinearMipmapLinearFilter;m.magFilter=T.LinearFilter;m.generateMipmaps=true;m.dispose();m.needsUpdate=true;lit.value.y=1;done()
 }
 // How bright it is where someone stands, against open air on this day. Pupils and cameras follow it.
@@ -290,5 +319,5 @@ export function brightness(x,y,z){
   }else if(d<56){u=fit(x+57,114);v=fit(z+57,114);s=fit(Math.log(Math.max((y+.45)/2.13+1,1))/.2295,11)}
   else{u=fit((x+210)/6,87);v=fit((z+130)/6,105);s=58+fit(Math.log(Math.max((y-.6)/3.83+1,1))/.42,5)}
   const at=((s*H+v)*W+u)*4,f=k=>(px[at+k]/255)**3*BRIGHTEST,sky=.2126*f(0)+.7152*f(1)+.0722*f(2);
-  const much=(sky+(indoors?0:1.3))/2.1,part=indoors?.42:.3;return {much,white:[0,1,2].map(k=>Math.pow((sky+.02)/(f(k)+.02),part))}
+  const much=(sky+(indoors?0:1.3))/2.1,part=indoors?.62:.3;return {much,white:[0,1,2].map(k=>Math.pow((sky+.02)/(f(k)+.02),part))}
 }

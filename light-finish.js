@@ -49,6 +49,14 @@ export function realLamps(scene){
     m.userData.lamp=true;m.toneMapped=true;c.multiplyScalar(2.6);m.needsUpdate=true
   }})
 }
+// Window panes: smooth, and drawn so that they mirror in full (the rest of it is in light.js).
+export function realGlass(scene){
+  const seen=new Set();
+  scene.traverse(o=>{for(const m of [].concat(o.material||[])){
+    if(seen.has(m)||!m.isMeshStandardMaterial||!m.transparent||m.map||m.alphaMap||m.bumpMap||m.opacity>.66||/water|petal/i.test(m.name))continue;seen.add(m);
+    m.premultipliedAlpha=true;m.roughness=Math.min(m.roughness,.05);m.needsUpdate=true
+  }})
+}
 // A colour given for the screen (the haze), as light.
 export function asLight(T,colour,eyes){
   const curve=x=>{const a=x*x,b=a*a;return 15.5*b*a-40.14*b*x+31.96*b-6.868*a*x+.4298*a+.1191*x-.00232},out=new T.Color();
@@ -96,7 +104,7 @@ void main(){
   vec3 c=texture2D(tLight,at).rgb;float l=dot(c*eyes,vec3(.2126,.7152,.0722)),shut=texture2D(tNook,at).r;
   // The sun reaches into corners that the sky cannot: full light keeps half of its darkening.
   shut=mix(shut,1.,.55*smoothstep(.7,2.2,l));c*=mix(1.,shut,on.x);c+=texture2D(tGlow,at).rgb*.055*on.y;
-  vec2 v=at-.5;c*=1.-.32*dot(v,v);
+  vec2 v=at-.5;c*=1.-.14*dot(v,v);
   c=filmed(c*eyes);c=mix(c*12.92,1.055*pow(max(c,vec3(0.)),vec3(1./2.4))-.055,step(vec3(.0031308),c));
   gl_FragColor=vec4(c+(grain(gl_FragCoord.xy)-.5)*(1.6/255.),1.);
 }`);

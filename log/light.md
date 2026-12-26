@@ -47,3 +47,11 @@
 - The four lamps over the coffee bar and the three over the billiards table light what hangs under them. Their places are written in light.js: if hangout.js moves the bar or the table, change both.
 - Metal keeps an even shine: the faint wear made dark steel blotchy from below.
 - mats/wood.webp (270 KB) with render/bake-wood.py: one walnut scan, only its light and dark, for every wood on the campus.
+
+## 2026-12-26 02:38 · Glass that mirrors in full, joints in the cladding, light through leaves
+- Done live with Kev ("Does this look real to you?").
+- light.js, realGlass in light-finish.js: a pane used to show a quarter of what it mirrors, so a wall of windows looked like gauze. Now what lies behind is dimmed and the mirror image is added whole, by the angle you look at it.
+- CLAD (clad() in studio.js): boxes longer than 3.6 m get a 12 mm joint every eight feet, and the sheets hang a hair out of line, so the sky breaks at each joint.
+- CROWN: leaves and petals let a part of the sun through to what hangs behind them. The dark patches in the blossom are gone.
+- The film step darkens the corners of the picture by half as much as before.
+- mats/scans/clay.webp (209 KB) for the 4x4 ground, dyed from a scan by render/bake-clay.py. The reflection pictures may now be of any size: 1024 by 512 is next.

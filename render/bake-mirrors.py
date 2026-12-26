@@ -1,5 +1,5 @@
 # What polished surfaces mirror: the traced campus, all the way round, from fourteen places. One session, one scene.
-#   python3 render/bake-mirrors.py <clone> <out folder> 72 [names]        about a quarter of an hour
+#   python3 render/bake-mirrors.py <clone> <out folder> 72 [names]        about an hour at 40
 #   python3 render/bake-pack.py mirrors <out folder> mats/mirrors.webp
 import sys,os,math,time,subprocess,glob
 os.makedirs(sys.argv[2],exist_ok=True)
@@ -16,7 +16,7 @@ PLACES={'bay':((-15,1.7,-40.5),(0,-1),0),'bench':((-21,1.12,-51.72),(0,-1),0),'c
  'street':((46,1.9,300),(0,-1),0),'gate':((46,1.9,436),(0,-1),0)}
 cam=b.data.cameras.new('Mirror');obj=b.data.objects.new('Mirror',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=12000
-W_,H_=512,256;s.render.resolution_x=W_;s.render.resolution_y=H_;c.samples=int(spp_);c.max_bounces=5;c.diffuse_bounces=3
+W_,H_=1024,512;s.render.resolution_x=W_;s.render.resolution_y=H_;c.samples=int(spp_);c.max_bounces=5;c.diffuse_bounces=3
 s.view_layers[0].cycles.denoising_store_passes=True;k=s.render.image_settings;k.media_type='MULTI_LAYER_IMAGE';k.file_format='OPEN_EXR_MULTILAYER';k.color_depth='16';k.exr_codec='ZIP'
 tool=os.getenv('OIDN_BIN') or next(iter(glob.glob('/tmp/champion-denoise/*/bin/oidnDenoise')))
 def clean(raw):
