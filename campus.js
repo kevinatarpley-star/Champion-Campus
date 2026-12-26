@@ -3,7 +3,7 @@ import {reflections} from './reflections.js?v=e7fca3e0';
 import {shopFinish,blockWalls} from './shop-finish.js?v=394ec675';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=4010a1dd';
-import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=afebfb94';
+import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=a4424a8b';
 import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.js?v=07d2085a';
 import {finisher,keepColours,realLamps,asLight} from './light-finish.js?v=f11ed318';
 import {environment} from './atmosphere.js?v=1199cb75';
