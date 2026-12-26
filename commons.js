@@ -1,5 +1,5 @@
 // A circular automotive salon. The four walking axes continue into the training halls.
-import {woodwork} from './commons-wood.js';
+import {woodwork} from './commons-wood.js?v=e01a0efc';
 export function buildCommons(api){
  const {T,scene,box,mesh,cyl,mat,block,shadow,texture,label,prop}=api;
  const pi=Math.PI,tau=2*pi,navy=mat(0x0c1923,.38,.26),steel=mat(0x262f33,.34,.67),
