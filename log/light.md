@@ -10,3 +10,6 @@
 
 ## 2026-12-25 18:42 · Scans for the look-around pictures
 - mats/scans/: a photographed sky, asphalt, forest floor, pool tiles, concrete and rock, all CC0, listed with their sources in mats/scans/README.md. Only render/pano.py reads them, no page loads them. mats/scans/sky.exr would also make a real sky for the walk: it is the sky of every new picture, and its sun stands 48 degrees up.
+
+## 2026-12-25 19:26 · The photographed sky for the walk
+- mats/sky.jpg (118 KB): the upper half of mats/scans/sky.exr, turned so its sun stands where the campus sun stands, with the same film curve as the look-around pictures.
