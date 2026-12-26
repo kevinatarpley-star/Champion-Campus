@@ -1,4 +1,3 @@
-import {helicopter} from './helicopter.js?v=d8641afb';
 // Ground level stays a clear-span eight-bay teaching garage. Vertical
 // circulation uses a separate collision plan for each upper floor.
 export function buildHQ(api){
@@ -178,24 +177,42 @@ export function buildHQ(api){
    for(let i=-8;i<=8;i++)box(root,2.9*i,18.177,z,.045,1.128,.045,inox);
    for(let i=-3;i<=3;i++)box(root,24.35*d,18.177,-42.39+i*3.19,.045,1.128,.045,inox)
  }
- box(root,0,17.63,-42.39,47.02,.031,21.203,stone);
+ // A poured concrete deck, cut into bays that line up with the posts of the rail.
+ {
+  const pour=new T.MeshStandardMaterial({map:api.picture('scans/concrete.jpg',1024,512,(c,w,h)=>{c.fillStyle='#8e8d89';c.fillRect(0,0,w,h)}),color:0xd9d6cf,roughness:.82}),cut=mat(0x34373a,.9,0);
+  pour.name='Roof deck';pour.userData.flat=true;pour.map.wrapS=pour.map.wrapT=T.RepeatWrapping;pour.map.repeat.set(47.02/7,21.203/3.5);
+  box(root,0,17.63,-42.39,47.02,.031,21.203,pour);
+  for(let i=-8;i<=8;i++)box(root,2.9*i,17.6455,-42.39,.012,.002,21.2,cut);
+  for(let i=-3;i<=3;i++)box(root,0,17.6455,-42.39+3.19*i,47.02,.002,.012,cut);
+ }
  box(root,16.87,19.132,-49.297,8.4,3.032,5.603,navy);
  box(root,16.87,20.679,-49.297,8.789,.164,5.897,graphite);block(3,16.87,-49.297,8.4,5.603);
  for(let i=-1;i<=1;i++)box(root,16.87+i*1.201,18.981,-46.46,1.132,2.586,.075,inox);
  label(root,'ROOFTOP',16.87,20.381,-46.42,2.156,.304);
- const r=8.63;
- cyl(root,-5,17.768,-40.5,r,r,.254,graphite,80);
- const ring=new T.RingGeometry(7.562,7.864,88);
- mesh(root,ring,cream,-5,17.901,-40.5).rotation.x=-pi/2;
- for(let i=0;i<32;i++){
-   const a=i*pi/16,x=-5+8.347*Math.sin(a),z=-40.5+8.347*Math.cos(a);
-   box(root,x,17.909,z,.074,.016,.49,cream,a);
-   if(i%2===0)cyl(root,x,17.963,z,.096,.099,.107,lamp,10)
+ // The landing pad, marked as the FAA asks (AC 150/5390-2D): a solid white line 12 in wide round the edge, a yellow
+ // touchdown circle with an 18 in line, a white H 10 ft high and 6 ft 8 in wide, and green lights that stand no
+ // more than 2 in high. No helicopter: an aircraft is there exactly as built or not at all (Kev).
+ {
+  const px=-5,pz=-40.5,r=8.63,sheet=(c,rough)=>{const m=mat(c,rough,0);m.userData.flat=true;return m},pitch=sheet(0x2b3036,.86),white=sheet(0xe9e8e2,.62),yellow=sheet(0xe2a90f,.6),orange=mat(0xe8520c,.9,0);orange.side=T.DoubleSide;
+  const green=new T.MeshStandardMaterial({color:0x0f9a4a,roughness:.2,emissive:0x0a7a38,emissiveIntensity:.5}),y=17.895;
+  const circle=(a,b,m,k)=>{mesh(root,new T.RingGeometry(a,b,112),m,px,y+.002*k,pz).rotation.x=-pi/2};
+  cyl(root,px,17.762,pz,r-.03,r,.234,graphite,112);cyl(root,px,17.885,pz,r-.05,r-.03,.02,pitch,112);
+  circle(8.06,8.365,white,1);circle(5.2,5.657,yellow,1);
+  for(const d of [-1,1])box(root,px+d*.816,y,pz,.4,.006,3.05,white);box(root,px,y,pz,1.24,.006,.4,white);
+  for(let i=0;i<16;i++){const a=(i+.5)*pi/8,x=px+8.47*Math.sin(a),z=pz+8.47*Math.cos(a);cyl(root,x,y+.006,z,.075,.085,.012,inox,20);cyl(root,x,y+.024,z,.045,.062,.026,green,20)}
+  // The wind cone a landing pad has to have: 8 ft of orange cloth, 18 in across at the mouth, in a light breeze.
+  // Its frame holds the first three eighths stiff (AC 150/5345-27F).
+  const mx=20.2,mz=-51.2,top=23.25;cyl(root,mx,20.79,mz,.13,.15,.06,inox,20);cyl(root,mx,(20.8+top)/2,mz,.028,.038,top-20.8,inox,14);cyl(root,mx,top+.03,mz,.05,.05,.1,graphite,16);
+  const way=2.38,P=[],U=[],I=[],n=22,m=20,ring=[];let cx=.1,cy=0,ang=-.09;
+  for(let j=0;j<=n;j++){
+   const u=j/n,rad=.229-.115*u;ring.push([cx,cy,ang,rad]);
+   for(let i=0;i<=m;i++){const a=i/m*2*pi,fold=1+(.02+.09*u)*Math.sin(a*3+u*5)*u+.03*u*Math.sin(a*7-u*9),s=rad*fold,h=s*Math.cos(a)*(1-.12*u);P.push(cx-Math.sin(ang)*h,cy+Math.cos(ang)*h,s*Math.sin(a));U.push(i/m,u)}
+   if(j<n){for(let i=0;i<m;i++){const q=j*(m+1)+i;I.push(q,q+1,q+m+1,q+1,q+m+2,q+m+1)}cx+=2.44/n*Math.cos(ang);cy+=2.44/n*Math.sin(ang);ang-=j<8?0:.062*(1-.45*u)}
+  }
+  const cloth=new T.BufferGeometry();cloth.setAttribute('position',new T.Float32BufferAttribute(P,3));cloth.setAttribute('uv',new T.Float32BufferAttribute(U,2));cloth.setIndex(I);cloth.computeVertexNormals();
+  const vane=new T.Group();root.add(vane);vane.position.set(mx,top,mz);vane.rotation.y=way;mesh(vane,cloth,orange,0,0,0);
+  const hoop=new T.TorusGeometry(1,.035,8,36);for(const j of [0,4,8]){const [x,h,a,rad]=ring[j],o=mesh(vane,hoop,inox,x,h,0);o.rotation.set(0,pi/2,0);o.rotation.order='ZYX';o.rotation.z=a;o.scale.setScalar(rad*1.01)}
+  for(const d of [-1,1])beam(vane,[0,0,0],[ring[0][0],ring[0][1]+d*.2,d*.11],.012,.012,inox);
  }
- for(const d of [-1,1])box(root,-5+d*1.72,17.902,-40.5,.814,.011,5.781,cream);
- box(root,-5,17.902,-40.5,3.418,.011,.816,cream);
- helicopter(api,root);
- // Landing gear, cabin and tail footprint. The fixed rotor stays overhead.
- block(3,-5,-40.5,5.41,5.407);block(3,-1.731,-43.37,4.2,3.45);block(3,.63,-45.23,2.12,2.071);
  return {floors,obstacles};
 }
