@@ -61,3 +61,7 @@
 - mats/mirrors.webp: fifteen pictures of 1024 by 512 (they were fourteen of 512 by 256), so a windscreen or a shop window mirrors shapes instead of blur. The new one stands at the coffee bar.
 - mats/bounce.webp: the four halls measured again with the light floors of the classrooms.
 - Lamp light is taken out of a room by a little more than half, as a camera does.
+
+## 2026-12-26 04:52 · The glass of the halls mirrors the Commons
+- Done live with Kev ("Does this look real to you?").
+- light.js: mirrorCommons() is a function of its own, and mirrorCode hands it to rooms.js, whose rooms have a shader of their own.

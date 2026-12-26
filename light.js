@@ -70,6 +70,15 @@ uniform mediump sampler2DArray uMirror;
 vec3 mirrorTap(float layer,vec3 d,float lod){d=normalize(d);return textureLod(uMirror,vec3(atan(d.x,-d.z)*.15915494+.5,acos(clamp(d.y,-1.,1.))*.31830989,layer),lod).rgb*2.4;}
 // Where a ray that starts at p leaves the room, seen from the place the picture was taken.
 vec3 mirrorRay(vec3 p,vec3 r,vec3 lo,vec3 hi,vec3 eye){vec3 s=vec3(r.x<0.?-1.:1.,r.y<0.?-1.:1.,r.z<0.?-1.:1.),t=(mix(lo,hi,s*.5+.5)-p)*s/max(abs(r),vec3(1e-4));return p+r*max(min(t.x,min(t.y,t.z)),.02)-eye;}
+// What stands round the Commons, blended from the two pictures taken nearest to the place.
+vec3 mirrorCommons(vec3 p,vec3 r,float lod){
+    vec3 c;
+    vec3 at[8]=vec3[8](vec3(0.,1.2,5.4),vec3(16.,1.6,16.),vec3(21.3,1.6,21.3),vec3(-16.4,1.6,-16.4),vec3(16.4,1.6,-16.4),vec3(-15.2,1.6,15.2),vec3(0.,1.,21.5),vec3(-10.6,1.4,3.47));
+    float a=0.,b=0.;int i=0,j=0;for(int k=0;k<8;k++){vec3 q=p-at[k];float n=1./(dot(q,q)+.6);n*=n;if(n>a){b=a;j=i;a=n;i=k;}else if(n>b){b=n;j=k;}}
+    vec3 lo=vec3(-32.7,min(0.,p.y),-32.7),hi=vec3(32.7,46.,32.7);c=mirrorTap(5.+float(i),mirrorRay(p,r,lo,hi,at[i]),lod);
+    if(b>.02*a)c=mix(c,mirrorTap(5.+float(j),mirrorRay(p,r,lo,hi,at[j]),lod),b/(a+b));
+    return c;
+}
 bool mirrorAt(vec3 p,vec3 r,float rough,out vec3 c){
   float lod=clamp(log2(max(float(textureSize(uMirror,0).x)*.318*rough*rough,1.)),0.,8.);vec2 e=abs(p.xz);float d=max(e.x,e.y),w=min(e.x,e.y);
   if(d>32.7&&d<53.05&&w<24.3&&p.y<(p.z<-32.&&e.x<24.6?17.55:12.75)){
@@ -85,10 +94,7 @@ bool mirrorAt(vec3 p,vec3 r,float rough,out vec3 c){
     float m=h.x-15.87*floor(h.x/15.87+.5);bool room=h.z<-40.;c=mirrorTap(2.,mirrorRay(vec3(m,h.yz),v,vec3(room?-7.8:-23.7,8.25,-52.6),vec3(room?7.8:23.7,12.3,-33.),vec3(0.,9.75,-43.5)),lod);return true;
   }
   if(d<33.&&p.y<10.){
-    vec3 at[8]=vec3[8](vec3(0.,1.2,5.4),vec3(16.,1.6,16.),vec3(21.3,1.6,21.3),vec3(-16.4,1.6,-16.4),vec3(16.4,1.6,-16.4),vec3(-15.2,1.6,15.2),vec3(0.,1.,21.5),vec3(-10.6,1.4,3.47));
-    float a=0.,b=0.;int i=0,j=0;for(int k=0;k<8;k++){vec3 q=p-at[k];float n=1./(dot(q,q)+.6);n*=n;if(n>a){b=a;j=i;a=n;i=k;}else if(n>b){b=n;j=k;}}
-    vec3 lo=vec3(-32.7,min(0.,p.y),-32.7),hi=vec3(32.7,46.,32.7);c=mirrorTap(5.+float(i),mirrorRay(p,r,lo,hi,at[i]),lod);
-    if(b>.02*a)c=mix(c,mirrorTap(5.+float(j),mirrorRay(p,r,lo,hi,at[j]),lod),b/(a+b));
+    c=mirrorCommons(p,r,lod);
     return true;
   }
   if(abs(p.x-46.)<27.&&p.z>108.&&p.z<470.&&p.y<24.){
@@ -208,6 +214,8 @@ const paned=`
 }
 #endif
 `;
+// For the panes of the halls (rooms.js), which have a shader of their own.
+export const mirrorCode=mirror;
 export const wear={value:null},cabin={value:null};
 // A small lit space inside something that stands in the open: its middle and half its size, in the group's own metres.
 export function litSpace(T,group,middle,half,which=0){group.updateWorldMatrix(true,false);cabin.value?.[which].copy(group.matrixWorld).multiply(new T.Matrix4().makeTranslation(...middle)).multiply(new T.Matrix4().makeScale(...half)).invert()}
