@@ -72,8 +72,8 @@ export function blockWalls({T, scene}, onUpdate = () => {}) {
       const map = tex.clone();
       map.wrapS = map.wrapT = T.RepeatWrapping;map.repeat.set(m.map.repeat.x * 1.6, m.map.repeat.y);map.anisotropy = 8;map.needsUpdate = true;
       m.map = map;m.bumpMap = null;
-      // Navy, not royal blue.
-      m.color.setHex(0x1f3158);m.roughness = .52;m.metalness = 0;
+      // Navy, not royal blue: the paint of the rooms on the ground floor (render/interiors/kit.py).
+      m.color.setHex(0x202f4c);m.roughness = .52;m.metalness = 0;
       // reflections.js may have given the material its own steps already: they stay.
       const prior = Object.hasOwn(m,'onBeforeCompile') ? m.onBeforeCompile : null, tag = prior ? m.customProgramCacheKey() : '';
       m.customProgramCacheKey = () => 'painted block ' + tag;

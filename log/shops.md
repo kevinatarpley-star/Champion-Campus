@@ -61,3 +61,7 @@
 - rooms/a-light.jpg, b-light.jpg: classroom, corridor, offices and restrooms measured once more on their own with 192 samples (`arch a 16 12 small`). Walls and floors are clean. In the ceilings a faint smudge is left beside the lamps.
 - rooms/lecture-light.jpg: 96 samples in place of 20.
 - The files got smaller, because grain is hard to pack.
+
+## 2026-12-26 13:38 · One navy on every block wall
+- Done live with Kev ("Does this look real to you?").
+- shop-finish.js: the block walls upstairs and outside were a bluer paint than the ones on the ground floor (0x1f3158). They take the navy of render/interiors/kit.py now (0x202f4c).
