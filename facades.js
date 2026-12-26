@@ -49,7 +49,7 @@ export function buildFacades(api,academy,ctx={}){
  });
  const cap=mat(0xc4cacf,.5,.25),curb=mat(0xb1b5b8,.72,.08),rail=mat(0x9aa1a7,.5,.5),post=mat(0x565d64,.5,.4);
  const navy=mat(0x0b1f3b,.5,.2),red=mat(0x800000,.36,.3),steel=mat(0x0d1116,.46,.5);
- const cedar=[mat(0xa5713f,.62,.04),mat(0x94643a,.64,.04),mat(0xb17d49,.6,.04)];
+ const batten=api.woods(api.CEDAR,'Cedar',{worn:.4}),cedar=[batten,batten,batten];
  const skyglass=new T.MeshStandardMaterial({color:0x2c4d66,roughness:.1,metalness:.45});skyglass.name='Glass skylight';
  const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm sign';
  // Lettering at its natural width, so no name is stretched or squeezed.

@@ -32,3 +32,7 @@
 
 ## 2026-12-25 00:59 · Boulevard glass and roads under the measured light
 - approach.js: roads and walks take the scanned asphalt and the cast slabs; the rooms behind the glass are as dim by day as real ones.
+
+## 2026-12-26 02:57 · Kerbs, steps and battens in real stone and cedar
+- Done live with Kev ("Does this look real to you?").
+- approach.js, stairs.js, facades.js: kerbs, bridge edge, treads and landings are cast stone, battens are cedar, the soil in the beds is mulch, the fascias have joints.

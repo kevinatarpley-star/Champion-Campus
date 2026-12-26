@@ -16,9 +16,9 @@ export function buildApproach(api,plant={}) {
    for(let i=0;i<p.length;i+=4){const a=(rnd()-.5)*strength;p[i]+=a;p[i+1]+=a;p[i+2]+=a}
    c.putImageData(raw,0,0)
  }
- const steel=mat(0x0d1116,.46,.5),band=mat(0x0b1622,.42,.34),red=mat(0x800000,.36,.3);
- const concrete=mat(0xb4b1a8,.88,.02),kerb=mat(0x9d9a92,.9,.02),rubber=mat(0x14181b,.82),soil=mat(0x33291f,.98);
- const cedar=mat(0x9c6a42,.62,.02),roofing=mat(0x8c9196,.92,.02),glassy=mat(0x0f151b,.16,.6);
+ const steel=mat(0x0d1116,.46,.5),band=api.clad(mat(0x0b1622,.42,.34)),red=mat(0x800000,.36,.3);
+ const concrete=api.stonework(0xb4b1a8),kerb=api.stonework(0xa6a39a),rubber=mat(0x14181b,.82),soil=api.earth();
+ const cedar=api.woods(api.CEDAR,'Cedar',{worn:.4}),roofing=mat(0x8c9196,.92,.02),glassy=mat(0x0f151b,.16,.6);
  const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm street';
  // Asphalt with the markings painted in. One tile is twelve metres of road.
  function pavement(kind){
