@@ -12,3 +12,8 @@
 
 ## 2026-12-25 17:32 · Kev's logo on the two entrance pillars
 - Done live with Kev, who sent his real logo and said to use it where it is needed. It comes from brand/ through api.stamp() and api.plate() (rule 13 in LANES.md). Checked in pictures from the stop and up close.
+
+## 2026-12-25 19:31 · Dark water in the ponds, lawns to match the grounds
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- approach.js: the two ponds were baby blue. They are dark water that mirrors the sky. The mown lawns took the natural green of the grounds.
+- Next: the road ends in a square step 6 cm high on both sides just outside the main entrance (look down at #see=go:46,447,1.2,-.2). Painted yellow windows by day (Curtain wall) read as cardboard: in the look-around pictures they are dark glass.

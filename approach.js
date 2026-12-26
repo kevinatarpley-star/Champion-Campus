@@ -64,7 +64,7 @@ export function buildApproach(api,plant={}) {
  // Mown lawn: light and dark passes of the mower, running the length of the lawn.
  function stripes(n,along=1){
    const map=texture(256,64,(c,w,h)=>{
-     for(let i=0;i<n;i++){c.fillStyle=i%2?'rgb(82,130,58)':'rgb(101,154,68)';c.fillRect(Math.round(i*w/n),0,Math.ceil(w/n),h)}
+     for(let i=0;i<n;i++){c.fillStyle=i%2?'rgb(82,98,50)':'rgb(100,117,59)';c.fillRect(Math.round(i*w/n),0,Math.ceil(w/n),h)}
      grain(c,w,h,18)
    });
    map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1,along);
@@ -411,7 +411,7 @@ export function buildApproach(api,plant={}) {
  for(const [x,w,z0,z1] of [[26.25,12.5,236,400],[65.75,12.5,236,400],[33.25,14.5,113.5,206],[58.75,14.5,113.5,206]])ribbon(outer,[[x,-.03,z0],[x,-.03,z1]],w,green,7);
  // Two lakes: one beside the circuit, seen from the bridge and the lap, and a larger one west of the ramp.
  const lakes=[[134,96,14.6],[-60,164,23.5]];
- const water=new T.MeshStandardMaterial({color:0x3d82ab,roughness:.07,metalness:0,envMapIntensity:1.5});water.name='Lake water';
+ const water=new T.MeshStandardMaterial({color:0x1b2f30,roughness:.07,metalness:0,envMapIntensity:.8});water.name='Lake water';
  const bank=mat(0x66733f,.97,0);
  // Reeds stand in the shallows.
  const reed=(()=>{
