@@ -18,3 +18,6 @@
 - The pad follows FAA AC 150/5390-2D: solid white edge line 12 in wide (4.4, figure 4-5), yellow touchdown circle with an 18 in line (4.4.2), H 10 ft by 6 ft 8 in (figure 4-2), green edge lights no more than 2 in high (4.13, 2.8.6.8), and the wind cone every pad needs (2.14): size 1, 8 ft long and 18 in at the mouth, stiff for the first three eighths, plain orange (AC 150/5345-27F, 3.2 and 3.3).
 - Not settled: the width of the bars of the H is only in the drawing, which could not be read here; they are 0.4 m. The box with the weight limit is left out, because it would need numbers nobody has given. The circular asks for no fixed rail beside a pad; the glass rail stays, because visitors walk here.
 - The roof is a poured concrete deck (mats/scans/concrete.jpg) cut into bays that line up with the rail posts.
+
+## 2026-12-25 01:03 · Classroom ceilings and wall light
+- academy.js: a lighter ceiling that takes the light, and hardly any painted glow on the walls: the measured light does it.

@@ -56,7 +56,7 @@ export function buildAcademy(api){
  }
  const walnut=api.salonFinishes?.walnut||mat(0x4a3323,.5,.08);
  // A pendant close to dark masonry leaves a soft cone of warm light on it.
- const pool=new T.MeshBasicMaterial({color:0xffc48a,transparent:true,opacity:.5,depthWrite:false,blending:T.AdditiveBlending,map:texture(128,160,(c,w,h)=>{
+ const pool=new T.MeshBasicMaterial({color:0xffdcba,transparent:true,opacity:.13,depthWrite:false,blending:T.AdditiveBlending,map:texture(128,160,(c,w,h)=>{
    c.fillStyle='#000';c.fillRect(0,0,w,h);
    c.translate(w/2,h*.2);c.scale(1,1.9);
    const g=c.createRadialGradient(0,0,0,0,0,w*.5);
@@ -109,7 +109,7 @@ export function buildAcademy(api){
    label(root,name,0,F+H+.98,-39.4,Math.min(42,name.length*1.62),2.6).rotation.x=-pi/2;
    const p=new T.Group();root.add(p);p.position.y=F;
    box(p,0,-.03,-42.8,47.8,.06,19.9,concrete);
-   box(p,0,H-.03,-42.8,47.8,.08,19.9,charcoal);
+   box(p,0,H-.03,-42.8,47.8,.08,19.9,mat(0x343a40,.82,.02));
    for(let k=-5;k<=5;k++)box(p,k*4.2,H-.12,-42.8,.14,.24,19.6,steel);
    // Black-framed glass on the Commons side and both ends. The rear wall is solid.
    for(let k=-12;k<=12;k++){
