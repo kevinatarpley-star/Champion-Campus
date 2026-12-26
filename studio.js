@@ -1,4 +1,5 @@
 import * as T from './three.module.js';
+import {indoors} from './reflections.js';
 export function studio(renderer) {
  const scene=new T.Scene(), solids=[], cache=new Map(), textures=new Map(), materials=new Map(), unit=new T.BoxGeometry();
  const mat=(color,roughness=.65,metalness=.06)=>{
@@ -202,6 +203,7 @@ export async function loadProps({T,scene,placed,wood=[]},sets,{coarse=false,refr
        const [map,normalMap,orm]=await Promise.all([part.color&&picture(part.color,true),!coarse&&part.bumps&&picture(part.bumps),part.orm&&picture(part.orm)]);
        const m=new T.MeshStandardMaterial({map:map||null,normalMap:normalMap||null,roughnessMap:orm||null,metalnessMap:orm||null,roughness:part.rough??1,metalness:part.metal??(orm?1:0),side:part.both?T.DoubleSide:T.FrontSide,alphaTest:part.cut||0});
        m.name='Prop '+name;
+       if(!part.cut){m.onBeforeCompile=q=>{q.fragmentShader=indoors(q.fragmentShader,1)};m.customProgramCacheKey=()=>'indoor piece'}
        // Small copies of a leaf picture lose their edges, so far crowns thinned out to bare sticks.
        // Leaf cover is given back in step with how far the picture has been shrunk.
        if(part.cut)m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',

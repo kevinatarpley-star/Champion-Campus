@@ -5,9 +5,9 @@ html,body,#world{width:100%;height:100%;margin:0;overflow:hidden}
 body{user-select:none;-webkit-user-select:none;overscroll-behavior:none}
 #world{display:block;outline:none;touch-action:none;cursor:grab}
 #world:active{cursor:grabbing}
-body:after,body:before{content:"";position:absolute;pointer-events:none;left:0;right:0;height:142px}
-body:before{top:0;background:linear-gradient(#071520a8,transparent)}
-body:after{bottom:0;z-index:0;background:linear-gradient(transparent,#04111d7d)}
+body:after,body:before{content:"";position:absolute;pointer-events:none;left:0;right:0;height:116px}
+body:before{top:0;background:linear-gradient(#07152059,transparent)}
+body:after{bottom:0;z-index:0;background:linear-gradient(transparent,#04111d3a)}
 header,nav,.brand,.row,#actions,.sim,#bayPicker{display:flex;align-items:center}
 header{position:absolute;z-index:2;left:2.5vw;right:2.5vw;top:var(--top);justify-content:space-between;align-items:flex-start;pointer-events:none}
 nav{gap:9px;pointer-events:auto}

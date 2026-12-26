@@ -227,7 +227,7 @@ function stepOut(){
 }
 function enter(m){
  level=0;ride=null;target=null;threshold=null;$('door').hidden=true;
- cockpit=null;parked=null;
+ cockpit=null;parked=null;eyes=0;
  workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
  $('stick').hidden=m!=='walk';$('walk').hidden=m==='walk';
@@ -502,6 +502,14 @@ function walk(dt){
  spawn.y=height(spawn.x,spawn.z);changed=true
 }
 let last=performance.now(),lastRender=0;
+// Eyes open up indoors, the way they do when someone steps in out of the sun: 1.5 outdoors, more in a bay, most upstairs.
+let eyes=0;
+function adapt(dt){
+ const a=Math.max(Math.abs(spawn.x),Math.abs(spawn.z)),c=Math.min(Math.abs(spawn.x),Math.abs(spawn.z));
+ const want=mode==='aerial'||mode==='lap'||level===3?1.5:level?2:a>34&&a<52.6&&c<24&&spawn.y<3?1.8:1.5;
+ if(!eyes||reduced||!dt)eyes=want;else if(Math.abs(want-eyes)>.004)eyes+=(want-eyes)*Math.min(1,dt*2.6);else eyes=want;
+ if(renderer.toneMappingExposure!==eyes){renderer.toneMappingExposure=eyes;changed=true}
+}
 function frame(now){
  // Cap walking to avoid stepping through walls. A lift can safely travel
  // its full remaining stroke between draws on a slow graphics device.
@@ -545,7 +553,7 @@ function frame(now){
   if(playing&&exhibits.some(e=>e.hero)&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   // Moving pieces are drawn at 30 pictures a second at most, 15 on phones.
   if(api.animate.length&&!reduced){let moved=false;for(const f of api.animate)if(f(now*.001,dt,spawn)!==false)moved=true;if(moved&&now-lastRender>(compact?66:33))changed=true}
-  if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
+  adapt(dt);if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
  }
  requestAnimationFrame(frame)
 }
@@ -559,7 +567,7 @@ export const firstStop=$('entry').dataset?.view || 'commons';
 // A report link can ask for one exact place. entry.js passes it in data-see.
 if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
 const drawStarted=performance.now();
-progress();project();renderer.render(scene,camera);changed=false;
+progress();adapt(0);project();renderer.render(scene,camera);changed=false;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
 // A GPU fence lets the browser keep responding to the still tour while the

@@ -70,3 +70,10 @@
 - campus.js: the Helipad stop looks out over the campus. guide.look(yaw,pitch) for checks: capture.cjs takes 'roof;look:-.64,-.1'.
 - LANES.md: the jobs that asked for cars, lifts, a pit stop and an electric chassis are gone. Kev's rule: accurate or not there.
 - Measured with everything of tonight in: commons 441,905 (700,000), campus 619,038 (was 995,140), entrance 588,992 (was 849,395), garage 178,500, stairs 288,539, advisor 269,051.
+
+## 2026-12-25 22:33 · Eyes open up indoors, softer page edges
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- campus.js: exposure is 1.5 outdoors, 1.8 in a bay and 2 upstairs, and glides between them as a visitor walks in or out.
+- campus.css: the dark bands at the top and bottom of the page are half as strong. They read as a game filter.
+- studio.js: furniture takes the room light too (indoors in reflections.js).
+- render/land.cjs: CREDIT in the environment adds its lines to the commit.
