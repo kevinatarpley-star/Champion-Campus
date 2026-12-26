@@ -209,15 +209,15 @@ export async function loadProps({T,scene,placed,wood=[]},sets,{coarse=false,refr
        // Leaf cover is given back in step with how far the picture has been shrunk.
        if(part.cut)m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',
          '#ifdef USE_MAP\n{vec2 px=vMapUv*vec2(textureSize(map,0)),a=dFdx(px),b=dFdy(px);diffuseColor.a*=1.+.32*max(0.,.5*log2(max(max(dot(a,a),dot(b,b)),1e-6)));}\n#endif\n#include <alphatest_fragment>')};
-       // A crown is a cloud of leaves, not a pile of cards: every leaf is lit as part of the round crown and sits
-       // darker the deeper it hangs in it.
+       // A crown is a cloud of leaves, not a pile of cards. It hangs in clumps: a leaf sits darker the deeper it hangs
+       // in the crown and the more leaves there are between it and the sun. Checked against traced pictures of the same trees.
        if(part.far?.leaf){const cover=m.onBeforeCompile;m.customProgramCacheKey=()=>'crown'+(part.tint===undefined);m.envMapIntensity=.3;m.roughness=1;m.color.setHex(part.tint??0xfff2c4);m.defines.CROWN=part.tint===undefined?'.12':'.40';m.onBeforeCompile=s=>{
-         cover(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
-           .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(position+vec3(0.,.35,0.));vDeep=smoothstep(.15,.95,length(position*vec3(1.,.9,1.)));');
+         cover(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vDeep;\n'+clumps)
+           .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(position+vec3(0.,.35,0.));vDeep=smoothstep(.15,.95,length(position*vec3(1.,.9,1.)))*clumped(position);');
          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
-           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 crownN=normalize(vNormal),leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(leafN,crownN)<0.)leafN=-leafN;vec3 normal=normalize(crownN*'+(part.tint===undefined?'.66+leafN*.60':'.84+leafN*.34')+'+directionalLights[0].direction*'+(part.tint===undefined?'.18':'.42')+');vec3 nonPerturbedNormal=normal;')
-           .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.12;reflectedLight.directDiffuse*=vec3('+(part.tint===undefined?'.42,.52,.22':'.50,.41,.46')+');reflectedLight.indirectDiffuse*=vec3('+(part.tint===undefined?'.52,.62,.32':'1.30,1.10,1.22')+');')
-           .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix('+(part.tint===undefined?'.5':'.68')+',1.08,vDeep);')
+           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 crownN=normalize(vNormal),leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(leafN,crownN)<0.)leafN=-leafN;vec3 normal=normalize(crownN*'+(part.tint===undefined?'.32+leafN*.92':'.80+leafN*.34')+'+directionalLights[0].direction*'+(part.tint===undefined?'.0':'.12')+');vec3 nonPerturbedNormal=normal;')
+           .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.12;reflectedLight.directDiffuse*=vec3('+(part.tint===undefined?'.54,.62,.24':'.88,.75,.82')+');reflectedLight.indirectDiffuse*=vec3('+(part.tint===undefined?'.50,.60,.34':'.98,.85,.94')+')*(.34+.66*vDeep);')
+           .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix('+(part.tint===undefined?'.34':'.48')+',1.10,vDeep);')
        }}
        const card=spec.parts.some(q=>q.far?.leaf)&&cards?.spec.kinds[name],twin=light(geo,data,part),speck=part.far?.leaf&&!card?light(geo,data,part,3):twin,byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
        for(const [zone,all] of byZone)sets.push(stand(T,scene,{name,zone,shapes:[geo,twin,speck],m,fit,all,half:spec.half,open:zone==='commons'||zone==='grounds',coarse,until:card?spec.half*12:1e9}))
@@ -266,6 +266,19 @@ function cardShape(T,{cols,rows,kinds},name){
  });
  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(P,3));g.setAttribute('normal',new T.Float32BufferAttribute(N,3));g.setAttribute('uv',new T.Float32BufferAttribute(U,2));g.setIndex(I);return g
 }
+// How much light reaches a leaf through the clumps between it and the sun: soft lumps about half a metre wide, and
+// what hangs a step nearer to the sun (SUN in atmosphere.js) shades it. Worked out at the corners of a leaf.
+const clumps=`
+float lump(vec3 p){p=fract(p*.3183099+.1)*17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float lumps(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+ return mix(mix(mix(lump(i),lump(i+vec3(1,0,0)),f.x),mix(lump(i+vec3(0,1,0)),lump(i+vec3(1,1,0)),f.x),f.y),mix(mix(lump(i+vec3(0,0,1)),lump(i+vec3(1,0,1)),f.x),mix(lump(i+vec3(0,1,1)),lump(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float clumped(vec3 p){
+ vec3 up=vec3(0.,1.,0.);
+ #ifdef USE_INSTANCING
+ up=normalize(transpose(mat3(instanceMatrix))*vec3(-.610,.702,-.366));
+ #endif
+ return .22+.78*smoothstep(.62,.34,lumps(p*5.5+up*.75));
+}`;
 function cardMaterial(T,map){
  map.wrapS=map.wrapT=T.ClampToEdgeWrapping;map.needsUpdate=true;
  const m=new T.MeshStandardMaterial({map,alphaTest:.42,side:T.DoubleSide,roughness:1,metalness:0,envMapIntensity:.3});m.name='Tree cards';m.customProgramCacheKey=()=>'tree cards';

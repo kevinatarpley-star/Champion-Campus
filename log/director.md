@@ -113,3 +113,8 @@
 ## 2026-12-26 04:59 · Eyes for every room
 - Done live with Kev ("Does this look real to you?").
 - campus.js: ROOMS says how far the eyes open in each room of the halls and what they take out of its lamps. Measured in pictures of every room, four ways round: reception, waiting, corridor and lecture hall were too dark, the classroom too bright.
+
+## 2026-12-26 07:20 · Trees with depth
+- Done live with Kev ("Does this look real to you?").
+- studio.js: next to a traced picture of the same place the crowns in the walk were twice as bright and flat: every leaf got nearly the same light. Now a crown hangs in clumps (`clumps`): a leaf sits darker the more leaves there are between it and the sun, and leaves catch the light one by one. Petals stay soft, because light goes through them. Middle brightness of the maple in the lounge .037 before, .013 now, .008 traced.
+- It is worked out at the corners of the leaves, so it costs a phone next to nothing.
