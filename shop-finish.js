@@ -70,7 +70,8 @@ export function shopFinish({T, scene}, onUpdate = () => {}) {
         m.map = tile(tex,u,v);
         if (m.bumpMap === original) m.bumpMap = m.map;
         original.dispose();
-        m.color.setHex(0x1f3862);
+        // Navy, not royal blue. The film curve in campus.js deepens colour, so the paint itself is quieter.
+        m.color.setHex(0x24375c);
         m.roughness = .75;
         m.metalness = .025;
         m.needsUpdate = true;

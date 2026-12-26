@@ -9,12 +9,12 @@ export function buildGarages(api) {
   let seed = 528;
   const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296);
   const navy=mat(0x0c1923,.55,.15), reveal=mat(0x09131b), iron=mat(0x475661,.42,.64),
-        frame=mat(0x253747,.44,.4), enamel=mat(0xd91b2a,.25,.29), deepRed=mat(0x8d1019,.38,.25),
+        frame=mat(0x253747,.44,.4), enamel=mat(0x930f18,.42,.12), deepRed=mat(0x8d1019,.38,.25),
         chrome=mat(0xbdc6c9,.26,.78), rubber=mat(0x171d21,.8),
         brass=mat(0xbe9156,.41,.58), porcelain=mat(0xd1d5d1), paint=mat(0xe4dccd,.65),
         glazing=mat(0x385265,.13,.53), overhead=mat(0x5f6c74,.72,.06);
   const led=new T.MeshBasicMaterial({color:0xffe1b0}), accent=new T.MeshBasicMaterial({color:0xffc48c});
-  const shade=mat(0x0b0e12,.48,.5), sash=mat(0x0a0d11,.44,.52);
+  const shade=mat(0x0b0e12,.48,.5), sash=mat(0x0a0d11,.44,.52), truss=mat(0x14171b,.55,.35);
   const daylight=new T.MeshStandardMaterial({color:0xa8c9d8,opacity:.16,transparent:true,roughness:.08,metalness:.3,depthWrite:false,side:T.DoubleSide});
   // These maps are generated locally. Course geometry is baked into a single repeat
   // so the mortar reads at walking distance without a mesh per block.
@@ -93,6 +93,54 @@ export function buildGarages(api) {
   function print(w,h,draw){
     return new T.MeshStandardMaterial({map:canvasMap(w,h,draw),metalness:.13,roughness:.44});
   }
+  // Ribs every 152 mm (six inches), as on 1.5 inch roof deck, painted off-white and gone a little grey.
+  const ribs=canvasMap(768,512,(c,w,h)=>{
+    c.fillStyle='#b4b5b1';c.fillRect(0,0,w,h);const u=w/6;
+    for(let i=0;i<6;i++){
+      const x=i*u,g=c.createLinearGradient(x,0,x+u,0);
+      for(const [t,col] of [[0,'#c0c1bd'],[.52,'#babbb7'],[.58,'#6f716f'],[.66,'#4c4e4d'],[.84,'#565857'],[.92,'#d3d4cf'],[1,'#c0c1bd']])g.addColorStop(t,col);
+      c.fillStyle=g;c.fillRect(x,0,u+1,h)
+    }
+    c.fillStyle='rgba(20,22,22,.5)';c.fillRect(0,0,2,h);
+    for(let i=0;i<300;i++){c.globalAlpha=.02+rand()*.06;c.fillStyle=rand()<.6?'#4a4438':'#ffffff';c.fillRect(rand()*w,rand()*h,2+rand()*5,30+rand()*200)}
+    c.globalAlpha=1;grit(c,w,h,8,.004)
+  });
+  ribs.repeat.set(47.6/.914,19.94/2.4);
+  // The light that reaches it comes up off grass and stone and is yellow. The paint is a cool white to answer it.
+  const decking=new T.MeshStandardMaterial({map:ribs,color:0xb4c2de,roughness:.86,metalness:.02});decking.name='Roof deck underside';
+  // See-through layers of dirt. Each is drawn once for a whole wall or floor, so nothing in it repeats up close.
+  function film(w,h,draw){
+    const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+    const map=new T.CanvasTexture(c);map.colorSpace=T.SRGBColorSpace;map.anisotropy=4;
+    return new T.MeshStandardMaterial({map,transparent:true,depthWrite:false,roughness:.95,metalness:0,polygonOffset:true,polygonOffsetFactor:-1})
+  }
+  const blot=(c,x,y,r,rgb,a,sx=1,sy=1)=>{c.save();c.translate(x,y);c.scale(sx,sy);const g=c.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'rgba('+rgb+','+a+')');g.addColorStop(.5,'rgba('+rgb+','+a*.55+')');g.addColorStop(1,'rgba('+rgb+',0)');c.fillStyle=g;c.fillRect(-r,-r,2*r,2*r);c.restore()};
+  const scuffed=film(1024,256,(c,w,h)=>{
+    // Broad uneven fading, then grime that climbs from the floor.
+    for(let i=0;i<60;i++)blot(c,rand()*w,rand()*h,40+rand()*130,rand()<.6?'6,9,14':'150,165,185',.05+rand()*.09,1.5,.7);
+    const foot=c.createLinearGradient(0,h,0,h*.72);foot.addColorStop(0,'rgba(16,14,12,.62)');foot.addColorStop(.35,'rgba(16,14,12,.24)');foot.addColorStop(1,'rgba(16,14,12,0)');c.fillStyle=foot;c.fillRect(0,h*.6,w,h*.4);
+    for(let i=0;i<90;i++)blot(c,rand()*w,h-rand()*46,8+rand()*30,'18,15,12',.1+rand()*.2,1.6,1);
+    // Hands, elbows and tires lean here: about a metre up.
+    for(let i=0;i<120;i++)blot(c,rand()*w,h*.70+(rand()-.5)*34,5+rand()*18,'14,12,11',.05+rand()*.13,1.5,.8);
+    c.lineCap='round';
+    for(let i=0;i<210;i++){const dim=rand()<.72,x=rand()*w,y=h*(.55+rand()*.42),l=dim?3+rand()*22:1.5+rand()*6,a=(rand()-.5)*(dim?1:2.6);c.strokeStyle=dim?'rgba(12,11,11,'+(.14+rand()*.3)+')':'rgba(150,160,174,'+(.08+rand()*.2)+')';c.lineWidth=.4+rand()*(dim?1.5:.6);c.beginPath();c.moveTo(x,y);c.quadraticCurveTo(x+l*.5*Math.cos(a),y+l*.5*Math.sin(a)+(rand()-.5)*4,x+l*Math.cos(a),y+l*Math.sin(a));c.stroke()}
+    // Paint knocked off the corners of a few blocks shows the grey underneath.
+    for(let i=0;i<46;i++){c.fillStyle='rgba(140,140,138,'+(.14+rand()*.3)+')';c.beginPath();c.ellipse(rand()*w,h*(.5+rand()*.48),.4+rand()*1.1,.4+rand()*.8,rand()*3,0,7);c.fill()}
+  });
+  scuffed.name='Wall wear';
+  const patina=film(1024,424,(c,w,h)=>{
+    for(let i=0;i<120;i++)blot(c,rand()*w,rand()*h,30+rand()*120,rand()<.68?'20,20,22':'206,202,192',.05+rand()*.13);
+    // A bay is six metres. Oil and dirt gather under where the engine stands, and along the bench.
+    for(let j=0;j<8;j++){
+      const x=(j+.5)*w/8;
+      for(let i=0;i<9;i++)blot(c,x+(rand()-.5)*60,h*(.50+rand()*.24),4+rand()*17,'18,13,9',.14+rand()*.26,1.2,1);
+      for(let i=0;i<34;i++){c.fillStyle='rgba(14,11,9,'+(.2+rand()*.45)+')';c.beginPath();c.ellipse(x+(rand()-.5)*88,h*(.12+rand()*.8),.5+rand()*1.7,.5+rand()*1.4,rand()*3,0,7);c.fill()}
+      blot(c,x,h*.115,58,'16,15,14',.3,1.2,.32)
+    }
+    // The walk along the doors is worn paler.
+    const lane=c.createLinearGradient(0,h*.80,0,h);lane.addColorStop(0,'rgba(196,192,182,0)');lane.addColorStop(.6,'rgba(196,192,182,.13)');lane.addColorStop(1,'rgba(196,192,182,.05)');c.fillStyle=lane;c.fillRect(0,h*.8,w,h*.2)
+  });
+  patina.name='Floor wear';
   const rubberMarks=canvasMap(256,512,(c,w,h)=>{
     c.fillStyle='#000';c.fillRect(0,0,w,h);
     c.strokeStyle='#ccc';c.lineCap='round';
@@ -267,7 +315,15 @@ export function buildGarages(api) {
     box(p,0,.145,-52.632,47.56,.278,.073,rubber);
     box(p,0,3.159,-52.63,47.56,.121,.079,enamel);
     box(p,0,3.297,-52.63,47.56,.03,.079,porcelain);
-    if(stacked)box(p,0,7.391,-43,48.01,.336,20.03,iron);
+    if(stacked){
+      box(p,0,7.391,-43,48.01,.336,20.03,iron);
+      // The underside of the floor above: painted steel deck, a rib every six inches, sheets lapped every three feet.
+      panel(p,0,7.216,-43,47.6,19.94,decking,0,pi/2);
+    }
+    // Dirt and wear: at the foot of the walls, at hand height, and in broad patches over the floor.
+    for(const d of [-1,1])panel(p,d*23.662,1.92,-43,19.5,3.3,scuffed,-d*pi/2);
+    for(let k=0;k<3;k++)panel(p,-15.9+k*15.9,1.92,-52.655,15.9,2.4,scuffed);
+    panel(p,0,.0165,-43,47.4,19.4,patina,0,-pi/2);
     // Three sawtooth roof sections with high-level glazing.
     if(!stacked)for(let j=0;j<3;j++){
       const z=-33-j*6.67;
@@ -295,10 +351,10 @@ export function buildGarages(api) {
         block(p,x,-34.446,.175,.186);
         shadow(p,x,-33.456,1.58,2.28,.65);
       }
-      box(p,x,5.87,-42.911,.201,.277,19.99,frame);
-      box(p,x,7.087,-42.911,.181,.187,19.99,frame);
+      box(p,x,5.87,-42.911,.201,.277,19.99,truss);
+      box(p,x,7.087,-42.911,.181,.187,19.99,truss);
       beam(p,[x,5.84,-32.97],[x,5.543,-31.214],.108,frame);
-      for(let k=0;k<10;k++)beam(p,[x,5.875+1.2*(k%2),-32.93-1.994*k],[x,7.075-1.2*(k%2),-34.924-1.994*k],.091,iron);
+      for(let k=0;k<10;k++)beam(p,[x,5.875+1.2*(k%2),-32.93-1.994*k],[x,7.075-1.2*(k%2),-34.924-1.994*k],.091,truss);
     }
     // A continuous overhang, restrained copper shadow line and inset white sign.
     box(p,0,5.266,-33.16,48.01,.369,.445,frame);
