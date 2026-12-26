@@ -3,7 +3,7 @@
 // and restrooms. The rooms arrive from rooms.js with their light. This file builds what
 // stands around them: outer walls, the sign, doors, cars on the lifts and what stops a visitor.
 import {openRooms} from './rooms.js?v=0cb70d50';
-import {plan} from './rooms-plan.js?v=e62914bb';
+import {plan} from './rooms-plan.js?v=292cb943';
 import {doorShop} from './doors.js?v=117f468a';
 export function buildGarages(api) {
   const {T,scene,box,cyl,label,mat,block,shadow,car}=api;
