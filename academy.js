@@ -105,8 +105,9 @@ export function buildAcademy(api){
    box(root,0,F+H+.2,-32.28,wide+1.4,.07,.03,red);
    for(const d of [-1,1])label(root,name,d*24.82,F+H+.95,-43,Math.min(19.4,name.length*.6),.95,d*pi/2);
    for(const x of [-12,11])box(root,x,F+H+1.5,-46,3.2,1.2,1.6,steel);
-   // The subject also lies flat on the roof so it reads in the aerial view.
-   label(root,name,0,F+H+.98,-39.4,Math.min(42,name.length*1.62),2.6).rotation.x=-pi/2;
+   // The subject also lies flat on the roof so it reads in the aerial view, which looks north. The south building is
+   // the one that would stand on its head there.
+   label(root,name,0,F+H+.98,-39.4,Math.min(42,name.length*1.62),2.6).rotation.set(-pi/2,0,i===2?pi:0);
    const p=new T.Group();root.add(p);p.position.y=F;
    box(p,0,-.03,-42.8,47.8,.06,19.9,concrete);
    box(p,0,H-.03,-42.8,47.8,.08,19.9,mat(0x343a40,.82,.02));

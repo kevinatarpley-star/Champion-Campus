@@ -28,3 +28,7 @@
 
 ## 2026-12-26 03:00 · Joints in the fascias
 - Headquarters and the classroom floors are clad in sheets, with joints (clad() in studio.js).
+
+## 2026-12-26 08:39 · The roof lettering of the south building reads the right way up
+- Done live with Kev ("Does this look real to you?").
+- academy.js: from the air, the first picture of the site, SERVICE ADVISOR TRAINING stood on its head on the roof nearest to the visitor. Turned round.
