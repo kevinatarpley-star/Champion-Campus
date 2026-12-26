@@ -38,3 +38,7 @@
 - landscape.js: the painted belt round the valley is replaced by some 17,000 trees: one for every 60 square metres of hill and one for every 95 past the ridge, pictures of the same modelled oaks, ashes, pines and cherries that stand on the lawns.
 - The ground under them and the banks where the road cuts through are a scan of a real forest floor (mats/scans/forest_floor.jpg), dark under the crowns.
 - Next: undergrowth and fallen wood where the lawn meets the woods; the flat green beyond them, seen from the air.
+
+## 2026-12-25 22:35 · The real sky lights the campus
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- atmosphere.js: the light on every surface and what shows in glass, water and polish now come from the photographed sky (mats/sky.jpg), with the woods on its horizon and paving and lawn below. The painted sky it replaces was 3.6 times as blue as red; the photograph is 1.5. Shade on concrete and asphalt is gray again.

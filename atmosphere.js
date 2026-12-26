@@ -31,22 +31,30 @@ export function environment(api,renderer) {
  // It is the sky of the look-around pictures too, so the walk and the pictures share one day.
  if(typeof Image!=='undefined')new T.TextureLoader().load('./mats/sky.jpg',t=>{
   t.minFilter=T.LinearFilter;t.generateMipmaps=false;t.wrapS=T.RepeatWrapping;const u=sky.material.uniforms;u.photo.value=t;u.real.value=1;
-  scene.fog.color.set(0xc3cad5);api.redraw?.()
+  scene.fog.color.set(0xc3cad5);
+  if(scene.environment===env){scene.environment=surround(t.image);env.dispose();env=scene.environment}
+  api.redraw?.()
  });
- let env=texture(512,256,(c,w,h)=>{
-   c.scale(.5,.5);w*=2;h*=2;let g=c.createLinearGradient(0,0,0,h);
-   for(let [v,k] of [[0,'#2c64bd'],[.3,'#7aaee8'],[.46,'#d7e8f7'],[.492,'#f3f7f9'],[.505,'#587046'],[.57,'#48603a'],[1,'#6d7166']])g.addColorStop(v,k);
-   c.fillStyle=g;c.fillRect(0,0,w,h);
-   for(let i=0;i<32;i++){let y=252-46*Math.pow(Math.sin(i*2),4);c.fillStyle=i%4?'#19202a':'#344355';c.fillRect(32*i,y,31,266-y);if(i%3===0){c.fillStyle='#fffde7';c.fillRect(32*i,y,30,4)}}
-   for(let i=0;i<8;i++){c.fillStyle='#fff9ef';c.fillRect(i*128,120,103,11)}
- });
- env.mapping=T.EquirectangularReflectionMapping;scene.environment=env;
+ // What shines on every surface and shows in glass, water and polish: that same photographed sky, the woods
+ // round the valley and pale paving and lawn below. A painted sky was more than twice as blue as the real one,
+ // and turned all shade blue. It is used only until the photograph is in.
+ function surround(photo){
+  const side=matchMedia('(pointer:coarse)').matches?512:1024,map=texture(side,side/2,(c,w,h)=>{
+   if(photo){for(const x of [-.25,.75])c.drawImage(photo,x*w,0,w,h/2);c.fillStyle='rgba(0,0,0,.07)';c.fillRect(0,0,w,h/2)}
+   else{const g=c.createLinearGradient(0,0,0,h/2);for(const [v,k] of [[0,'#7f9bc4'],[.6,'#a9c2de'],[.92,'#d7e3ee'],[1,'#eef2f4']])g.addColorStop(v,k);c.fillStyle=g;c.fillRect(0,0,w,h/2)}
+   const low=c.createLinearGradient(0,h/2,0,h);for(const [v,k] of [[0,'#4c5838'],[.07,'#68744c'],[.25,'#7a7d66'],[1,'#85837b']])low.addColorStop(v,k);c.fillStyle=low;c.fillRect(0,h/2,w,h/2);
+   let n=5;const r=()=>((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
+   for(let i=0;i<520;i++){const x=r()*w,tall=h*(.012+.026*r())*(1+.35*Math.sin(x/w*19)),wide=w*(.004+.007*r()),k=.7+.5*r();c.fillStyle='rgb('+[62*k,80*k,44*k].map(Math.round).join(',')+')';for(const o of [-w,0,w]){c.beginPath();c.ellipse(x+o,h/2-tall*.4,wide,tall*.75,0,0,7);c.fill()}}
+  });
+  map.mapping=T.EquirectangularReflectionMapping;return map
+ }
+ let env=surround();scene.environment=env;
  const sun=new T.DirectionalLight(0xfff0d9,2.75);
  sun.position.set(...SUN);sun.castShadow=true;
  const n=matchMedia('(pointer:coarse)').matches?1024:1536;
  sun.shadow.mapSize.set(n,n);Object.assign(sun.shadow.camera,{left:-72,right:92,top:66,bottom:-66,near:.5,far:175});
  sun.shadow.normalBias=.035;sun.shadow.bias=-.00013;sun.shadow.radius=3;
- scene.add(sun,new T.HemisphereLight(0xcfe3ff,0xd9d2b0,.92));
+ scene.add(sun,new T.HemisphereLight(0xe2eaf5,0xcfcab8,.92));
  let seed=891,rand=()=>((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
  function paving(color,size,tile){
    let map=texture(512,512,(c,w,h)=>{
