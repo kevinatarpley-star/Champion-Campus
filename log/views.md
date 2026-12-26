@@ -499,3 +499,8 @@
 - Done live with Kev ("Does this look real to you?").
 - electronics lecture lesson reception roof simulators toolwall waiting : 4096 wide, 9 samples in the courtyard, 10 to 11 elsewhere, 5 to 14 minutes each. - Electronics wall, Racing simulators, Tool wall and Helipad had no look-around picture. With them every stop of the tour has one. - waiting, lesson, reception, lecture: made with render/pano.py, so the sky, the woods and the courtyard outside are the real ones. The made-up car on the stage of the lecture hall is still in the picture, as in the walk, until Kev answers. - Looked at all of them the whole way round.
 - HOLD UNTIL 15:30 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-26 12:57 · The Commons with its real stone floor, and the upstairs rooms: advisor commons dvi office owner tools 
+- Done live with Kev ("Does this look real to you?").
+- advisor commons dvi office owner tools : 4096 wide, 9 samples, 10 to 12 minutes each. - render/pano.py: the upstairs stops take `halls` too, so the shops across the court are furnished and lit in the windows. The classrooms take `kelvin` 4600: under their own lamps they were yellow, now a white table is white. Service Advisor Training 1.95 and DVI Training 2.0 stops of exposure, a little less than before. - Looked at all of them the whole way round.
+- HOLD UNTIL 15:30 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.

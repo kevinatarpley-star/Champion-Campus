@@ -154,8 +154,8 @@ def pos(x,y,z):return Vector((x,-z,y))
 SHOP=dict(deck=1)
 COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),paving=(.05,.22,.08),plaza=(.06,.22,.14))
 INSIDE=dict(COURT,halls=(2.,1.2))
-ROOM=dict(ceiling=12.,kelvin=4600.)
-OFFICE=dict(sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
+ROOM=dict(ceiling=12.,kelvin=4600.,halls=(5.,1.3))
+OFFICE=dict(halls=(5.,1.3),sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
 GROUNDS=dict(exposure=.55,grass=(26.,.24))
 STOPS={
  'campus':dict(eye=(66,66,146),ahead=(26,66,40),like=SHOP,exposure=.5,far_forest=(1100.,46.)),
@@ -165,8 +165,8 @@ STOPS={
  'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
  'track':dict(eye=(-31,1.64,96.4),ahead=(-21,1.64,95.6),like=GROUNDS),
  'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),like=COURT,exposure=.85),
- 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,pendant=40.,kelvin=4600.),
- 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),like=ROOM,exposure=2.55,pendant=45.),
+ 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),halls=(5.,1.3),sun_height=24,exposure=1.95,pendant=40.,kelvin=4600.),
+ 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),like=ROOM,exposure=2.,pendant=45.),
  'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),like=OFFICE,exposure=2.55,strips=12.),
  'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),like=ROOM,sun_height=16,exposure=2.15,pendant=18.),
  'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),like=COURT),
