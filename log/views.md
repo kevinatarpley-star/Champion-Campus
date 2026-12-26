@@ -448,3 +448,4 @@
 ## 2026-12-25 19:46 · Headquarters
 - Done live with Kev. Look-around pictures made the new way so far: 7 campus entrance strip trail headquarters pool commons.
 - HOLD UNTIL 23:45 ON 12-25: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+- FOR THE PICTURE SESSION, 20:40: the four halls changed (garages.js, shop-finish.js): quieter navy block with wear, a ribbed steel deck for a ceiling ('Roof deck underside'), black trusses, stains on the floor. The see-through layers are the materials 'Wall wear' and 'Floor wear'. The garage stop should be made after this.
