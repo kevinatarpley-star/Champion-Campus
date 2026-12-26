@@ -32,3 +32,9 @@
 
 ## 2026-12-25 21:22 · Painted grid lines meet edge to edge
 - track.js: the painted boxes of the starting grid lay in one another at the corners and showed black dots in the look-around pictures.
+
+## 2026-12-25 22:20 · Real woods on the hills
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- landscape.js: the painted belt round the valley is replaced by some 17,000 trees: one for every 60 square metres of hill and one for every 95 past the ridge, pictures of the same modelled oaks, ashes, pines and cherries that stand on the lawns.
+- The ground under them and the banks where the road cuts through are a scan of a real forest floor (mats/scans/forest_floor.jpg), dark under the crowns.
+- Next: undergrowth and fallen wood where the lawn meets the woods; the flat green beyond them, seen from the air.

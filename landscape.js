@@ -1,5 +1,5 @@
 // Piedmont planting in spring: fresh leaf, cherry and dogwood in bloom. Geometry and foliage maps are seeded and generated once.
-export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop}) {
+export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop,picture,wood:woods_=[]}) {
   let seed = 403;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const tau=Math.PI*2, V=(...v)=>new T.Vector3(...v);
@@ -138,29 +138,36 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pr
     const a=tau*j/RIM;
     for(const [k,h,c] of [[1,-.36,.8],[1.129,1.5,.75],[1.348,1.6*(14+elevation(a)),.95],[1.606,1.6*(18+elevation(2*a+1.3)),1.2],[1.78,1,.82]]){
       const x=ridge[j][2]+k*ridge[j][0],z=MID+k*ridge[j][1],open=pass(x,z);
-      const f=.86+.14*Math.sin(j*.43+k*5.1)+.08*Math.sin(j*.11)+(c>1?.06:0);
+      // Dark under the crowns, light on the open banks where the road cuts through.
+      const f=(.86+.14*Math.sin(j*.43+k*5.1)+.08*Math.sin(j*.11)+(c>1?.06:0))*(k>1.05&&k<1.7?1-.45*open:1);
       pv.push(x,-.36+(h+.36)*open,z);pc.push(f,f,f*.96);pu.push(j*ridge.perimeter/RIM/70,(k-1)*2.9);
     }
     if(j>0)for(let k=0;k<4;k++){
       const n=j*5+k;pi.push(n-5,n,n-4,n-4,n,n+1);
     }
   }
-  // The hills are wooded. Seen from the campus they read as crowns of trees in new leaf.
-  const woods=texture(512,512,(c,w,h)=>{
-    c.fillStyle='#2f5a2c';c.fillRect(0,0,w,h);
-    for(let i=0;i<1500;i++){
-      const x=rnd()*w,y=rnd()*h,r=7+rnd()*11,v=rnd(),l=.55+.45*rnd();
-      const hue=v<.008?[238,196,208]:v<.016?[236,238,222]:v<.1?[96,146,64]:v<.5?[112,168,72]:v<.8?[82,140,60]:[142,184,84];
-      for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
-        if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
-        const g=c.createRadialGradient(x+ox-r*.3,y+oy-r*.35,r*.1,x+ox,y+oy,r);
-        g.addColorStop(0,'rgb('+hue.map(n=>Math.round(n*l)).join(',')+')');g.addColorStop(.75,'rgb('+hue.map(n=>Math.round(n*l*.62)).join(',')+')');g.addColorStop(1,'rgba(24,52,26,0)');
-        c.fillStyle=g;c.beginPath();c.arc(x+ox,y+oy,r,0,tau);c.fill();
+  // The ground under the trees, a scan of a real one: moss, leaves and twigs (mats/scans/README.md).
+  const woods=picture('scans/forest_floor.jpg',1024,1024,(c,w,h)=>{c.fillStyle='#7d7a52';c.fillRect(0,0,w,h)});
+  woods.wrapS=woods.wrapT=T.RepeatWrapping;woods.repeat.set(13,13);
+  const hills=new T.MeshStandardMaterial({map:woods,color:0xb3b795,vertexColors:true,roughness:1,side:T.DoubleSide});hills.name='Wooded hills';mesh(planter,makeGeo(pv,pu,pc,pi),hills,0,0,0);
+  // The woods: a tree for every 60 square metres of hill, never two within 5 m, and none in the cut where the
+  // road leaves. Past the ridge the same wood runs on over the flat land, a tree for every 95 square metres.
+  // studio.js stands pictures of the modelled trees there (loadProps). The drawn belt below is the stand-in
+  // until they have loaded. render/pano.py plants modelled trees on the same hills.
+  {
+    let grain=77123;const own=()=>((grain=(Math.imul(grain,1664525)+1013904223)>>>0)/4294967296);
+    const kinds=[['oak',1.35,2.1],['oak',1.35,2.1],['oak-2',1.15,1.75],['oak-2',1.15,1.75],['ash',1.25,1.8],['ash',1.25,1.8],['pine',.95,1.35],['pine-2',.85,1.15]],taken=new Set();
+    const sow=(A,B,C,each,low)=>{
+      for(let n=Math.floor(B.clone().sub(A).cross(C.clone().sub(A)).length()/2/each+own());n>0;n--){
+        const a=Math.sqrt(own()),b=own(),[x,y,z]=['x','y','z'].map(k=>A[k]*(1-a)+B[k]*a*(1-b)+C[k]*a*b),cell=Math.round(x/5)+','+Math.round(z/5);
+        if(taken.has(cell)||z>MID&&pass(x,z)<low)continue;taken.add(cell);
+        const [kind,lo,hi]=own()<.012?['cherry',1.2,1.7]:kinds[Math.floor(own()*kinds.length)];woods_.push([kind,x,y-.3,z,lo+(hi-lo)*own(),own()*tau,.62+.5*own(),own()*2-1])
       }
-    }
-  });
-  woods.wrapS=woods.wrapT=T.RepeatWrapping;
-  const hills=new T.MeshStandardMaterial({map:woods,vertexColors:true,roughness:1,side:T.DoubleSide});hills.name='Wooded hills';mesh(planter,makeGeo(pv,pu,pc,pi),hills,0,0,0);
+    };
+    const at=i=>V(pv[3*i],pv[3*i+1],pv[3*i+2]),flat=(j,k)=>V(ridge[j][2]+k*ridge[j][0],-.2,MID+k*ridge[j][1]);
+    for(let i=0;i<pi.length;i+=3)sow(at(pi[i]),at(pi[i+1]),at(pi[i+2]),60,.35);
+    for(let j=1;j<=RIM;j++)for(const [k,l] of [[1.76,2.2],[2.2,2.7]]){sow(flat(j-1,k),flat(j,k),flat(j-1,l),95,.6);sow(flat(j,k),flat(j,l),flat(j-1,l),95,.6)}
+  }
   // A single distant cutout contains an uneven forest silhouette, preserving
   // distant detail without hundreds of high-polygon tree instances.
   const forest=texture(1024,256,(c,w,h)=>{
