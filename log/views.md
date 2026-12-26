@@ -441,3 +441,6 @@
 - render/pano.py is new (render/README.md says what it does and how to use it). Pictures of the campus as it was before today, with display cars, drawn tools and the old sofas, are gone from pano/. Until its new picture is in, a stop shows a plain still of the walk as it stands. The rest are rendering now and land in batches tonight.
 - around.js also lists where each picture was taken, which other pictures a visitor can walk to from it, and named standing places between the tour stops (none yet).
 - The right-eye pictures are gone with the old ones: no page ever asked for them, and they showed what is no longer there.
+
+## 2026-12-25 19:37 · The drag strip, The Commons and the pool
+- Done live with Kev. Look-around pictures in the new way, in all: 6 campus entrance strip trail pool commons.

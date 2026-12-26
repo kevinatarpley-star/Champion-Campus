@@ -304,8 +304,8 @@ def finished(name,tone=None):
  # One finished piece as Blender meshes, one for each of its parts.
  key=(name,tone)
  if key in made:return made[key]
- sp=pieces_list[name];raw=open(base+'/exhibits/props/'+name+'.bin','rb').read();out=[]
- tree=name in ('oak','oak-2','ash','pine','pine-2','cherry','bush','bush-rich')
+ sp=pieces_list[name];raw=open(base+'/exhibits/props/'+sp.get('bin',name+'.bin'),'rb').read();out=[]
+ tree=name in ('oak','oak-2','ash','pine','pine-2','cherry','dogwood','bush','bush-rich');bloom=name in ('cherry','dogwood')
  for k,p in enumerate(sp['parts']):
   n=p['v'];P=np.frombuffer(raw,np.int16,n*4,p['position']).reshape(-1,4)[:,:3]/32767.*sp['half']+np.array(sp['mid'])
   Q=np.frombuffer(raw,np.int8,n*4,p['normal']).reshape(-1,4)[:,:3]/127.;U=np.frombuffer(raw,np.float32,n*2,p['uv']).reshape(-1,2)
@@ -322,16 +322,16 @@ def finished(name,tone=None):
   if leaves:
    # A leaf lets a third of the light through. Each tree and each clump differs a little in tone.
    who=g.node('ObjectInfo').outputs['Random'];clump=g.noise(1.3,2.,.5)
-   if name=='cherry':
-    tint={'white':(1.,1.,.97),'pink':(1.,.80,.86)}.get(tone,(1.,.93,.95))
-    grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
+   if bloom:
+    tint={'white':(1.,1.,.97),'pink':(1.,.80,.86)}.get(tone,(1.,1.,.97) if name=='dogwood' else (1.,.88,.92))
+    grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' and name=='cherry' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
     col=g.vec('SCALE',col,scale=g.span(clump,.3,.7,.9,1.08))
    else:
     hue=g.node('HueSaturation');g.put(hue,'Color',col);g.put(hue,'Hue',g.math('ADD',.495,g.math('MULTIPLY',g.math('SUBTRACT',who,.5),.05)))
     g.put(hue,'Saturation',g.span(g.math('FRACT',g.math('MULTIPLY',who,3.77)),0.,1.,.55,.84));g.put(hue,'Value',g.math('MULTIPLY',g.span(g.math('FRACT',g.math('MULTIPLY',who,7.31)),0.,1.,.74,1.22),g.span(clump,.3,.7,.82,1.16)))
     col=g.mix(1.,hue.outputs[0],(*LEAF.get(name,(1.5,1.5,1.1)),1),'MULTIPLY')
    g.set(Base_Color=col,Roughness=.55);g.bs.inputs['Specular IOR Level'].default_value=.35
-   tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if name!='cherry' else (1.,.95,.92,1),'MULTIPLY'))
+   tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if not bloom else (1.,.95,.92,1),'MULTIPLY'))
    both=g.node('MixShader');both.inputs[0].default_value=.36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
   else:
    g.set(Base_Color=col,Roughness=float(p.get('rough',1.)),Metallic=float(p.get('metal') if p.get('metal') is not None else (1. if p.get('orm') else 0.)))
@@ -352,7 +352,7 @@ def real_pieces():
  for p in places['props']:
   name={'bush':'bush-rich'}.get(p['name'],p['name'])
   for me in finished(name):stand(me,None,from_walk(p['at']),'Piece '+name);n+=1
- # The trees of the grounds, each where the walk has one.
+ # The trees of the grounds, each where the walk has one. (Scenes exported before 2026-12-25 19:30 list them apart.)
  old=('Tree bark','Tree leaves','Tree blossom','Tree line','Tree crowns')
  for o in list(b.data.objects):
   if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith(old):b.data.objects.remove(o)
