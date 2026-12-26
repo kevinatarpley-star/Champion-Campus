@@ -17,7 +17,7 @@ async function look(key){
  const want=asked,spec=around[key];
  if(!spec||entry.hidden)return;
  try{
-   const {lookAround}=await import('./panorama.js?v=7f1a6e4e');
+   const {lookAround}=await import('./panorama.js?v=57605f86');
    const next=await lookAround(get('around'),spec[0],{yaw:innerWidth<innerHeight?spec[3]:spec[1],pitch:spec[2],drift:reduced?0:.03,lost:endLook});
    if(want!==asked||entry.hidden){next.close();return}
    view=next;entry.classList.add('around');get('tourKind').textContent='Look-around view';
