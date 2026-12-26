@@ -77,3 +77,8 @@
 - campus.css: the dark bands at the top and bottom of the page are half as strong. They read as a game filter.
 - studio.js: furniture takes the room light too (indoors in reflections.js).
 - render/land.cjs: CREDIT in the environment adds its lines to the commit.
+
+## 2026-12-25 22:58 · Trees and tables no longer go missing after a jump
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- Fault: after a jump to a stop (map, link, headset arrow) the trees, bushes and tables near by could stay invisible until the visitor moved. three.js skips the upload of moved copies in a frame that follows a shadow pass. nearProps now says when copies changed places and campus.js draws once more.
+- Seen at the gallery stop after headquarters: planter and tables were empty. They are there now.

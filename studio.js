@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {indoors} from './reflections.js?v=63eece20';
+import {indoors} from './reflections.js';
 export function studio(renderer) {
  const scene=new T.Scene(), solids=[], cache=new Map(), textures=new Map(), materials=new Map(), unit=new T.BoxGeometry();
  const mat=(color,roughness=.65,metalness=.06)=>{
@@ -291,8 +291,10 @@ let view=null;
 // Under the four halls a floor hides the rooms above. Everywhere else a room shows from near by. What stands
 // outdoors shows from anywhere, until it is only a few dots tall.
 const below=(x,y,z)=>{const a=Math.max(Math.abs(x),Math.abs(z)),b=Math.min(Math.abs(x),Math.abs(z));return y<6&&a>31.8&&a<54&&b<24.5};
+// True when copies changed places: three.js skips their upload in a frame that follows a shadow pass, so the
+// caller draws once more. Without that a visitor who jumped to a stop saw empty planters until he moved.
 export function nearProps(sets,camera){
- if(!sets.length)return;
+ if(!sets.length)return false;let moved=false;
  view||={frustum:new T.Frustum(),clip:new T.Matrix4(),ball:new T.Sphere()};
  const {x,y,z}=camera.position,{frustum,clip,ball}=view,hidden=below(x,y,z),roofed=y<18&&below(x,0,z);
  camera.updateMatrixWorld();frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
@@ -312,8 +314,9 @@ export function nearProps(sets,camera){
      // Copies the camera sees come first. The full shape keeps the others behind them, for the shadow pass alone.
      if(w!==first)put(first,--rest,i)
    }
-   for(const w of s.weights){w.o.visible=shown&&(w.seen>0||w.o.castShadow);if(w.moved)w.o.instanceMatrix.needsUpdate=true}
+   for(const w of s.weights){w.o.visible=shown&&(w.seen>0||w.o.castShadow);if(w.moved){w.o.instanceMatrix.needsUpdate=true;moved=true}}
  }
+ return moved
 }
 
 // A batch may span the whole site. For a single camera without shadow passes,

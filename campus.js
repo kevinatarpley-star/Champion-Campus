@@ -384,7 +384,7 @@ function location(){
    else {place('Champion University',r<=17.4?'The Commons':'Gallery walk');setAction('',null)}
  }
 }
-let reduceNextDraw=false;
+let reduceNextDraw=false,again=false;
 function project(){
  if(reduceNextDraw){reduceNextDraw=false;recoverGraphics(false)}
  const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61),near=mode==='aerial'?3:.095;
@@ -411,7 +411,7 @@ function project(){
  }
  trail.root.visible=trail.shown(camera.position);
  if(plaza.nearBy?.(camera.position))renderer.shadowMap.needsUpdate=true;
- nearProps(propSets,camera);
+ again=nearProps(propSets,camera);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
 }
@@ -553,7 +553,7 @@ function frame(now){
   if(playing&&exhibits.some(e=>e.hero)&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   // Moving pieces are drawn at 30 pictures a second at most, 15 on phones.
   if(api.animate.length&&!reduced){let moved=false;for(const f of api.animate)if(f(now*.001,dt,spawn)!==false)moved=true;if(moved&&now-lastRender>(compact?66:33))changed=true}
-  adapt(dt);if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
+  adapt(dt);if(changed){project();renderer.render(scene,camera);lastRender=now;changed=again}
  }
  requestAnimationFrame(frame)
 }
@@ -567,7 +567,7 @@ export const firstStop=$('entry').dataset?.view || 'commons';
 // A report link can ask for one exact place. entry.js passes it in data-see.
 if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
 const drawStarted=performance.now();
-progress();adapt(0);project();renderer.render(scene,camera);changed=false;
+progress();adapt(0);project();renderer.render(scene,camera);changed=again;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
 // A GPU fence lets the browser keep responding to the still tour while the
