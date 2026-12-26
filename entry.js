@@ -1,6 +1,6 @@
 // The pre-rendered stops use the same models as the interactive walkthrough.
 // Look-around views are listed in around.js.
-import {around,places,ways,spots} from './around.js?v=c0717455';
+import {around,places,ways,spots} from './around.js?v=ac61ab7f';
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
 const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['strip','Drag strip'],['trail','4x4 area'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['gallery','Courtyard garden'],['detail','The lounge'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
