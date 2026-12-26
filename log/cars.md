@@ -16,3 +16,7 @@
 
 ## 2026-12-25 17:32 · Real blossom on the cherry trees
 - Done live with Kev ("the entire thing looks like a cartoon"). exhibits/props/cherry-1-color.webp was a twig of round leaves tinted pink. It is now a spray of five-petal cherry blossom, drawn petal by petal, about 5 cm to a flower on the tree.
+
+## 2026-12-25 19:24 · Flowering dogwood
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- exhibits/props: `dogwood` is the cherry's branches with a spray of dogwood on every twig: four broad white bracts round a green and yellow button, drawn for this. Flowering dogwood is North Carolina's state flower. `tint` in props.json warms a crown a little.

@@ -3,7 +3,7 @@
   "mid": [
    0,
    0.35474,
-   -0.00001
+   -1e-05
   ],
   "half": 0.90358,
   "size": [
@@ -340,7 +340,7 @@
  },
  "plant-tall": {
   "mid": [
-   -0.00007,
+   -7e-05,
    0.68182,
    0
   ],
@@ -460,9 +460,9 @@
  },
  "plant-small": {
   "mid": [
-   0.00009,
+   9e-05,
    0.13367,
-   -0.00001
+   -1e-05
   ],
   "half": 0.13353,
   "size": [
@@ -618,9 +618,9 @@
  },
  "planter": {
   "mid": [
-   -0.00008,
+   -8e-05,
    0.22653,
-   -0.00009
+   -9e-05
   ],
   "half": 0.62571,
   "size": [
@@ -1041,7 +1041,8 @@
     "far": {
      "leaf": 3,
      "grow": 1.62
-    }
+    },
+    "tint": 16771810
    }
   ],
   "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
@@ -1161,5 +1162,63 @@
   "licence": "MIT",
   "core": 409532,
   "far": 2861
+ },
+ "dogwood": {
+  "mid": [
+   0.07272,
+   2.7,
+   0.15685
+  ],
+  "half": 3.40468,
+  "size": [
+   6.809,
+   5.4,
+   6.193
+  ],
+  "triangles": 15740,
+  "parts": [
+   {
+    "v": 6200,
+    "i": 24180,
+    "wide": false,
+    "position": 0,
+    "normal": 49600,
+    "uv": 74400,
+    "index": 124000,
+    "color": "cherry-0-color.webp",
+    "bumps": "cherry-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 2931,
+     "index": 525640
+    }
+   },
+   {
+    "v": 15360,
+    "i": 23040,
+    "wide": false,
+    "position": 172360,
+    "normal": 295240,
+    "uv": 356680,
+    "index": 479560,
+    "color": "dogwood-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    },
+    "tint": 16775916
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 525640,
+  "far": 3537,
+  "bin": "cherry.bin"
  }
 }
