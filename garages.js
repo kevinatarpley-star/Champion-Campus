@@ -2,7 +2,7 @@
 // The left half is a four-bay shop. The right half holds reception, waiting, a classroom, offices
 // and restrooms. The rooms arrive from rooms.js with their light. This file builds what
 // stands around them: outer walls, the sign, doors, cars on the lifts and what stops a visitor.
-import {openRooms} from './rooms.js?v=b0a62ef5';
+import {openRooms} from './rooms.js?v=1c25a1cd';
 import {plan} from './rooms-plan.js?v=29b4b623';
 import {doorShop} from './doors.js?v=117f468a';
 export function buildGarages(api) {
