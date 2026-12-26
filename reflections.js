@@ -27,6 +27,3 @@ export function reflections({T,scene},onUpdate,workLight={value:0}){
     m.needsUpdate=true;
   });
 }
-
-// studio.js asks for this until it lands with the new light.
-export const indoors=fragment=>fragment;

@@ -37,3 +37,6 @@
 - light-finish.js: drawn in light values first, then corners darkened (12 looks a pixel, 7 on phones), lamps that glow, the film curve, a trace of grain. Signs, screens and Kev's logo keep their exact colours. Falls back by itself on a driver that cannot do it.
 - mats: block-paint (painted block, 1.3 mm a dot), stone-face, terrazzo, lawn (real modelled blades from above). render/bake-*.py make all of it.
 - Checked beside the traced pictures at fourteen stops: tones within a few steps at each of them. Not checked on a real phone.
+
+## 2026-12-25 01:09 · Old reflection pictures and block pictures deleted
+- Nothing loads hall-probe, salon-probe, painted-block or block-height any more.
