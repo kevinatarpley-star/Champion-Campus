@@ -1,7 +1,7 @@
 // The lecture hall: a round concrete building between halls A and D. A car stands on the stage under
 // an opening in the roof, and walnut rows rise around it. The inside comes from rooms.js with its
 // light. Here are the outer walls, the car, the way in and every height a visitor can stand on.
-import {openRooms} from './rooms.js?v=1c25a1cd';
+import {openRooms} from './rooms.js?v=0cb70d50';
 export function buildLecture({T,scene,box,cyl,mat,mesh,label,shadow,car,stonework}){
  const pi=Math.PI,CX=48,CZ=-48,R=12.6,OUT=13.05,TOP=8.3;
  // The model's own door looks along this heading. Turn the building so it opens toward the Commons.
