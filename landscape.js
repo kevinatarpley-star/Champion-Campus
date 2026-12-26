@@ -1,5 +1,5 @@
 // Piedmont planting in spring: fresh leaf, cherry and dogwood in bloom. Geometry and foliage maps are seeded and generated once.
-export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop,picture,wood:woods_=[]}) {
+export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop,picture,share={},wood:woods_=[]}) {
   let seed = 403;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const tau=Math.PI*2, V=(...v)=>new T.Vector3(...v);
@@ -148,7 +148,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pr
   }
   // The ground under the trees, a scan of a real one: moss, leaves and twigs (mats/scans/README.md).
   const woods=picture('scans/forest_floor.jpg',1024,1024,(c,w,h)=>{c.fillStyle='#7d7a52';c.fillRect(0,0,w,h)});
-  woods.wrapS=woods.wrapT=T.RepeatWrapping;woods.repeat.set(13,13);
+  woods.wrapS=woods.wrapT=T.RepeatWrapping;woods.repeat.set(13,13);share.woods=woods;
   const hills=new T.MeshStandardMaterial({map:woods,color:0xb3b795,vertexColors:true,roughness:1,side:T.DoubleSide});hills.name='Wooded hills';mesh(planter,makeGeo(pv,pu,pc,pi),hills,0,0,0);
   // The woods: a tree for every 60 square metres of hill, never two within 5 m, and none in the cut where the
   // road leaves. Past the ridge the same wood runs on over the flat land, a tree for every 95 square metres.

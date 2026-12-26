@@ -47,3 +47,7 @@
 - Done live with Kev ("still looks like a20 year old video game shading and lighting it needs to be better", "Does this look real to you?").
 - atmosphere-ground.js: api.slabs (cast slabs, each its own pour, 7 mm joints with broken edges), api.terrazzo (marble chips under the dome), api.tarmac (scanned asphalt under the painted lines). All of it is worked out where the visitor stands, so nothing repeats.
 - atmosphere.js: the lawns are real blades from above with the tones of a lawn; the big white flower blobs are gone, daisies have the size of daisies. The sun and its shadows come from light.js.
+
+## 2026-12-26 02:14 · Cast stone and mulch
+- Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
+- atmosphere-ground.js: api.cast (cast concrete on any face, bent or straight, in the material's own colour), api.mulch (the forest floor scan without its moss) and shine for api.slabs (honed and sealed floors). api.terrazzo now works on upright faces too.
