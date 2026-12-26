@@ -1,5 +1,5 @@
 import * as T from './three.module.js';
-import {indoors} from './reflections.js';
+import {indoors} from './reflections.js?v=63eece20';
 export function studio(renderer) {
  const scene=new T.Scene(), solids=[], cache=new Map(), textures=new Map(), materials=new Map(), unit=new T.BoxGeometry();
  const mat=(color,roughness=.65,metalness=.06)=>{
