@@ -28,3 +28,6 @@
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - exhibits/props/cards.webp (378 KB) and cards.json: each of the seven trees photographed from two sides and from above, in soft light from all round. studio.js stands them up, landscape.js says where.
 - exhibits/props/tools holds the scripts that packed every piece so far, and cards.py for these pictures (run once more before landing: same result).
+
+## 2026-12-25 22:17 · The made-up helicopter is deleted
+- Kev's rule. Nothing imports helicopter.js any more (the roof is in log/rooms.md).
