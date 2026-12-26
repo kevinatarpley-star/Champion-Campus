@@ -39,7 +39,11 @@ const bent=`{vec3 eX=dFdx(vViewPosition),eY=dFdy(vViewPosition),a=cross(eY,norma
 export function woodwork(api){
  const {T}=api,phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;let map=null;
  const scan=()=>{if(!map){map=api.picture('wood.webp',1024,2048,(c,w,h)=>{c.fillStyle='#adadad';c.fillRect(0,0,w,h)});map.wrapS=map.wrapT=T.RepeatWrapping;map.anisotropy=phone?4:8}return map};
- api.WALNUT=0x553c2b;api.OAK=0xa3805a;api.DECK=0x70543f;
+ api.WALNUT=0x553c2b;api.OAK=0xa3805a;api.DECK=0x70543f;api.CEDAR=0x9c6a42;
+ // A new material in that wood or stone, for the modules that build with it.
+ const fresh=(color,name)=>{const m=new T.MeshStandardMaterial({color,roughness:.7,metalness:0});m.name=name;return m};
+ api.woods=(color,name,o)=>api.timber(fresh(color,name),o);api.stonework=(color,o)=>{const m=fresh(color,'Cast stone');return api.cast?.(m,o)||m};
+ let bed;api.earth=()=>{if(!bed){bed=fresh(0x4a3527,'Mulch');api.mulch?.(bed)}return bed};
  api.timber=(m,{plank=.16,sheet=.61,ring=false,worn=0}={})=>{
   m.name||='Walnut';m.defines.PIECE='';if(typeof document==='undefined'||!document.createElementNS)return m;
   const how=[plank.toFixed(3),sheet.toFixed(3),ring,worn.toFixed(2)].join(',');m.customProgramCacheKey=()=>'timber '+how;

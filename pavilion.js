@@ -2,7 +2,7 @@
 export function buildPavilion(api){
  const {T,mat,scene,box,cyl,shadow,mesh,label,block,texture,prop,stamp,plate}=api,pi=Math.PI;
  const p=new T.Group();p.name='Pool terrace';p.userData.dynamic=true;scene.add(p);
- const navy=mat(0x0c1923,.42,.53),brass=mat(0xcaa56a,.24,1),steel=mat(0xc7d2dc,.18,.82),dark=mat(0x151a20,.77);
+ const navy=api.clad(mat(0x0c1923,.42,.53)),brass=mat(0xcaa56a,.24,1),steel=mat(0xc7d2dc,.18,.82),dark=mat(0x151a20,.77);
  const ivory=mat(0xe0ddce,.72),white=new T.MeshBasicMaterial({color:0xfff7e9}),red=mat(0xab142a,.42);
  const edge=new T.MeshBasicMaterial({color:0xffd697}),blue=new T.MeshBasicMaterial({color:0x78e9f8}),{walnut:wood,deck}=api.salonFinishes;
  function rail(a,b,r,m){

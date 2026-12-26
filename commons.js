@@ -1,8 +1,8 @@
 // A circular automotive salon. The four walking axes continue into the training halls.
-import {woodwork} from './commons-wood.js?v=e01a0efc';
+import {woodwork} from './commons-wood.js';
 export function buildCommons(api){
  const {T,scene,box,mesh,cyl,mat,block,shadow,texture,label,prop}=api;
- const pi=Math.PI,tau=2*pi,navy=mat(0x0c1923,.38,.26),steel=mat(0x262f33,.34,.67),
+ const pi=Math.PI,tau=2*pi,navy=api.clad(mat(0x0c1923,.38,.26)),steel=mat(0x262f33,.34,.67),
  silver=mat(0xb0b7bc,.26,.86),brass=mat(0xcaa56a,.24,1),
  dark=mat(0x191d1e,.47,.22),
  red=mat(0xc41e2d,.31,.35),glass=new T.MeshStandardMaterial({color:0x7399ae,metalness:.31,roughness:.1,transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false}),
@@ -24,12 +24,12 @@ export function buildCommons(api){
    c.putImageData(im,0,0);
  }
  woodwork(api);
- const timber=(color,name,o)=>{const m=new T.MeshStandardMaterial({color,roughness:.45,metalness:0});m.name=name;return api.timber(m,o)};
+ const timber=api.woods;
  const walnut=timber(api.WALNUT,'Walnut'),oak=timber(api.OAK,'Oak'),oakRing=timber(api.OAK,'Oak',{ring:true}),deck=timber(api.DECK,'Deck',{worn:1,plank:.4});
  // The planters are cast in a light concrete. The counters are stone, ground and polished.
- const planterStone=new T.MeshStandardMaterial({color:0xb4b0a6,roughness:.75,metalness:0});planterStone.name='Cast stone';api.cast?.(planterStone);
+ const planterStone=api.stonework(0xb4b0a6);
  const granite=new T.MeshStandardMaterial({color:0xb9b5ac,roughness:.2,metalness:0});granite.name='Counter stone';api.terrazzo?.(granite);
- const soil=new T.MeshStandardMaterial({color:0x4a3527,roughness:.95,metalness:0});soil.name='Mulch';api.mulch?.(soil);
+ const soil=api.earth();
  const paving=finish(512,512,(c,w,h)=>{
    c.fillStyle='#9e998e';c.fillRect(0,0,w,h);
    for(let i=0;i<2500;i++){

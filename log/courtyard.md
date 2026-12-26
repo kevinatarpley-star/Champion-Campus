@@ -41,3 +41,7 @@
 - commons-wood.js (new): api.timber lays the walnut scan on every wooden piece at its true size: grain along the piece, planks on wide tops, book-matched veneer on walls, end grain on the ends. Walnut, oak and deck in use. The drawn wood is gone.
 - The bar counter is ground stone, the planters are cast concrete with mulch in a low mound, the sunken lounge has honed stone slabs. Brass is a metal now, not an orange paint.
 - The billiards table has wooden rails and frame. The painted halos round the lamps are gone: the lamps light the counter.
+
+## 2026-12-26 02:44 · Stone, soil and cedar for everyone
+- Done live with Kev ("Does this look real to you?").
+- commons-wood.js: api.stonework(colour), api.woods(colour,name) and api.earth() give any module cast stone, real wood or mulch. Kiosks, stage and columns are clad in sheets with joints.
