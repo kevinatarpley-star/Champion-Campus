@@ -53,3 +53,7 @@
 - entry.js, entry.css, index.html. The list of places and ways is in around.js (views lane). render/logic.cjs checks that every place stands where its picture was taken, that every arrow leads to a picture, that every picture can be reached and left, and that a visitor can stand at a place between the stops.
 - LANES.md: the jobs of the views lane are rewritten around this.
 - Checked in Chromium at 1240 x 804 and 390 x 844 with touch: overview to entrance to 4x4 area and back, turning in between, each step about one second. Not checked: a real phone, a headset.
+
+## 2026-12-25 19:27 · Trees in three weights, lit as round crowns
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- studio.js: a tree far away uses every ninth leaf, grown to keep the crown full. Leaves are lit as part of a round crown and sit darker the deeper they hang in it, so a crown reads as a cloud of leaves and not as a pile of cards. A new zone `outer` holds trees beyond the reach of the sun's shadow map. Under a roof only the trees near by are drawn.

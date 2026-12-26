@@ -127,6 +127,8 @@ export function studio(renderer) {
 // Loads the finished pieces, four kinds at a time, and stands every copy of a kind in one draw call for
 // each zone. A zone is only drawn while the visitor is near it. On a phone the pictures are halved.
 const ZONES={commons:[0,1.5,0,34],hq1:[0,9.8,-42.7,26],hq2:[0,14.5,-42.7,26],c1:[-42.7,9.8,0,26],c2:[0,9.8,42.7,26],c3:[42.7,9.8,0,26],grounds:[0,2,0,75],
+ // Trees farther out than the sun's shadow map reaches. They always show, and cast no worked-out shadow.
+ outer:[0,0,0,1e5,true],
  // Two places of their own, far from the Commons: x, z, and how near a visitor on foot has to be. From the air they always show.
  strip:[-140,0,250,270,true],trail:[250,0,293,215,true]};
 export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>{}}={}){
@@ -142,9 +144,9 @@ export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>
    return pictures.get(file)
  }
  // The lighter twin for far away: a shorter index list over the same points. A tree keeps every
- // third leaf and grows it, so the crown stays full.
- function light(geo,data,part){
-   const far=part.far,out=new T.BufferGeometry();if(!far)return null;
+ // third leaf and grows it, so the crown stays full, and every ninth when it is only a dot of colour.
+ function light(geo,data,part,thin=1){
+   const far=part.far&&(part.far.leaf?{leaf:part.far.leaf*thin,grow:part.far.grow*(thin>1?1.72:1)}:part.far),out=new T.BufferGeometry();if(!far)return null;
    for(const k of ['normal','uv'])out.setAttribute(k,geo.getAttribute(k));
    if(!far.leaf){
      out.setAttribute('position',geo.getAttribute('position'));
@@ -177,25 +179,37 @@ export async function loadProps({T,scene,placed},sets,{coarse=false,refresh=()=>
        // Leaf cover is given back in step with how far the picture has been shrunk.
        if(part.cut)m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',
          '#ifdef USE_MAP\n{vec2 px=vMapUv*vec2(textureSize(map,0)),a=dFdx(px),b=dFdy(px);diffuseColor.a*=1.+.32*max(0.,.5*log2(max(max(dot(a,a),dot(b,b)),1e-6)));}\n#endif\n#include <alphatest_fragment>')};
-       const twin=light(geo,data,part),byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
-       for(const [zone,all] of byZone)sets.push(stand(T,scene,{name,zone,geo,twin,m,fit,all,half:spec.half,open:zone==='commons'||zone==='grounds',coarse}))
+       // A crown is a cloud of leaves, not a pile of cards: every leaf is lit as part of the round crown and sits
+       // darker the deeper it hangs in it.
+       if(part.far?.leaf){const cover=m.onBeforeCompile;m.customProgramCacheKey=()=>'crown';m.envMapIntensity=.3;m.roughness=1;m.color.setHex(part.tint??0xfff2c4);m.onBeforeCompile=s=>{
+         cover(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
+           .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(position+vec3(0.,.35,0.));vDeep=smoothstep(.15,.95,length(position*vec3(1.,.9,1.)));');
+         s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
+           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+           .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(.5,1.08,vDeep);')
+       }}
+       const twin=light(geo,data,part),speck=part.far?.leaf?light(geo,data,part,3):twin,byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
+       for(const [zone,all] of byZone)sets.push(stand(T,scene,{name,zone,shapes:[geo,twin,speck],m,fit,all,half:spec.half,open:zone==='commons'||zone==='grounds',coarse}))
      }
      refresh()
    }catch(e){/* A piece that cannot be fetched is left out. */}
  }};
  await Promise.all([worker(),worker(),worker(),worker()]);return sets
 }
-// Every copy of one part in one zone. The full shape and its lighter twin share one list of places. Out of
-// doors the sun's shadow pass still draws every copy, so a tree behind the visitor keeps its shadow.
-function stand(T,scene,{name,zone,geo,twin,m,fit,all,half,open,coarse}){
+// Every copy of one part in one zone, in up to three weights: the full shape near by, its lighter twin, and
+// the lightest far away. Out of doors the sun's shadow pass draws every copy with the full shape, so a tree
+// behind the visitor keeps its shadow.
+function stand(T,scene,{name,zone,shapes,m,fit,all,half,open,coarse}){
  const n=all.length,places=new Float32Array(n*16),middle=new Float32Array(n*4),one=new T.Matrix4(),at=new T.Vector3();
  all.forEach((w,i)=>{one.multiplyMatrices(w,fit).toArray(places,i*16);at.setFromMatrixPosition(one).toArray(middle,i*4);middle[i*4+3]=one.getMaxScaleOnAxis()*1.6});
- const make=(g,shade)=>{
+ const near=Math.max(11,half*5.2),kinds=shapes[1]?shapes[2]===shapes[1]?shapes.slice(0,2):shapes:shapes.slice(0,1);
+ const weights=kinds.map((g,k)=>{
    const o=new T.InstancedMesh(g,m,n);o.instanceMatrix.array.set(places);o.instanceMatrix.setUsage(T.DynamicDrawUsage);
-   o.name='Prop '+name+' '+zone;o.castShadow=shade;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.userData.liveInstances=true;o.visible=false;
-   o.userData.seen=0;o.onBeforeShadow=()=>{o.count=n};o.onBeforeRender=()=>{o.count=o.userData.seen};scene.add(o);return o
- };
- return {name,zone,n,places,middle,switchAt:Math.max(11,half*7),o:make(geo,open&&!coarse),far:twin?make(twin,false):null,order:new Int32Array(n).fill(-1),farOrder:new Int32Array(n).fill(-1)}
+   o.name='Prop '+name+' '+zone;o.castShadow=!k&&open&&!coarse;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.userData.liveInstances=true;o.visible=false;
+   const w={o,seen:0,order:new Int32Array(n).fill(-1),to:k===kinds.length-1?1e9:near*(k?2.3:1)};
+   o.onBeforeShadow=()=>{o.count=n};o.onBeforeRender=()=>{o.count=w.seen};scene.add(o);return w
+ });
+ return {name,zone,n,places,middle,weights,o:weights[0].o}
 }
 let view=null;
 // Under the four halls a floor hides the rooms above. Everywhere else a room shows from near by. What stands
@@ -204,22 +218,25 @@ const below=(x,y,z)=>{const a=Math.max(Math.abs(x),Math.abs(z)),b=Math.min(Math.
 export function nearProps(sets,camera){
  if(!sets.length)return;
  view||={frustum:new T.Frustum(),clip:new T.Matrix4(),ball:new T.Sphere()};
- const {x,y,z}=camera.position,{frustum,clip,ball}=view,hidden=below(x,y,z);
+ const {x,y,z}=camera.position,{frustum,clip,ball}=view,hidden=below(x,y,z),roofed=y<18&&below(x,0,z);
  camera.updateMatrixWorld();frustum.setFromProjectionMatrix(clip.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
  for(const s of sets){
    const [a,b,c,r,lone]=ZONES[s.zone],open=s.zone==='commons'||s.zone==='grounds';
    const shown=lone?y>30||Math.hypot(x-a,z-c)<r:!(hidden&&!open)&&Math.hypot(x-a,(y-b)*1.6,z-c)<r+(open?900:26);
-   let near=0,far=0,moved=false,farMoved=false,rest=s.n;
+   for(const w of s.weights){w.seen=0;w.moved=false}
+   let rest=s.n;const first=s.weights[0];
+   // Under a roof the walls hide nearly all of the grounds: only the trees near by are drawn.
+   const small=roofed&&s.zone==='outer'?.045:.0045;
+   const put=(w,to,i)=>{if(w.order[to]!==i){w.order[to]=i;w.moved=true;w.o.instanceMatrix.array.set(s.places.subarray(i*16,i*16+16),to*16)}};
    if(shown)for(let i=0;i<s.n;i++){
      const j=i*4;ball.center.fromArray(s.middle,j);ball.radius=s.middle[j+3];
-     const dist=Math.hypot(s.middle[j]-x,s.middle[j+1]-y,s.middle[j+2]-z),seen=ball.radius>dist*.0045&&frustum.intersectsSphere(ball),light=s.far&&dist>s.switchAt;
-     // Copies the camera sees come first. The others follow, for the shadow pass alone.
-     const to=seen&&!light?near++:--rest;
-     if(s.order[to]!==i){s.order[to]=i;moved=true;s.o.instanceMatrix.array.set(s.places.subarray(i*16,i*16+16),to*16)}
-     if(seen&&light){if(s.farOrder[far]!==i){s.farOrder[far]=i;farMoved=true;s.far.instanceMatrix.array.set(s.places.subarray(i*16,i*16+16),far*16)}far++}
+     const dist=Math.hypot(s.middle[j]-x,s.middle[j+1]-y,s.middle[j+2]-z),seen=ball.radius>dist*small&&frustum.intersectsSphere(ball);
+     const w=seen?s.weights.find(w=>dist<=w.to):null;
+     if(w)put(w,w.seen++,i);
+     // Copies the camera sees come first. The full shape keeps the others behind them, for the shadow pass alone.
+     if(w!==first)put(first,--rest,i)
    }
-   s.o.userData.seen=near;s.o.visible=shown&&(near>0||s.o.castShadow);if(moved)s.o.instanceMatrix.needsUpdate=true;
-   if(s.far){s.far.userData.seen=far;s.far.visible=shown&&far>0;if(farMoved)s.far.instanceMatrix.needsUpdate=true}
+   for(const w of s.weights){w.o.visible=shown&&(w.seen>0||w.o.castShadow);if(w.moved)w.o.instanceMatrix.needsUpdate=true}
  }
 }
 
