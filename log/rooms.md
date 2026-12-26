@@ -25,3 +25,6 @@
 ## 2026-12-26 02:24 · Classroom floors: polished concrete
 - Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
 - The drawn floor with its green cast is gone. api.slabs, joints every 3.9 m, sealed.
+
+## 2026-12-26 03:00 · Joints in the fascias
+- Headquarters and the classroom floors are clad in sheets, with joints (clad() in studio.js).

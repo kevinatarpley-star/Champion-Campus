@@ -5,7 +5,7 @@ export const subjects=['Shop Owner Training','DVI Training','Service Advisor Tra
 export function buildAcademy(api){
  const {T,scene,box,cyl,mesh,mat,label,texture,prop}=api;
  const F=8.25,H=4.2,pi=Math.PI,result=[null];
- const steel=mat(0x0d1116,.46,.5),charcoal=mat(0x161c23,.62,.2),band=mat(0x0b1622,.42,.34),red=mat(0x800000,.36,.3);
+ const steel=mat(0x0d1116,.46,.5),charcoal=mat(0x161c23,.62,.2),band=api.clad(mat(0x0b1622,.42,.34)),red=mat(0x800000,.36,.3);
  const enamel=mat(0xc8141f,.27,.3),chrome=mat(0xbdc6c9,.26,.78),rubber=mat(0x14181b,.82),seat=mat(0x1b2026,.7),inox=mat(0xaeb7bd,.28,.8);
  const lamp=new T.MeshBasicMaterial({color:0xffd9a3});lamp.name='LED warm pendant';
  const glass=new T.MeshStandardMaterial({color:0x8fb4c6,opacity:.2,transparent:true,roughness:.1,metalness:.3,side:T.DoubleSide,depthWrite:false});

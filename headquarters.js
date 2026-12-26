@@ -4,7 +4,7 @@ export function buildHQ(api){
  const {T,scene,box,cyl,mesh,mat,label,shadow,texture,prop,stamp}=api;
  const floors=[0,8.25,12.94,17.63],obstacles=floors.map(()=>[]),pi=Math.PI;
  const root=new T.Group();root.name='Champion House';root.userData.dynamic=true;scene.add(root);
- const navy=mat(0x0c1923,.38,.4),graphite=mat(0x192733,.33,.54),inox=mat(0xb6c3ce,.24,.81),copper=mat(0xb47c4c,.31,.62);
+ const navy=api.clad(mat(0x0c1923,.38,.4)),graphite=mat(0x192733,.33,.54),inox=mat(0xb6c3ce,.24,.81),copper=mat(0xb47c4c,.31,.62);
  const cream=mat(0xd6d1c4,.47,.14),stone=mat(0x767e80,.64),leather=mat(0x9a4827,.65),black=mat(0x171c22,.72),red=mat(0xba1726,.33,.35);
  const lamp=new T.MeshBasicMaterial({color:0xffdfa9}),led=new T.MeshBasicMaterial({color:0xfff5e6});
  const wood=api.salonFinishes.walnut;
