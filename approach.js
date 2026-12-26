@@ -18,7 +18,7 @@ export function buildApproach(api,plant={}) {
  }
  const steel=mat(0x0d1116,.46,.5),band=mat(0x0b1622,.42,.34),red=mat(0x800000,.36,.3);
  const concrete=mat(0xb4b1a8,.88,.02),kerb=mat(0x9d9a92,.9,.02),rubber=mat(0x14181b,.82),soil=mat(0x33291f,.98);
- const roofing=mat(0x8c9196,.92,.02),glassy=mat(0x0f151b,.16,.6);
+ const cedar=mat(0x9c6a42,.62,.02),roofing=mat(0x8c9196,.92,.02),glassy=mat(0x0f151b,.16,.6);
  const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm street';
  // Asphalt with the markings painted in. One tile is twelve metres of road.
  function pavement(kind){
@@ -322,33 +322,76 @@ export function buildApproach(api,plant={}) {
  skyline.scale.set(1500,187.5,1);skyline.renderOrder=-5;
 
  // ---------- Six buildings on the boulevard ----------
+ // Office glass by day: the sky in it, and rooms behind it with ceilings, lights, desks and blinds. The rooms are
+ // worked out in the shader for where the visitor stands, so they shift past the window posts as real ones do
+ // and cost no geometry. The picture below is what the lean renderer and the offline pictures use.
  function facade(floors){
-   const bays=20,first=4.8,each=4.2,H=first+each*(floors-1),lit=[];
+   const bays=20,first=4.8,each=4.2,H=first+each*(floors-1);
    const map=texture(1024,512,(c,w,h)=>{
      c.fillStyle='#0b1420';c.fillRect(0,0,w,h);
      let y1=h;
      for(let f=0;f<floors;f++){
        const fh=(f?each:first)/H*h,y0=y1-fh,sp=(f?1.0:1.15)/H*h,pw=w/bays;
-       for(let b=0;b<bays;b++){
-         const x=b*pw,on=rnd()<(f?.24:.55),g=c.createLinearGradient(0,y0+sp,0,y1);
-         if(on){g.addColorStop(0,rnd()<.5?'#f1c88d':'#e4b473');g.addColorStop(1,'#93704a');lit.push([x+2,y0+sp,pw-4,fh-sp-2,.55+.45*rnd()])}
-         else{g.addColorStop(0,'#33506c');g.addColorStop(.5,'#1c3047');g.addColorStop(1,'#111d2b')}
-         c.fillStyle=g;c.fillRect(x+2,y0+sp,pw-4,fh-sp-2);
-         if(rnd()<.3){c.fillStyle=on?'rgba(255,240,214,.5)':'rgba(170,186,200,.16)';c.fillRect(x+2,y0+sp,pw-4,(fh-sp)*(.25+.4*rnd()))}
-         c.fillStyle='#0a1118';c.fillRect(x+pw/2-1,y0+sp,2,fh-sp)
+       for(let b=0;b<bays;b+=2){
+         const lit=rnd()<.6,drop=rnd()<.3?(fh-sp)*(.2+.45*rnd()):0;
+         for(const x of [b*pw,(b+1)*pw]){
+           const g=c.createLinearGradient(0,y0+sp,0,y1);g.addColorStop(0,'#2b3f54');g.addColorStop(.45,'#18283a');g.addColorStop(1,'#0e1823');
+           c.fillStyle=g;c.fillRect(x+2,y0+sp,pw-4,fh-sp-2);
+           if(lit){c.fillStyle='rgba(226,232,236,.75)';for(let k=0;k<3;k++)c.fillRect(x+6+k*3,y0+sp+4+k*5,pw-14-k*6,1.4)}
+           if(drop){c.fillStyle='rgba(150,150,146,.8)';c.fillRect(x+2,y0+sp,pw-4,drop)}
+           c.fillStyle='#0a1118';c.fillRect(x+pw/2-1,y0+sp,2,fh-sp)
+         }
        }
        c.fillStyle='#0b1622';c.fillRect(0,y0,w,sp);c.fillStyle='rgba(150,170,190,.12)';c.fillRect(0,y0+sp-2,w,2);
        y1=y0
      }
      grain(c,w,h,6)
    });
-   const glow=texture(1024,512,(c,w,h)=>{
-     c.fillStyle='#000';c.fillRect(0,0,w,h);
-     for(const [x,y,a,b,k] of lit){c.fillStyle='rgba(255,190,122,'+(.62*k).toFixed(2)+')';c.fillRect(x,y,a,b)}
-   });
-   map.wrapS=glow.wrapS=T.RepeatWrapping;
-   const m=new T.MeshStandardMaterial({map,emissiveMap:glow,emissive:0xffffff,emissiveIntensity:.8,roughness:.2,metalness:.55,side:T.DoubleSide});
-   m.name='Curtain wall '+floors;return {m,H}
+   map.wrapS=T.RepeatWrapping;
+   const m=new T.MeshStandardMaterial({map,roughness:.2,metalness:.55,side:T.DoubleSide});
+   m.name='Curtain wall '+floors;m.customProgramCacheKey=()=>'office glass';
+   m.onBeforeCompile=s=>{
+     s.uniforms.uTall={value:H};
+     s.vertexShader='varying vec3 vAt;\n'+s.vertexShader.replace('#include <project_vertex>','#include <project_vertex>\nvAt=(modelMatrix*vec4(transformed,1.)).xyz;');
+     s.fragmentShader=`varying vec3 vAt;uniform float uTall;
+float pick(vec2 p){p=fract(p*vec2(123.34,456.21));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+// How much of a pixel a strip of half width w covers, d away from its middle.
+float strip(float d,float w,float px){return clamp((w-d)/px+.5,0.,1.);}
+`+s.fragmentShader.replace('#include <map_fragment>',`
+ float along=vMapUv.x*44.,up=vMapUv.y*uTall,pxA=max(fwidth(along),1e-4),pxU=max(fwidth(up),1e-4);
+ vec3 toward=normalize(vAt-cameraPosition),out_=normalize(cross(dFdx(vAt),dFdy(vAt)));
+ out_=abs(out_.x)>abs(out_.z)?vec3(sign(out_.x),0.,0.):vec3(0.,0.,sign(out_.z));if(dot(out_,toward)>0.)out_=-out_;
+ float storey=up<4.8?0.:1.+floor((up-4.8)/4.2),tall=storey<.5?3.65:3.2,y=up-(storey<.5?0.:4.8+(storey-1.)*4.2),cell=floor(along/4.4),x=along-cell*4.4;
+ vec2 seed=vec2(cell+storey*31.+floor(dot(vAt,out_)+.5)*.37,storey*7.+dot(out_,vec3(3.,0.,5.))+floor(dot(vAt,vec3(abs(out_.z),0.,abs(out_.x)))/60.));
+ float r1=pick(seed+.13),r2=pick(seed+2.71),r3=pick(seed+5.9),r4=pick(seed+9.3);
+ vec3 ray=vec3(dot(toward,cross(out_,vec3(0.,1.,0.))),toward.y,max(-dot(toward,out_),.03));ray.xy+=vec2(1e-5);
+ // The room: 4.4 m wide, as tall as its window, 5 to 8 m deep.
+ float deep=5.+3.*r1;vec3 from=vec3(x,y,0.),t3=vec3(((ray.x>0.?4.4:0.)-x)/ray.x,((ray.y>0.?tall:0.)-y)/ray.y,deep/ray.z);
+ float k=max(min(t3.x,min(t3.y,t3.z)),0.);vec3 hit=from+ray*k;float back=clamp(hit.z/deep,0.,1.),day=mix(1.,.24,sqrt(back)),on=step(.32,r2);
+ vec3 room;
+ if(k==t3.y&&ray.y>0.){float lines=abs(fract(hit.z/2.1+.5)-.5)*2.1,ends=step(.5,hit.x)*step(hit.x,3.9);room=vec3(.40,.41,.42)*day+on*ends*strip(lines,.07,.03+k*.004)*vec3(2.4,2.35,2.2);}
+ else if(k==t3.y)room=mix(vec3(.17,.18,.20),vec3(.21,.16,.11),step(.7,r3))*day;
+ else if(k==t3.z){room=mix(vec3(.38,.39,.40),vec3(.07,.11,.19),step(.72,r4))*day;room*=1.-.55*step(abs(hit.x-1.-2.4*r3),.46)*step(hit.y,2.1);}
+ else room=vec3(.36,.37,.38)*day;
+ room*=1.+.45*on*(1.-day);
+ // Desks and screens stand a little way in.
+ float near_=1.3+1.9*r4,kd=near_/ray.z;if(kd<k&&r1>.22){vec3 q=from+ray*kd;float m1=abs(fract((q.x+r3)/1.45)-.5)*1.45;
+  if(q.y<.74&&q.x>.35&&q.x<4.05)room=q.y>.70?vec3(.42,.38,.33)*.8:mix(vec3(.05),room,.35);
+  else if(q.y>.86&&q.y<1.2&&m1<.30&&q.x>.5&&q.x<3.9)room=vec3(.022,.025,.03);}
+ // A blind is half down in one room out of four.
+ float drop=r3<.26?tall*(.22+.42*r4):0.;room=mix(room,vec3(.40,.39,.36)*(.85+.15*fract(y*7.)),.93*step(tall-drop,y));
+ // From far off a room is only its average.
+ room=mix(room,vec3(.13,.14,.155),clamp((pxA-.25)/1.1,0.,.85));
+ float post=max(strip(abs(fract(along/1.1+.5)-.5)*1.1,.022,pxA),strip(abs(fract(along/2.2+.5)-.5)*2.2,.045,pxA));post=mix(post,.075,clamp((pxA-.4)/.9,0.,1.));
+ float rail=max(strip(abs(y-2.35),.022,pxU),max(strip(y,.07,pxU),strip(abs(y-tall),.05,pxU)));
+ float panel=clamp((y-tall)/pxU+.5,0.,1.),pane=(1.-post)*(1.-rail)*(1.-panel);
+ diffuseColor.rgb=mix(mix(vec3(.030,.036,.044),vec3(.020,.032,.055),panel),vec3(0.),pane);
+`).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.42,.05,pane);')
+ .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(.35,0.,pane);')
+ .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.specularColor=mix(material.specularColor,vec3(.135,.150,.160),pane);')
+ .replace('#include <emissivemap_fragment>','{float graze=pow(1.-clamp(-dot(toward,out_),0.,1.),4.);totalEmissiveRadiance+=room*pane*.40*(1.-.85*graze);}')
+   };
+   return {m,H}
  }
  const skins=new Map([[3,facade(3)],[4,facade(4)],[5,facade(5)]]);
  function building(x0,z0,x1,z1,floors,side,path){
@@ -374,7 +417,8 @@ export function buildApproach(api,plant={}) {
    for(let k=0;k<4;k++)box(outer,cx-6.5,H+.3,cz-14+k*3.4,2.2,.3,2.4,glassy);
    // Entrance canopy on the boulevard side.
    const ex=side>0?x1:x0;
-   box(outer,ex+side*2.2,3.72,cz,4.6,.26,9.4,band);box(outer,ex+side*2.2,3.56,cz,4.4,.05,9.2,warm);
+   box(outer,ex+side*2.2,3.72,cz,4.6,.26,9.4,band);for(let k=0;k<22;k++)box(outer,ex+side*(.1+k*.2),3.572,cz,.186,.03,9.2,cedar);
+   for(const dx of [1.1,3.1])for(const dz of [-3,0,3]){cyl(outer,ex+side*dx,3.555,cz+dz,.105,.105,.02,steel,12);cyl(outer,ex+side*dx,3.548,cz+dz,.082,.082,.02,warm,12)}
    box(outer,ex+side*4.38,3.72,cz,.06,.3,9.4,red);
    for(const dz of [-4.3,4.3])box(outer,ex+side*4.2,1.8,cz+dz,.16,3.6,.16,steel);
    box(outer,ex+side*.9,H*.5+1.4,cz-6.1,.5,H+2.8,.28,red);

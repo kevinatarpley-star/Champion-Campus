@@ -20,3 +20,9 @@
 
 ## 2026-12-25 21:20 · The boulevard narrows into the road without a step
 - approach.js: the four lanes ended in a square corner on both sides, 1.3 m past the edge of the two-lane road, right where a visitor stands at the main entrance. The outer edges now run out exactly at that road's edge, 26 m past the pillars.
+
+## 2026-12-25 22:37 · Real rooms behind the boulevard glass
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- approach.js: the painted yellow windows are gone. The shader works out a room behind every 4.4 m of glass for where the visitor stands: ceiling lights, desks, screens, doors, blinds in one room of four. No geometry. The lean renderer and the offline pictures use a calmer daytime picture of the same glass.
+- The canopies over the entrances have cedar boards and six downlights each.
+- Next: a lobby with depth behind the entrance doors.
