@@ -1,6 +1,6 @@
 // The Commons at play. A food truck, racing simulators, an electronics wall and a tool wall
 // stand where four of the car displays used to be. Lettering only, no brand names.
-import {foodTruck} from './plaza-truck.js?v=7d352d83';
+import {foodTruck} from './plaza-truck.js?v=b0149b6d';
 import {racingRigs} from './plaza-rigs.js?v=b623416a';
 export function buildPlaza(api){
  const {T,scene,box,cyl,mat,mesh,label,block,texture,shadow}=api;
