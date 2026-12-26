@@ -1,4 +1,4 @@
-import {kit} from './plaza-kit.js';
+import {kit} from './plaza-kit.js?v=3982b14a';
 // The bench along the back wall of a bay, built to the sizes Rousseau Metal publishes for its technician stations
 // (R cabinet brochure and automotive catalog, read 2026-12-25): three cabinets 48 in wide and 27 in deep with a
 // 30 in housing on a recessed 4 in base, drawer fronts of 3, 3, 4, 4, 6 and 6 in (the 26 in inside a 30 in housing)
