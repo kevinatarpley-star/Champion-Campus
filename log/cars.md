@@ -23,3 +23,8 @@
 
 ## 2026-12-25 19:39 · The last files of the made-up engine are gone
 - Kev: any tool or car part must be 100% accurate, if not remove it. The V8 left the walk this afternoon. Its shape, its pictures and the script that packed it are deleted now.
+
+## 2026-12-25 22:12 · Pictures of the modelled trees, for the woods on the hills
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- exhibits/props/cards.webp (378 KB) and cards.json: each of the seven trees photographed from two sides and from above, in soft light from all round. studio.js stands them up, landscape.js says where.
+- exhibits/props/tools holds the scripts that packed every piece so far, and cards.py for these pictures (run once more before landing: same result).
