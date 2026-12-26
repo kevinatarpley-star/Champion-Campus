@@ -1,25 +1,28 @@
-import {recoveryMaterials} from './recovery.js?v=f297ea93';
-import {reflections} from './reflections.js?v=dd1558b8';
-import {shopFinish} from './shop-finish.js?v=566b0027';
+import {recoveryMaterials} from './recovery.js?v=fc53017a';
+import {reflections} from './reflections.js?v=e7fca3e0';
+import {shopFinish,blockWalls} from './shop-finish.js?v=394ec675';
 import * as T from './three.module.js';
-import {hangout} from './hangout.js?v=aaa56f57';
-import {studio,cameraBatches} from './studio.js?v=0689c162';
-import {environment} from './atmosphere.js?v=91998f7c';
+import {hangout} from './hangout.js?v=4010a1dd';
+import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=501ab6e6';
+import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.js?v=5c7d88d4';
+import {finisher,keepColours,realLamps,realGlass,asLight} from './light-finish.js?v=26a3de82';
+import {environment} from './atmosphere.js?v=815fdef1';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
-import {buildTrack} from './track.js?v=f24c22f3';
-import {buildLandscape} from './landscape.js?v=e4fc25e7';
-import {buildApproach} from './approach.js?v=ed3c66f1';
-import {buildCommons} from './commons.js?v=647e02f4';
-import {buildPlaza} from './plaza.js?v=34725431';
-import {buildStairs} from './stairs.js?v=6d3272f5';
-import {buildFacades} from './facades.js?v=917ca7ce';
-import {buildGarages} from './garages.js?v=fae8682e';
+import {buildTrack} from './track.js?v=7f1dcb81';
+import {buildLandscape} from './landscape.js?v=4ad0819f';
+import {buildApproach} from './approach.js?v=4a04d741';
+import {buildTrail} from './landscape-trail.js?v=6d654077';
+import {buildStrip} from './track-strip.js?v=814fc796';
+import {buildCommons} from './commons.js?v=4e0abf35';
+import {buildPlaza} from './plaza.js?v=191ef9d8';
+import {buildStairs} from './stairs.js?v=9734d666';
+import {buildFacades} from './facades.js?v=2e43626e';
+import {buildGarages} from './garages.js?v=3d95ecba';
 import {stamp} from './rooms-plan.js?v=29b4b623';
 import {buildLecture} from './lecture.js?v=cafc94dc';
-import {buildEngine} from './engine.js?v=342d3329';
-import {buildHQ} from './headquarters.js?v=ad91fd52';
-import {buildAcademy,subjects} from './academy.js?v=01de647b';
-import {buildPavilion,lightWater} from './pavilion.js?v=5816d495';
+import {buildHQ} from './headquarters.js?v=7fd69fe4';
+import {buildAcademy,subjects} from './academy.js?v=4800726b';
+import {buildPavilion,lightWater} from './pavilion.js?v=c8bab1dd';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
 const bootTime=performance.now();
@@ -27,33 +30,39 @@ const graphics=typeof window.location?.search==='string'?new URLSearchParams(win
 // ?graphics=light forces the lean renderer. ?graphics=full keeps shadows and reflections on slow starts.
 const requestLight=graphics==='light',requestFull=graphics==='full';
 const renderer=new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:'high-performance',alpha:false});
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
-renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=1.04;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+// Before anything is compiled: measured light, one travelling sun, reflections that know where they are.
+installLight(T,{small:coarse});
+// AgX holds colour back in bright light the way film does, so paint, grass and sky do not turn into
+// flat bright fills. On its own it is flat, so a print curve follows: deeper shadows, a little colour back.
+T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
+ 'vec3 CustomToneMapping( vec3 color ) { vec3 c=pow(max(AgXToneMapping(color),vec3(0.)),vec3(1.42))*1.16; return clamp(mix(vec3(dot(c,vec3(.2126,.7152,.0722))),c,1.14),0.,1.); }');
+renderer.toneMapping=T.CustomToneMapping;renderer.toneMappingExposure=1.5;
 const api=studio(renderer),{scene,solids}=api;
 // Motion: a module adds api.animate.push((seconds,dt,eye)=>moved). Return false when nothing moved.
 api.animate=[];
+api.litSpace=(group,middle,half,which)=>litSpace(T,group,middle,half,which);
 const pi=Math.PI,tau=pi*2,camera=new T.PerspectiveCamera(63,1,.095,2700);
 const keys=new Set(),stick={x:0,y:0},look={id:null};
 let mode='walk',yaw=0,pitch=.074,spawn=new T.Vector3(0,1.64,9.68),zoom=1,orbit=.31,elevation=.96,dir=$('directory'),action=null,target=null,playing=!reduced,changed=true;
-let lap=0,speed=17,lapPaused=false,remaining=0,rideView='chase';
+let lap=0,speed=17,lapPaused=false,remaining=0,rideView='driver';
 const garageNames=['Service & Repair','Diagnostics','Performance','Restoration'];
-let pixelBudget=coarse?1200000:2500000;
-const progress=()=>{changed=true;renderer.shadowMap.needsUpdate=true};
+let pixelBudget=coarse?1700000:4200000,sunlight=null;
+const progress=()=>{changed=true;sunlight?.dirty()};
 function size(){
- let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.47:1.65,Math.sqrt(pixelBudget/(w*h))));renderer.setSize(w,h,false);
+ let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(pixelBudget/(w*h))));renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.fov=w<h?77:61;camera.updateProjectionMatrix();changed=true
 }
 addEventListener('resize',size);size();
 await step(.12,'Preparing the grounds…');
 api.car=createCarFactory(api);
-const sunlight=environment(api,renderer);
+sunlight=environment(api,renderer);
 const {curve}=buildTrack(api),length=curve.getLength();
 await step(.3,'Opening the Commons…');
 const {hero,exhibits}=buildCommons(api);hangout(api);
 // Food truck, racing simulators, electronics and tools ring the Commons.
 const plaza=buildPlaza(api);
 await step(.48,'Setting up the training bays…');
-const engine=buildEngine(api,progress);
 const lifts=buildGarages(api);
 const lecture=buildLecture(api);
 const hq=buildHQ(api);
@@ -62,35 +71,41 @@ const academy=buildAcademy(api);
 // A stair and a glass elevator at each classroom building.
 const stairs=buildStairs(api,academy);
 // Raised walking surfaces: the bridge ramps and the classroom stairs.
-function surfaceAt(x,z){const a=approach.surface(x,z);return a!==null?a:stairs.surface(x,z)}
+function surfaceAt(x,z){const a=approach.surface(x,z);if(a!==null)return a;for(const g of [strip,trail]){const b=g.surface(x,z);if(b!==null)return b}return stairs.surface(x,z)}
 let level=0,ride=null;
+const propSets=[],shades=()=>propSets.flatMap(s=>s.shades||[]);
 const terrace=buildPavilion(api),poolTime={value:0};
 await step(.65,'Finishing the circuit…');
 const plant=buildLandscape(api)||{};
-const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);
-api.car(paceCar,0,0,0,0,2,0xae1123);api.shadow(paceCar,0,0,3.5,6.35,.85,.015);paceCar.visible=false;
+// The lap is ridden from a driver's eye height. This marks the place on the track; no car is shown.
+const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);paceCar.visible=false;
 // Separate halls are culled independently, including their distant small hardware.
 for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
 const workLight={value:0};
-const mapsReady=Promise.all([shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
-lightWater(terrace,poolTime);
+api.redraw=()=>{changed=true};
+const mapsReady=Promise.all([typeof createImageBitmap==='function'&&typeof fetch==='function'?Promise.all([loadBounce(()=>{changed=true}),loadMirrors(T,()=>{changed=true})]).catch(()=>{}):null,api.crestReady,shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
+lightWater(terrace,poolTime,api.sun);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
+// The drag strip lies west of the circuit, reached from the boulevard and the west parking field.
+const strip=buildStrip(api,plant);
+// The 4x4 ground lies south-east, past the east parking field.
+const trail=buildTrail(api);
 // Roofs, outer walls and wayfinding signs of the classroom buildings.
 const facades=buildFacades(api,academy,{plant,stairs,approach});
+blockWalls(api,()=>{changed=true});
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
-const compact=!requestFull&&(coarse||performance.now()-bootTime>2700);
-let prepareBatches=null;
+// Phones and slow starters get the same light as everyone. Only ?graphics=light asks for less; a device that
+// cannot keep up is found out by how fast it draws (pace, below), and first gives up sharpness, not shadows.
+const compact=requestLight;
+let prepareBatches=null,finish=requestLight?null:finisher(T,renderer,{small:coarse});
+if(finish)realLamps(scene);realGlass(scene);keepColours(T,scene);if(finish)api.toLight?.(asLight);
 function lightGraphics(){
  if(prepareBatches)return;
  prepareBatches=cameraBatches(scene,camera);
- renderer.shadowMap.enabled=false;
- if(performance.now()-bootTime>2700){pixelBudget=650000;size()}
- scene.environment=null;approach.softShadows.visible=true;
- const fill=new T.HemisphereLight(0xd4e3ff,0xffe2c6,1.12);
- scene.add(fill);sunlight.intensity=1.58;if(performance.now()-bootTime>2700)playing=false;
+ renderer.shadowMap.enabled=false;finish=null;api.toLight?.(null);pixelBudget=650000;size();playing=false;approach.softShadows.visible=true;
 }
 if(compact)lightGraphics();
 // A restored WebGL context has no usable frame. Redraw the existing scene
@@ -222,7 +237,7 @@ function stepOut(){
 }
 function enter(m){
  level=0;ride=null;target=null;threshold=null;$('door').hidden=true;
- cockpit=null;parked=null;
+ cockpit=null;parked=null;eyes=0;
  workLight.value=0;inspection=null;
  dir.close();clearInputs();hideHint();mode=m;
  $('stick').hidden=m!=='walk';$('walk').hidden=m==='walk';
@@ -259,7 +274,7 @@ function pool(){go(.45,14.3,-3.101,.025)}
 function stage(){go(0,28.5,0,-.063)}
 const levelNames=['Headquarters',subjects[0],'Executive offices','Helipad'];
 function toFloor(i){
- const [x,z,a,t]=[null,[4.8,-43.06,-2.29,-.09],[-12.1,-42.32,-2.475,-.12],[2.55,-32.55,-.64,.013]][i];
+ const [x,z,a,t]=[null,[4.8,-43.06,-2.29,-.09],[-12.1,-42.32,-2.475,-.12],[2.55,-32.55,3.286,-.13]][i];
  enter('walk');level=i;
  spawn.set(x,height(x,z),z);yaw=a;pitch=t
 }
@@ -271,7 +286,6 @@ function toClass(i,room=0){
 }
 function groundFloor(){level>3?toGarage(level-3):front()}
 function toGarage(i){if(i===2)return go(11.68,25.12,pi,.133);let a=i*pi/2;go(-Math.sin(a)*25,-Math.cos(a)*25,-a,.133)}
-function v8(){go(3.18,-9.02,0,-.247)}
 function bridge(){go(...approach.bridge)}
 function bridgeView(){go(...approach.bridgeView)}
 // The elevator carries the visitor in its cab. Looking around stays free during the ride.
@@ -283,10 +297,14 @@ function rideElevator(i,up){
 }
 function stairsView(){const [x,z]=stairs.foot(2);go(x+14.1,z-8.7,-2.3,.22)}
 // On a tall phone screen, turn to bring one lettered wall and the tower into view together.
+function toStrip(){go(...strip.view)}
+function toFinish(){go(...strip.finish)}
+function toTrail(){go(...trail.view)}
+function toRocks(){go(...trail.rocks)}
 function entrance(){const [x,z,a,t]=approach.entrance;go(x,z,camera.aspect<1?-.36:a,t)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.5;elevation=.74;zoom=1.8}
-function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='chase';paceCar.visible=true}
+function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='driver'}
 function adjustDoor(){
  if(mode!=='walk'||!threshold||level)return;
  const door=threshold.door;
@@ -317,12 +335,6 @@ function location(){
    setAction(levelNames[next],()=>toFloor(next));return
  }
  let x=spawn.x,z=spawn.z,r=Math.hypot(x,z),g=Math.abs(z)>Math.abs(x)?(z<0?0:2):(x<0?1:3),axis=Math.max(Math.abs(x),Math.abs(z)),cross=Math.min(Math.abs(x),Math.abs(z));
- if(engine.distance(x,z)<2.28){
-   target=parked=null;$('walk').hidden=true;place('The Commons','V8 exhibit');
-   if(engine.failed)setAction('Reload engine',()=>{engine.ensure();changed=true});
-   else setAction('Rotate engine',engine.turn);
-   return
- }
  if(ride){target=parked=null;$('walk').hidden=true;place(subjects[ride.i],'Elevator');setAction('',null);return}
  const lift=stairs.call(x,z,spawn.y-1.64),step=stairs.surface(x,z)!==null?stairs.on(x,z):null;
  if(lift||step){
@@ -340,6 +352,18 @@ function location(){
  if(road){
    target=parked=null;$('walk').hidden=true;place('Champion University',road);
    if(z>150)setAction('Bridge over the race track',bridge);else setAction('Main entrance',entrance);
+   return
+ }
+ const run=strip.name(x,z);
+ if(run){
+   target=parked=null;$('walk').hidden=true;place('Champion University',run);
+   if(z>300)setAction('Finish line',toFinish);else setAction('Start line',toStrip);
+   return
+ }
+ const rough=trail.name(x,z);
+ if(rough){
+   target=parked=null;$('walk').hidden=true;place('Champion University',rough);
+   if(spawn.y>7)setAction('Rock garden',toRocks);else setAction('Top of the hill',toTrail);
    return
  }
  if(Math.abs(x-27)<14&&z>74&&z<88){
@@ -363,10 +387,12 @@ function location(){
  if(nearest){
    let n=nearest.number,up=!!nearest.up;
    place(garageNames[g],'Bay '+String(n).padStart(2,'0'));
-   setAction((up?'Lower':'Raise')+' lift '+String(n).padStart(2,'0'),()=>{nearest.up=!nearest.up;changed=true});
+   // A bay without a lift offers the way to the next one.
+   if(nearest.fitted===false)setAction('Bay '+String(n%lifts.length+1).padStart(2,'0'),()=>toBay(n%lifts.length+1));
+   else setAction((up?'Lower':'Raise')+' lift '+String(n).padStart(2,'0'),()=>{nearest.up=!nearest.up;changed=true});
  }else if(r<9.85){
    place('Champion University','The Commons');
-   setAction(playing?'Pause turntable':'Spin turntable',()=>{playing=!playing;changed=true});
+   if(exhibits.some(e=>e.hero))setAction(playing?'Pause turntable':'Spin turntable',()=>{playing=!playing;changed=true});else setAction('',null);
  }else if(Math.hypot(x+13.29,z-3.47)<3.9){place('The Commons','Pit Lane Coffee');setAction('',null)
  }else if(Math.hypot(x-12.84,z+3.5)<3.5){place('The Commons','Billiards');setAction('',null)
  }else if(z< -12&&z> -31.8&&Math.abs(x)<11){
@@ -380,7 +406,7 @@ function location(){
    place(room?'Garage '+'ABCD'[g]+' · '+garageNames[g]:'Garage '+ 'ABCD'[g],room||garageNames[g]);
    if(room)setAction('Visit the shop',()=>toBay([2,7,12,13][g]));
    else if(g&&axis<31.2)setAction(subjects[g]+' · upstairs',()=>toClass(g));
-   else setAction('Visit a lift',()=>toBay([2,7,12,13][g]))
+   else setAction('Visit the shop',()=>toRoom('shop'))
  }else if(axis>54){
    place('Champion University','Champion Circuit');setAction('Ride a lap',drive)
  }else{
@@ -390,12 +416,18 @@ function location(){
    else {place('Champion University',r<=17.4?'The Commons':'Gallery walk');setAction('',null)}
  }
 }
-let reduceNextDraw=false;
+let reduceNextDraw=false,again=false;
+// One frame: straight to the screen on the lean renderer, through the finishing steps (light-finish.js) on all others.
+function draw(){
+ if(finish&&finish.draw(scene,camera,balance)!==false)return;
+ if(finish){finish=null;api.toLight?.(null)}
+ renderer.render(scene,camera)
+}
 function project(){
  if(reduceNextDraw){reduceNextDraw=false;recoverGraphics(false)}
  const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61),near=mode==='aerial'?3:.095;
  if(fov!==camera.fov||near!==camera.near){camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()}
- scene.fog.density=mode==='aerial'?.0006:.0019;
+ scene.fog.density=mode==='aerial'?.0005:.0007;
  $('zoom').hidden=mode!=='aerial';
  if(mode==='walk'||mode==='inspect'||mode==='seat'){
    camera.position.copy(spawn);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0,'YXZ');if(mode==='walk')location()
@@ -415,7 +447,10 @@ function project(){
    place('Champion Circuit',remaining===0?'Lap complete':Math.round((1-remaining)*length)+' / '+Math.round(length)+' m');
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
- engine.update(camera.position);
+ trail.root.visible=trail.shown(camera.position);
+ if(plaza.nearBy?.(camera.position))sunlight.dirty();
+ again=nearProps(propSets,camera);
+ if(renderer.shadowMap.enabled&&sunlight.follow(camera.position,mode==='aerial'?0:Math.atan2(-camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]),mode==='aerial',shades()))again=true;
  lifts.show(camera.position);lecture.show(camera.position);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
@@ -458,8 +493,8 @@ function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
 for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
  ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
- ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Ride a lap',drive],
- ['','Pool terrace',pool],['','Stage',stage],['','V8 exhibit',v8],['','Lecture hall',()=>toLecture()],['','Bay doors',()=>go(-21,-31.23,0,.148)],['','Reception',()=>toRoom('reception')],['','Waiting room',()=>toRoom('waiting')],['','Hanging engine',()=>toRoom('lobby')],['','Ground floor classroom',()=>toRoom('lesson')],['','Service office',()=>toRoom('office2')],['','Restrooms',()=>toRoom('restroom')],
+ ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Drag strip',toStrip],['','4x4 area',toTrail],['','Ride a lap',drive],
+ ['','Pool terrace',pool],['','Stage',stage],['','Lecture hall',()=>toLecture()],['','Bay doors',()=>go(-21,-31.23,0,.148)],['','Reception',()=>toRoom('reception')],['','Waiting room',()=>toRoom('waiting')],['','Hanging engine',()=>toRoom('lobby')],['','Ground floor classroom',()=>toRoom('lesson')],['','Service office',()=>toRoom('office2')],['','Restrooms',()=>toRoom('restroom')],
  ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
  ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
@@ -507,6 +542,36 @@ function walk(dt){
  spawn.y=height(spawn.x,spawn.z);changed=true
 }
 let last=performance.now(),lastRender=0;
+// How long a frame takes while one follows another. Too long, and the picture gets a little less sharp; if that
+// is not enough the lean renderer takes over.
+let beat=0,gaps=[];
+function pace(now){
+ const gap=now-beat;if(beat&&gap<500&&!requestFull){if(gaps.push(gap)===30){
+  // The middle one of thirty: a hitch while something loads says nothing about speed.
+  const mean=gaps.sort((a,b)=>a-b)[15];gaps=[];
+  if(mean>44&&pixelBudget>620000){pixelBudget=Math.max(600000,pixelBudget*(mean>80?.5:.7));size()}
+  else if(mean>75&&!prepareBatches){lightGraphics();recoveryMaterials(api,workLight);simpleMaterials=true}
+ }}else if(gap>=500)gaps=[];
+ beat=now
+}
+// Eyes open up indoors, the way they do when someone steps in out of the sun: as far as the measured light says.
+let eyes=0;const balance=[1,1,1];
+// The rooms of the halls and the lecture hall carry their own baked light (rooms.js), so the eyes there take a set
+// opening and lamps read white. ROOM_EYES is that opening.
+const ROOM_EYES=window.ROOM_EYES||1.1;
+function inRooms(){
+ if(mode==='aerial'||mode==='lap')return false;
+ const {x,z,y}=spawn;if(lecture.near(x,z)<12.6&&y<9)return true;
+ for(let i=0;i<4;i++){const a=i*pi/2,p=x*Math.cos(a)-z*Math.sin(a),q=x*Math.sin(a)+z*Math.cos(a);if(Math.abs(p)<24&&q<-33.2&&q>-53&&y<7.3)return true}
+ return false
+}
+function adapt(dt){
+ const roomy=inRooms(),at=roomy||mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=roomy?ROOM_EYES:!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
+ // They get used to the colour of the lamps as well, half way.
+ const white=at?.white||[1,1,1];let turning=false;for(let i=0;i<3;i++){const gap=white[i]-balance[i];if(Math.abs(gap)>.002){balance[i]+=!eyes||reduced||!dt?gap:gap*Math.min(1,dt*2.6);turning=true}}if(turning)changed=true;
+ if(!eyes||reduced||!dt)eyes=want;else if(Math.abs(want-eyes)>.004)eyes+=(want-eyes)*Math.min(1,dt*2.6);else eyes=want;
+ if(renderer.toneMappingExposure!==eyes){renderer.toneMappingExposure=eyes;changed=true}
+}
 function frame(now){
  // Cap walking to avoid stepping through walls. A lift can safely travel
  // its full remaining stroke between draws on a slow graphics device.
@@ -534,23 +599,23 @@ function frame(now){
   for(const l of lifts){
    if(l.door.step(reduced?4:Math.min(.22,elapsed),mode==='walk'&&!level?spawn:null)){
      changed=true;
-     if(l.door.clearance===0||l.door.clearance>4.65)renderer.shadowMap.needsUpdate=true
+     if(l.door.clearance===0||l.door.clearance>4.65)sunlight.dirty()
    }
    const y=l.up?1.55:0,g=l.group,remainingY=y-g.position.y;
    if(remainingY===0)continue;
    if(Math.abs(remainingY)<=travel+.00001){
     g.position.y=y;
-    renderer.shadowMap.needsUpdate=true
+    sunlight.dirty()
    }else g.position.y+=Math.sign(remainingY)*travel;
    l.shade?.(g.position.y);changed=true
   }
   if(!reduced&&!compact&&!simpleMaterials&&mode==='walk'&&Math.abs(spawn.x)<14&&spawn.z>11&&spawn.z<31){
     poolTime.value=now*.001;if(now-lastRender>49)changed=true
   }
-  if(playing&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
+  if(playing&&exhibits.some(e=>e.hero)&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   // Moving pieces are drawn at 30 pictures a second at most, 15 on phones.
   if(api.animate.length&&!reduced){let moved=false;for(const f of api.animate)if(f(now*.001,dt,spawn)!==false)moved=true;if(moved&&now-lastRender>(compact?66:33))changed=true}
-  if(changed){project();renderer.render(scene,camera);lastRender=now;changed=false}
+  adapt(dt);if(changed){project();draw();pace(now);lastRender=now;changed=again}else beat=0;
  }
  requestAnimationFrame(frame)
 }
@@ -568,9 +633,13 @@ export const firstStop=$('entry').dataset?.view || 'commons';
 // A report link can ask for one exact place. entry.js passes it in data-see.
 if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
 if(/^(garage|cockpit|lobby|reception|waiting|lesson|office2|restroom|lecture)$/.test(firstStop)||$('entry').dataset?.see)await Promise.race([roomsReady,new Promise(r=>setTimeout(r,20000))]);
-if(firstStop==='v8')await Promise.race([engine.ensure(),new Promise(r=>setTimeout(r,4500))]);
-const drawStarted=performance.now();
-progress();project();renderer.render(scene,camera);changed=false;
+// Every shader is built side by side before the first draw, so the first steps do not stutter. They are built for
+// the light target of the finishing steps, not for the screen.
+if(finish&&renderer.compileAsync){
+ const target=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType});renderer.setRenderTarget(target);
+ try{const all=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);await Promise.race([all,new Promise(r=>setTimeout(r,12000))])}catch(e){}finally{renderer.setRenderTarget(null);target.dispose()}
+}
+progress();adapt(0);project();draw();changed=again;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
 // A GPU fence lets the browser keep responding to the still tour while the
@@ -588,15 +657,23 @@ if(fence){
 }
 // Keep a recoverable module even if the initial frame lost the context.
 if(context.isContextLost())$('entry').dataset.interrupted='true';
-if(!requestFull&&performance.now()-drawStarted>3500)reduceNextDraw=true;
+// The first draw is mostly the driver building its programs, which says nothing about speed. Time a second one.
+if(!requestFull&&!requestLight&&!context.isContextLost()){
+ const from=performance.now();changed=true;project();draw();const px=new Uint8Array(4),W=context.drawingBufferWidth,H=context.drawingBufferHeight;let light=0;
+ for(const [u,v] of [[.5,.5],[.2,.3],[.8,.3],[.5,.9],[.3,.7]]){context.readPixels(Math.floor(u*W),Math.floor(v*H),1,1,context.RGBA,context.UNSIGNED_BYTE,px);light+=px[0]+px[1]+px[2]}
+ // A graphics driver that cannot do the finishing steps leaves the page black. Then the picture goes straight to the screen.
+ if(finish&&light===0){finish=null;api.toLight?.(null);draw()}
+ const took=performance.now()-from;if(took>1200)reduceNextDraw=true;else if(took>160){pixelBudget*=.5;size()}
+}
 $('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
 setTimeout(hideHint,6200);
 requestAnimationFrame(frame);
+// The finished furniture, plants and trees follow the first frame, one kind at a time.
+export const furnished=typeof fetch==='function'&&typeof createImageBitmap==='function'?loadProps(api,propSets,{coarse,refresh:progress}).catch(()=>{}):null;
 
 export function openStop(key){
  switch(key){
-   case 'v8':v8();break;
    case 'headquarters':front();break;
    case 'dvi':toClass(1,2);break;
    case 'advisor':toClass(2);break;
@@ -614,6 +691,8 @@ export function openStop(key){
    case 'simulators':go(...plaza.spots[3].view);break;
    case 'stairs':stairsView();break;
    case 'bridge':bridgeView();break;
+   case 'strip':toStrip();break;
+   case 'trail':toTrail();break;
    case 'cockpit':
      if(seatAvailable(lifts[0]))go(-18.92,-34.05,-.298,.016);
      else go(2.9,3.8,-.652,-.11);
@@ -654,8 +733,9 @@ export function see(where){
 
 // Direct destinations for location links and render checks.
 export const guide={go,toRoom,toLecture,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideElevator,
- info(){changed=true;project();renderer.render(scene,camera);changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
+ info(){changed=true;project();renderer.info.autoReset=false;renderer.info.reset();draw();renderer.info.autoReset=true;changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
  ride(at){drive();lap=at;lapPaused=true;changed=true},
+ look(turn,tilt){yaw=turn;pitch=tilt;changed=true},
  // Render checks only: show or hide everything that uses one named material.
  toggle(name){scene.traverse(o=>{if(o.material?.name===name)o.visible=!o.visible});changed=true}};

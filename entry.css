@@ -2,7 +2,7 @@
 #photograph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:-2;pointer-events:none}
 #entry:before{position:absolute;inset:0;content:"";background:linear-gradient(180deg,#06111dd6 0%,transparent 21%,transparent 60%,#081723bf 89%,#081723f5 100%);z-index:-1}
 #entry .introline,#entry .introfoot{margin-inline:max(3vw,env(safe-area-inset-left),20px);display:flex;justify-content:space-between;align-items:center;gap:12px}
-#entry .introline{margin-top:var(--top)}
+#entry .introline{margin-top:var(--top);align-items:flex-start}
 #entry .introfoot{align-items:end;margin-bottom:calc(var(--bottom) + 10px)}
 #entry h1{font-size:clamp(25px,3.5vw,57px);line-height:1.14;letter-spacing:-.035em;font-weight:600;text-shadow:0 1px 16px #0006}
 #entry h1:before{content:"";display:block;width:55px;height:3px;background:#df1f36;margin-bottom:10px}
@@ -24,7 +24,6 @@
 #entry .introfoot{margin-bottom:14px}
 #load{display:none}
 #entry:not(.pending) #status:empty{display:none}
-#entry .brand{filter:drop-shadow(0px 1px 4px #0005)}
 #entry .fallback{display:flex;gap:10px;max-width:340px;align-items:center;flex-wrap:wrap}
 #entry .fallback a{font-weight:600;font-size:14px}
 #entry .fallback a:hover{text-decoration-thickness:2px}
@@ -36,7 +35,7 @@
  #entry h1{font-size:29px}
  #entry .browse button{width:40px;height:40px;min-height:40px}
  #walk3d{min-height:44px;font-size:14px}
- #entry .introline{align-items:center}
+ #entry .brand img{height:88px}
  #entry:before{background:linear-gradient(#03101dc2,transparent 25%,transparent 56%,#0c1923f2 90%)}
  #entry #photograph{object-position:50% 50%}
  #entry[data-view="campus"] #photograph{object-fit:contain}
@@ -75,4 +74,19 @@
 #entry.around.turning{cursor:grabbing}
 #entry.around .tape{touch-action:pan-x}
 #entry.around #fit{display:none}
-#lookHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:9px;padding:10px 17px 10px 14px;background:#0c1923c7;border:1px solid #ffffff30;border-radius:22px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 26px #0006}
+#lookHint{position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:9px;padding:10px 17px 10px 14px;background:#0c1923c7;border:1px solid #ffffff30;border-radius:22px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 26px #0006}
+/* The ways on from a look-around picture: arrows on the ground, name pins on what is higher or lower. */
+#ways{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;transition:opacity .25s ease;opacity:0}
+#entry.around #ways{opacity:1}
+#entry.around #ways.going{opacity:0}
+.way{position:absolute;left:0;top:0;width:0;height:0;min-width:0;min-height:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none}
+.way>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}
+.way svg{width:74px;height:44px;fill:#fff;stroke:#0c1923;stroke-width:1.1;stroke-linejoin:round;filter:drop-shadow(0 3px 5px #020a13a6);transition:transform .18s ease;overflow:visible}
+.way span{margin-top:39px;padding:5px 11px 6px;border-radius:15px;background:#0c1923d1;border:1px solid #ffffff2e;color:#fff;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;box-shadow:0 2px 10px #020a1359}
+.way.pin svg{width:44px;height:30px;stroke-width:2.4}
+.way.pin span{margin-top:-27px}
+.way:hover svg,.way:focus-visible svg{transform:translate(-50%,-50%) scale(1.14)}
+.way:hover span,.way:focus-visible span{background:#be182b;border-color:#ff89908a}
+.way:focus-visible{outline:none}.way:focus-visible span{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:700px){.way svg{width:62px;height:37px}.way span{font-size:12px;margin-top:35px;padding:4px 9px 5px}.way.pin span{margin-top:-25px}}
+@media(prefers-reduced-motion:reduce){.way svg,#ways{transition:none}}

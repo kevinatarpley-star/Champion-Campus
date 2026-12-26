@@ -1,5 +1,5 @@
 // Closed, meter-scale road course. All surfaces and signage are made locally.
-export function buildTrack({T, scene, box, cyl, mat, label, block}) {
+export function buildTrack({T, scene, box, cyl, mat, label, block, plate, tarmac=m=>m}) {
   const circuit = new T.Group();
   circuit.name = 'Champion Circuit';
   scene.add(circuit);
@@ -66,6 +66,7 @@ export function buildTrack({T, scene, box, cyl, mat, label, block}) {
       }
     }
   });
+  tarmac(road);road.name='Circuit asphalt';
   const kerb=surface(64,256,(c,w,h)=>{
     c.fillStyle='#bd202e';c.fillRect(0,0,w,h);c.fillStyle='#f2efe8';c.fillRect(0,0,w,h/2);
     for(let i=0;i<8;i++){c.fillStyle='#10182030';c.fillRect(0,i*32,w,3);c.fillStyle='#ffffff44';c.fillRect(0,i*32+3,w,2)}
@@ -126,7 +127,8 @@ export function buildTrack({T, scene, box, cyl, mat, label, block}) {
   for(let i=0;i<10;i++){
     const x=-4-i*4.36, z=95+(i%2===0?-2.6:2.6);
     box(circuit,x,.06,z,.12,.012,2.65,white);
-    for(const s of [-1,1]) box(circuit,x-.7,.06,z+s*1.26,1.5,.012,.13,white);
+    // The painted strips meet edge to edge. Where two lie in one another the paint turns black in the pictures.
+    for(const s of [-1,1]) box(circuit,x-.755,.06,z+s*1.26,1.39,.012,.13,white);
   }
   const gate=new T.Group();gate.position.set(0,0,95);gate.rotation.y=-Math.PI/2;
   circuit.add(gate);
@@ -143,10 +145,7 @@ export function buildTrack({T, scene, box, cyl, mat, label, block}) {
   box(gate,0,5.39,0,17.15,.09,1.6,red);
   for(const s of [-1,1]){
     label(gate,'CHAMPION UNIVERSITY',0,6.24,s*.77,11.9,1.06,s>0?0:Math.PI);
-    for(const side of [-1,1])for(let n=0;n<3;n++){
-      const bar=box(gate,side*(6.65+n*.45),6.24,s*.78,.25,1.15,.05,n===0?white:red);
-      bar.rotation.z=-.34;
-    }
+    for(const side of [-1,1])plate(gate,side*7.1,6.24,s*.78,1.42,s>0?0:Math.PI);
   }
   box(gate,0,4.98,0,2.88,.76,.38,rubber);
   const signal=new T.MeshBasicMaterial({color:0x62f596});

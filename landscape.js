@@ -1,21 +1,12 @@
 // Piedmont planting in spring: fresh leaf, cherry and dogwood in bloom. Geometry and foliage maps are seeded and generated once.
-export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) {
+export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop,picture,share={},wood:woods_=[],stonework,earth,woods:lumber}) {
   let seed = 403;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const tau=Math.PI*2, V=(...v)=>new T.Vector3(...v);
-  const bed=mat(0x372b23,.98), stone=mat(0x86877f,.85), nosing=mat(0xb3afa3,.78), rim=mat(0x17232a,.45,.3);
-  const bronze=mat(0xa8703f,.45,.45), wood=mat(0x976345,.8);
+  const bed=earth(), stone=stonework(0x9a978d), nosing=stonework(0xb8b4a8), rim=mat(0x17232a,.45,.3);
+  const bronze=mat(0xa8703f,.45,.45), wood=lumber(0x8d6042,'Cedar',{worn:.6});
   const planter=new T.Group();planter.name='Gardens';scene.add(planter);
-  const bark=texture(128,256,(ctx,w,h)=>{
-    ctx.fillStyle='#635444';ctx.fillRect(0,0,w,h);
-    for(let j=0;j<1500;j++){
-      let x=rnd()*w,y=rnd()*h;ctx.fillStyle=rnd()<.5?'#30271f55':'#d0b7903d';
-      ctx.fillRect(x,y,.4+2*rnd(),1+33*rnd());
-    }
-  });
-  const timber=new T.MeshStandardMaterial({map:bark,roughness:.99});
-  // A cloud of small individual leaves with a ragged silhouette. Three-dimensional
-  // sprays arrange these at differing inclinations, including overhead views.
+  // A cloud of small individual leaves with a ragged silhouette, for the belt of crowns on the ridge.
   const canopy=texture(256,256,(c,w,h)=>{
     for(let i=0;i<90;i++) {
       const a=rnd()*tau, r=Math.sqrt(rnd())*.4,
@@ -29,30 +20,14 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     }
   });
   canopy.anisotropy=1;
-  const leaf=new T.MeshStandardMaterial({map:canopy,vertexColors:true,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
-  // Clouds of petals for the flowering trees, with a little new leaf showing through.
-  function petals(light,deep,leafy){
-    const map=texture(256,256,(c,w,h)=>{
-      for(let i=0;i<96;i++){
-        const a=rnd()*tau,r=Math.sqrt(rnd())*.41,x=w*(.5+Math.cos(a)*r),y=h*(.5+Math.sin(a)*r);
-        for(let j=0;j<30;j++){
-          const t=rnd()*tau,d=Math.sqrt(rnd())*26,k=rnd()*rnd();
-          const col=rnd()<leafy?[118+44*k,172+30*k,84]:light.map((v,n)=>v+(deep[n]-v)*k);
-          c.fillStyle='rgb('+col.map(Math.round).join(',')+')';
-          c.beginPath();c.ellipse(x+Math.sin(t)*d,y+Math.cos(t)*d,1.4+rnd()*2.6,1.6+rnd()*3.4,rnd()*tau,0,tau);c.fill();
-        }
-      }
-    });
-    map.anisotropy=1;
-    return new T.MeshStandardMaterial({map,vertexColors:true,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
-  }
-  const blossom={pink:petals([255,216,228],[234,128,168],.07),white:petals([255,255,250],[228,236,214],.13)};
-  // Fallen petals lie in a loose ring under each flowering tree.
-  const litter=texture(128,128,(c,w,h)=>{
-    for(let i=0;i<620;i++){
-      const a=rnd()*tau,r=Math.pow(rnd(),.75)*.48;
-      c.fillStyle='rgba(255,255,255,'+(.3+.6*rnd()).toFixed(2)+')';
-      c.beginPath();c.ellipse(w*(.5+Math.cos(a)*r),h*(.5+Math.sin(a)*r),.7+rnd()*1.2,.5+rnd()*.9,rnd()*tau,0,tau);c.fill();
+  // Fallen petals lie in a loose ring under each flowering tree, each as large as a petal: one dot is 9 mm.
+  const litter=texture(1024,1024,(c,w,h)=>{
+    for(let i=0;i<3720;i++)rnd();   // What is planted after this keeps its place.
+    let s=90210;const own=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<13000;i++){
+      const a=own()*tau,r=Math.pow(own(),.72)*.49,v=226+Math.round(29*own());
+      c.fillStyle='rgba('+v+','+(v-6)+','+(v-4)+','+(.6+.4*own()).toFixed(2)+')';
+      c.beginPath();c.ellipse(w*(.5+Math.cos(a)*r)+9*own(),h*(.5+Math.sin(a)*r)+9*own(),.75+own()*.7,.5+own()*.45,own()*tau,0,tau);c.fill();
     }
   });
   const carpet={};
@@ -65,67 +40,16 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     if(rgb)g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
     g.setIndex(ind); g.computeVertexNormals(); return g;
   };
-  // One mesh for the branch network and one for the canopy for each growth habit.
-  function treeShape(kind,bloom) {
-    let v=[],u=[],i=[], clusters=[];
-    function stem(p,q,base,tip) {
-      const d=q.clone().sub(p).normalize(), unit=V(.13,.11,1).cross(d).normalize(), second=d.clone().cross(unit),k=v.length/3;
-      const sides=base>.12?8:base>.04?5:3;for(let j=0;j<=sides;j++){
-        const a=tau*j/sides, n=unit.clone().multiplyScalar(Math.cos(a)).addScaledVector(second,Math.sin(a));
-        v.push(...p.clone().addScaledVector(n,base).toArray(), ...q.clone().addScaledVector(n,tip).toArray());
-        u.push(j/sides,0,j/sides,1);
-        if(j){const p=k+2*j;i.push(p-2,p,p-1,p,p+1,p-1);}
-      }
-    }
-    let top=V(.12,2.4,-.09), wide=kind===0?1.1:.87;
-    stem(V(0,0,0),V(0,.55,0),.215,.151);stem(V(0,.5,0),top,.155,.117);stem(top,V(.05,5.45,.08),.12,.028);
-    for(let j=0;j<14;j++){
-      let a=j*2.39+kind,l=wide*(.87+rnd()*.92)*(1-j/25),h=j*.155;
-      let a0=top.clone().add(V(0,h,0)),a1=a0.clone().add(V(l*.45*Math.sin(a),.56+rnd()*.7,l*.45*Math.cos(a)));
-      let a2=a1.clone().add(V(l*.75*Math.sin(a),.37+rnd()*.66,l*.75*Math.cos(a)));
-      stem(a0,a1,.074-j*.003,.043);stem(a1,a2,.044,.014);
-      clusters.push(a2);
-      for(const dir of [-1,1]){
-        let a3=a1.clone().add(V(Math.sin(a+dir*.76)*l*.64,.78+rnd()*.55,Math.cos(a+dir*.76)*l*.64));
-        stem(a1,a3,.031,.007);clusters.push(a3);
-      }
-    }
-    const branches=makeGeo(v,u,null,i);
-    v=[];u=[];i=[];
-    const colors=[];
-    for(const [j,p] of clusters.entries())for(let n=0;n<3;n++){
-      const a=j*.73+tau*n/3, tilt=.05+rnd()*1.34,r=.65+rnd()*.5;
-      let right=V(Math.cos(a),0,Math.sin(a)).multiplyScalar(r);
-      let up=V(-Math.sin(a)*Math.sin(tilt),Math.cos(tilt),Math.cos(a)*Math.sin(tilt)).multiplyScalar(r);
-      let k=v.length/3;
-      const c=bloom?(.72+.28*rnd())*(.56+.44*Math.min(1,p.y/5)):(.42+.17*rnd())*(p.y/4.7)**1.9;
-      for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){
-        const q=p.clone().addScaledVector(right,x).addScaledVector(up,y);
-        v.push(...q.toArray()); u.push((x+1)/2,(y+1)/2);
-        const bright=c*(y>0?1:bloom?.84:.63);
-        if(bloom)colors.push(bright,bright,bright);else colors.push((kind?.71:.94)*bright,bright,.84*bright);
-      }
-      i.push(k,k+1,k+2,k,k+2,k+3);
-    }
-    return [branches,makeGeo(v,u,colors,i)];
-  }
-  const trees=[treeShape(0),treeShape(1)],blooms=[treeShape(0,true),treeShape(1,true)];
   const fallen=(x,y,z,s,flower)=>{mesh(planter,flat,carpet[flower],x,y+.035,z,rnd()*tau).scale.set(6.6*s,1,6.6*s)};
-  // flower is 'pink' for cherry, 'white' for dogwood, or left out for a tree in new leaf.
+  // Every tree is a modelled one (exhibits/props): cherry for 'pink', flowering dogwood for 'white', oak or
+  // ash in new leaf when flower is left out. s is about an eighth of the height in metres.
+  const inLeaf=[['oak',.93],['oak-2',.8],['ash',.88]];
   function tree(x,y,z,s,flower) {
-    const form=(flower?blooms:trees)[rnd()<.5?0:1],r=rnd()*tau;
-    mesh(planter,form[0],timber,x,y,z,r).scale.setScalar(s);
-    mesh(planter,form[1],flower?blossom[flower]:leaf,x,y,z,r).scale.setScalar(s);
-    if(flower)fallen(x,y,z,s,flower);
+    const pick=rnd(),turn=rnd()*tau,[name,k]=flower?[flower==='white'?'dogwood':'cherry',1.28]:inLeaf[Math.floor(pick*3)];
+    prop(planter,name,x,y-.04,z,turn,s*k*(.92+.16*((pick*7)%1)),Math.abs(x-10)<82&&Math.abs(z)<66?'grounds':'outer');
+    if(flower)fallen(x,y,z,s,flower)
   }
-  // A lighter tree for groves seen from a distance: a plain trunk under the same canopy.
-  const bole=new T.CylinderGeometry(.09,.2,5.3,6,1,true);bole.translate(0,2.65,0);
-  function grove(x,y,z,s,flower) {
-    const form=(flower?blooms:trees)[rnd()<.5?0:1],r=rnd()*tau;
-    mesh(planter,bole,timber,x,y,z,r).scale.setScalar(s);
-    mesh(planter,form[1],flower?blossom[flower]:leaf,x,y,z,r).scale.setScalar(s);
-    if(flower)fallen(x,y,z,s,flower);
-  }
+  const grove=tree;
   function sedgeGeometry(){
     const v=[],rgb=[],i=[];
     for(let j=0;j<22;j++){
@@ -138,7 +62,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     }
     return makeGeo(v,null,rgb,i);
   }
-  const sedge=sedgeGeometry(),blades=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});
+  const sedge=sedgeGeometry(),blades=new T.MeshStandardMaterial({vertexColors:true,side:T.DoubleSide,roughness:1});blades.name='Sedge';
   const underlight=new T.MeshBasicMaterial({color:0xffddb1});
   function garden(x,z,r,s,flower) {
     // Poured stone rim, recessed warm line and a cantilevered wood seat.
@@ -195,6 +119,9 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
       if(p[1]<0)p[1]*=.86;
       let t=Math.min(1,Math.max(0,(p[1]+160)/280));t=t*t*(3-2*t);
       p[0]*=.74+.26*t;
+      // Room for the drag strip on the west side and the 4x4 ground on the south-east side. These two
+      // numbers are metres of extra valley floor. track-strip.js needs the first, landscape-trail.js the second.
+      p[0]+=(c<0?-66:80*t)*Math.pow(Math.abs(c),.25);
       if(j)run+=Math.hypot(p[0]-raw[j-1][0],p[1]-raw[j-1][1]);
       p.push(run,40*t);raw.push(p)
     }
@@ -215,41 +142,48 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     const a=tau*j/RIM;
     for(const [k,h,c] of [[1,-.36,.8],[1.129,1.5,.75],[1.348,1.6*(14+elevation(a)),.95],[1.606,1.6*(18+elevation(2*a+1.3)),1.2],[1.78,1,.82]]){
       const x=ridge[j][2]+k*ridge[j][0],z=MID+k*ridge[j][1],open=pass(x,z);
-      const f=.86+.14*Math.sin(j*.43+k*5.1)+.08*Math.sin(j*.11)+(c>1?.06:0);
+      // Dark under the crowns, light on the open banks where the road cuts through.
+      const f=(.86+.14*Math.sin(j*.43+k*5.1)+.08*Math.sin(j*.11)+(c>1?.06:0))*(k>1.05&&k<1.7?1-.45*open:1);
       pv.push(x,-.36+(h+.36)*open,z);pc.push(f,f,f*.96);pu.push(j*ridge.perimeter/RIM/70,(k-1)*2.9);
     }
     if(j>0)for(let k=0;k<4;k++){
       const n=j*5+k;pi.push(n-5,n,n-4,n-4,n,n+1);
     }
   }
-  // The hills are wooded. Seen from the campus they read as crowns of trees in new leaf.
-  const woods=texture(512,512,(c,w,h)=>{
-    c.fillStyle='#2f5a2c';c.fillRect(0,0,w,h);
-    for(let i=0;i<1500;i++){
-      const x=rnd()*w,y=rnd()*h,r=7+rnd()*11,v=rnd(),l=.55+.45*rnd();
-      const hue=v<.05?[244,190,206]:v<.1?[240,242,226]:v<.5?[112,168,72]:v<.8?[82,140,60]:[142,184,84];
-      for(const ox of [-w,0,w])for(const oy of [-h,0,h]){
-        if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;
-        const g=c.createRadialGradient(x+ox-r*.3,y+oy-r*.35,r*.1,x+ox,y+oy,r);
-        g.addColorStop(0,'rgb('+hue.map(n=>Math.round(n*l)).join(',')+')');g.addColorStop(.75,'rgb('+hue.map(n=>Math.round(n*l*.62)).join(',')+')');g.addColorStop(1,'rgba(24,52,26,0)');
-        c.fillStyle=g;c.beginPath();c.arc(x+ox,y+oy,r,0,tau);c.fill();
+  // The ground under the trees, a scan of a real one: moss, leaves and twigs (mats/scans/README.md).
+  const woods=picture('scans/forest_floor.jpg',1024,1024,(c,w,h)=>{c.fillStyle='#7d7a52';c.fillRect(0,0,w,h)});
+  woods.wrapS=woods.wrapT=T.RepeatWrapping;woods.repeat.set(13,13);share.woods=woods;
+  const hills=new T.MeshStandardMaterial({map:woods,color:0xb3b795,vertexColors:true,roughness:1,side:T.DoubleSide});hills.name='Wooded hills';mesh(planter,makeGeo(pv,pu,pc,pi),hills,0,0,0);
+  // The woods: a tree for every 60 square metres of hill, never two within 5 m, and none in the cut where the
+  // road leaves. Past the ridge the same wood runs on over the flat land, a tree for every 95 square metres.
+  // studio.js stands pictures of the modelled trees there (loadProps). The drawn belt below is the stand-in
+  // until they have loaded. render/pano.py plants modelled trees on the same hills.
+  {
+    let grain=77123;const own=()=>((grain=(Math.imul(grain,1664525)+1013904223)>>>0)/4294967296);
+    const kinds=[['oak',1.35,2.1],['oak',1.35,2.1],['oak-2',1.15,1.75],['oak-2',1.15,1.75],['ash',1.25,1.8],['ash',1.25,1.8],['pine',.95,1.35],['pine-2',.85,1.15]],taken=new Set();
+    const sow=(A,B,C,each,low)=>{
+      for(let n=Math.floor(B.clone().sub(A).cross(C.clone().sub(A)).length()/2/each+own());n>0;n--){
+        const a=Math.sqrt(own()),b=own(),[x,y,z]=['x','y','z'].map(k=>A[k]*(1-a)+B[k]*a*(1-b)+C[k]*a*b),cell=Math.round(x/5)+','+Math.round(z/5);
+        if(taken.has(cell)||z>MID&&pass(x,z)<low)continue;taken.add(cell);
+        const [kind,lo,hi]=own()<.012?['cherry',1.2,1.7]:kinds[Math.floor(own()*kinds.length)];woods_.push([kind,x,y-.3,z,lo+(hi-lo)*own(),own()*tau,.62+.5*own(),own()*2-1])
       }
-    }
-  });
-  woods.wrapS=woods.wrapT=T.RepeatWrapping;
-  mesh(planter,makeGeo(pv,pu,pc,pi),new T.MeshStandardMaterial({map:woods,vertexColors:true,roughness:1,side:T.DoubleSide}),0,0,0);
+    };
+    const at=i=>V(pv[3*i],pv[3*i+1],pv[3*i+2]),flat=(j,k)=>V(ridge[j][2]+k*ridge[j][0],-.2,MID+k*ridge[j][1]);
+    for(let i=0;i<pi.length;i+=3)sow(at(pi[i]),at(pi[i+1]),at(pi[i+2]),60,.35);
+    for(let j=1;j<=RIM;j++)for(const [k,l] of [[1.76,2.2],[2.2,2.7]]){sow(flat(j-1,k),flat(j,k),flat(j-1,l),95,.6);sow(flat(j,k),flat(j,l),flat(j-1,l),95,.6)}
+  }
   // A single distant cutout contains an uneven forest silhouette, preserving
   // distant detail without hundreds of high-polygon tree instances.
   const forest=texture(1024,256,(c,w,h)=>{
     for(let j=0;j<72;j++){
       const x=rnd()*w,base=165+rnd()*32,top=25+rnd()*90,r=22+rnd()*37;
       c.fillStyle='#353e31';c.fillRect(x-3,base-45,6,160);
-      const shade=.5+rnd()*.48,hue=rnd()<.09?(rnd()<.5?[255,172,200]:[250,252,240]):[108,158,78];
-      for(let k=0;k<155;k++){
+      const shade=.5+rnd()*.48,hue=rnd()<.09?(rnd()<.5?[128,170,84]:[86,132,66]):[108,158,78];
+      for(let k=0;k<620;k++){
         const a=tau*rnd(),rr=Math.sqrt(rnd()),y=top+(base-top)*(.5+Math.sin(a)*rr*.5);
         let v=(hue[0]>200?.62+.38*shade:shade)*(.4+.6*(1-y/h))*(.76+rnd()*.35);
         c.fillStyle='rgb('+Math.round(v*hue[0])+','+Math.round(v*hue[1])+','+Math.round(v*hue[2])+')';
-        c.beginPath();c.arc(x+r*Math.cos(a)*rr,y,1+11*rnd(),0,tau);c.fill();
+        c.beginPath();c.ellipse(x+r*Math.cos(a)*rr,y,.8+5*rnd()*rnd(),.7+3.4*rnd()*rnd(),rnd()*3,0,tau);c.fill();
       }
     }
     // Broken understory conceals the roots where a hill falls away.
@@ -266,7 +200,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
     }
   });
   forest.anisotropy=1;
-  const treeLine=new T.MeshBasicMaterial({map:forest,alphaTest:.32,side:T.DoubleSide}),panel=new T.PlaneGeometry();
+  const treeLine=new T.MeshBasicMaterial({map:forest,alphaTest:.32,side:T.DoubleSide,name:'Tree line'}),panel=new T.PlaneGeometry();
   for(const [k,lift] of [[1.068,0],[1.174,4]]){
     const n=Math.round(k*ridge.perimeter/53),edge=outline(n);
     for(let j=0;j<n;j++){
@@ -278,7 +212,7 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow}) 
   }
   // From above, the same belt reads as a band of tree crowns.
   canopy.wrapS=canopy.wrapT=T.RepeatWrapping;
-  const crown=new T.MeshStandardMaterial({map:canopy,color:0xaad676,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});
+  const crown=new T.MeshStandardMaterial({map:canopy,color:0xaad676,alphaTest:.38,side:T.DoubleSide,roughness:1,metalness:0});crown.name='Tree crowns';
   for(const [k,y,tile,wide] of [[1.125,12.5,8.2,19],[1.25,17,9.4,26]]){
     const edge=outline(360);let pos=[],uv=[],ind=[],open=false;
     for(let j=0;j<=360;j++){

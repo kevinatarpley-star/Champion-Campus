@@ -17,7 +17,8 @@ if(!lane||!message){console.error('Usage: node render/land.cjs <lane> "<one line
 const where=place||lane.see||'';
 if(where&&wrong(where))stop(wrong(where)+' Nothing was changed. '+HELP);
 // Two lines kept with the landing: whose it is, and where Kev can stand to see it.
-const kept='\n\nLane: '+id+(where?'\nSee: '+where:'');
+// CREDIT in the environment adds lines of its own under them (who made the change).
+const kept='\n\nLane: '+id+(where?'\nSee: '+where:'')+(process.env.CREDIT?'\n'+process.env.CREDIT.trim():'');
 const who=['-c','user.name=Claude','-c','user.email=noreply@anthropic.com'];
 function git(...a){
   const r=spawnSync('git',[...who,...a],{encoding:'utf-8',env:{...process.env,GIT_EDITOR:'true'}});

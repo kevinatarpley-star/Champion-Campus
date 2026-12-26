@@ -8,7 +8,7 @@ export function buildStairs(api,academy){
  const A0=27.8,A1=29.4,B0=26.0,B1=27.6,Z0=-35.4,Z1=Z0-RUN,TOP=-33.0,DOOR=[-34.8,-33.15];
  const CAB=[26.3,-31.8];
  const navy=mat(0x0b1f3b,.36,.45),steel=mat(0x0d1116,.46,.5),chrome=mat(0xbdc6c9,.26,.78),red=mat(0x800000,.36,.3);
- const tread=mat(0xb9bcbf,.82,.08),soffit=mat(0x1a2029,.6,.3),deck=mat(0x8c9196,.85,.05);
+ const tread=api.stonework(0xb4b3ae),soffit=mat(0x1a2029,.6,.3),deck=api.stonework(0x9b9a95);
  const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm stair';
  const glass=new T.MeshStandardMaterial({color:0x9cc3d6,opacity:.2,transparent:true,roughness:.08,metalness:.3,side:T.DoubleSide,depthWrite:false});
  glass.name='Glass stair';

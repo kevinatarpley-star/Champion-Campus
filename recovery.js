@@ -5,7 +5,8 @@ export function recoveryMaterials({T,scene},workLight){
  const replacements=new Map();
  scene.traverse(o=>{
    const m=o.material;
-   if(!o.isMesh||!m?.isMeshStandardMaterial)return;
+   // Ground whose picture is mixed in its own shader (the 4x4 trail) would lose it here, so it stays as it is.
+   if(!o.isMesh||!m?.isMeshStandardMaterial||m.userData.whole)return;
    if(!replacements.has(m)){
      const light=new T.MeshBasicMaterial({
        color:m.color,map:m.map,alphaMap:m.alphaMap,alphaTest:m.alphaTest,

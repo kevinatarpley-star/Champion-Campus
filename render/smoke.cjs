@@ -38,14 +38,23 @@ function playwright(){
   if(shot)await page.screenshot({path:shot});
   // What one frame costs at each budget stop. lanes.json holds the ceilings that keep phones working.
   const budget=JSON.parse(fs.readFileSync(path.join(root,'lanes.json'),'utf-8')).budget||{},cost={};
+  // The furniture and the trees arrive after the first frame. Wait for all of them, or the numbers mean nothing.
+  const pieces=await page.evaluate(async()=>{
+    const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\w+$/.test(n)),m=await import(src),sets=await m.furnished;
+    return sets?new Set(sets.map(s=>s.o.name.replace(/ \w+$/,''))).size:0
+  });
+  if(!pieces)faults.push('no finished piece (exhibits/props) loaded');
   for(const key of Object.keys(budget)){
     cost[key]=await page.evaluate(async key=>{
       const src=performance.getEntriesByType('resource').map(r=>r.name).find(n=>/\/campus\.js\?v=\w+$/.test(n)),m=await import(src);
       m.openStop(key);await new Promise(r=>setTimeout(r,350));return m.guide.info()
     },key);
-    for(const what of ['triangles','calls','textures'])if(budget[key][what]&&cost[key][what]>budget[key][what])
+    for(const what of ['triangles','calls'])if(budget[key][what]&&cost[key][what]>budget[key][what])
       faults.push('over budget at the '+key+' stop: '+cost[key][what]+' '+what+', ceiling '+budget[key][what]+'. Use instancing, texture detail or fewer pieces in your own files.');
   }
+  // Pictures on the graphics card add up as a visitor goes round, so they are counted after every stop, from any start.
+  const pictures=Object.values(cost).at(-1)?.textures||0,most=Math.max(...Object.values(budget).map(b=>b.textures||0));
+  if(pictures>most)faults.push('over budget after all the stops: '+pictures+' textures, ceiling '+most+'. Share one picture between pieces in your own files.');
   // A report link opened in the same tab moves the visitor without loading the page again.
   const linked=await page.evaluate(async()=>{
     const label=()=>document.querySelector('#aerial span').textContent,wait=()=>new Promise(r=>setTimeout(r,500));
@@ -54,7 +63,7 @@ function playwright(){
     return up==='Return to ground'&&down==='Aerial view'&&document.getElementById('entry').hidden
   });
   if(!linked)faults.push('a report link (#see=...) did not move the visitor. entry.js reads the link and see() in campus.js opens the place.');
-  console.log('Cost of one frame (triangles / draw calls, with the ceiling): '+Object.keys(cost).map(k=>k+' '+cost[k].triangles+'/'+cost[k].calls+' ('+budget[k].triangles+'/'+budget[k].calls+')').join(', ')+'. Textures '+(Object.values(cost)[0]?.textures??'?')+'.');
+  console.log('Cost of one frame (triangles / draw calls, with the ceiling): '+Object.keys(cost).map(k=>k+' '+cost[k].triangles+'/'+cost[k].calls+' ('+budget[k].triangles+'/'+budget[k].calls+')').join(', ')+'. Textures after all the stops '+pictures+' ('+most+'). Kinds of finished pieces '+pieces+'.');
   await browser.close();server.close();
   if(faults.length){console.error('SMOKE TEST FAILED\n'+[...new Set(faults)].slice(0,20).join('\n'));process.exit(1)}
   console.log('Smoke test passed: tour pictures load and Walk in 3D drew its first frame in '+Math.round((Date.now()-started)/1000)+' s.');

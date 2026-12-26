@@ -1,0 +1,1224 @@
+{
+ "sofa": {
+  "mid": [
+   0,
+   0.35474,
+   -1e-05
+  ],
+  "half": 0.90358,
+  "size": [
+   1.807,
+   0.71,
+   0.818
+  ],
+  "triangles": 2728,
+  "parts": [
+   {
+    "v": 1825,
+    "i": 8184,
+    "wide": false,
+    "position": 0,
+    "normal": 14600,
+    "uv": 21900,
+    "index": 36500,
+    "color": "sofa-0-color.webp",
+    "bumps": "sofa-0-bumps.webp",
+    "orm": "sofa-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1797,
+     "index": 52868
+    }
+   }
+  ],
+  "author": "Kirill Sannikov",
+  "source": "https://polyhaven.com/a/sofa_02",
+  "licence": "CC0 1.0",
+  "core": 52868,
+  "far": 599
+ },
+ "lounge-chair": {
+  "mid": [
+   0,
+   0.58454,
+   0
+  ],
+  "half": 0.59516,
+  "size": [
+   1.009,
+   1.169,
+   1.19
+  ],
+  "triangles": 4600,
+  "parts": [
+   {
+    "v": 3312,
+    "i": 13800,
+    "wide": false,
+    "position": 0,
+    "normal": 26496,
+    "uv": 39744,
+    "index": 66240,
+    "color": "lounge-chair-0-color.webp",
+    "bumps": "lounge-chair-0-bumps.webp",
+    "orm": "lounge-chair-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 3036,
+     "index": 93840
+    }
+   }
+  ],
+  "author": "Kuutti Siitonen",
+  "source": "https://polyhaven.com/a/mid_century_lounge_chair",
+  "licence": "CC0 1.0",
+  "core": 93840,
+  "far": 1012
+ },
+ "armchair": {
+  "mid": [
+   0,
+   0.51143,
+   0
+  ],
+  "half": 0.51143,
+  "size": [
+   0.82,
+   1.023,
+   0.987
+  ],
+  "triangles": 4998,
+  "parts": [
+   {
+    "v": 2473,
+    "i": 9432,
+    "wide": false,
+    "position": 0,
+    "normal": 19784,
+    "uv": 29676,
+    "index": 49460,
+    "color": "armchair-0-color.webp",
+    "bumps": "armchair-0-bumps.webp",
+    "orm": "armchair-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 2073,
+     "index": 102728
+    }
+   },
+   {
+    "v": 1164,
+    "i": 5562,
+    "wide": false,
+    "position": 68324,
+    "normal": 77636,
+    "uv": 82292,
+    "index": 91604,
+    "color": "armchair-1-color.webp",
+    "bumps": "armchair-1-bumps.webp",
+    "orm": "armchair-1-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1224,
+     "index": 106876
+    }
+   }
+  ],
+  "author": "Vibrant Nordic",
+  "source": "https://polyhaven.com/a/modern_arm_chair_01",
+  "licence": "CC0 1.0",
+  "core": 102728,
+  "far": 1099
+ },
+ "ottoman": {
+  "mid": [
+   0.00016,
+   0.31216,
+   0
+  ],
+  "half": 0.44212,
+  "size": [
+   0.884,
+   0.624,
+   0.621
+  ],
+  "triangles": 2400,
+  "parts": [
+   {
+    "v": 1732,
+    "i": 7200,
+    "wide": false,
+    "position": 0,
+    "normal": 13856,
+    "uv": 20784,
+    "index": 34640,
+    "color": "ottoman-0-color.webp",
+    "bumps": "ottoman-0-bumps.webp",
+    "orm": "ottoman-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1584,
+     "index": 49040
+    }
+   }
+  ],
+  "author": "Caspian Fortune",
+  "source": "https://polyhaven.com/a/Ottoman_01",
+  "licence": "CC0 1.0",
+  "core": 49040,
+  "far": 528
+ },
+ "chair": {
+  "mid": [
+   0,
+   0.48689,
+   0
+  ],
+  "half": 0.48635,
+  "size": [
+   0.434,
+   0.973,
+   0.576
+  ],
+  "triangles": 2600,
+  "parts": [
+   {
+    "v": 1898,
+    "i": 7800,
+    "wide": false,
+    "position": 0,
+    "normal": 15184,
+    "uv": 22776,
+    "index": 37960,
+    "color": "chair-0-color.webp",
+    "bumps": "chair-0-bumps.webp",
+    "orm": "chair-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1716,
+     "index": 53560
+    }
+   }
+  ],
+  "author": "James Ray Cock",
+  "source": "https://polyhaven.com/a/dining_chair_02",
+  "licence": "CC0 1.0",
+  "core": 53560,
+  "far": 572
+ },
+ "school-chair": {
+  "mid": [
+   0,
+   0.50204,
+   0.00101
+  ],
+  "half": 0.50204,
+  "size": [
+   0.566,
+   1.004,
+   0.673
+  ],
+  "triangles": 2400,
+  "parts": [
+   {
+    "v": 1681,
+    "i": 7200,
+    "wide": false,
+    "position": 0,
+    "normal": 13448,
+    "uv": 20172,
+    "index": 33620,
+    "color": "school-chair-0-color.webp",
+    "bumps": "school-chair-0-bumps.webp",
+    "orm": "school-chair-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1584,
+     "index": 48020
+    }
+   }
+  ],
+  "author": "Ethan Place",
+  "source": "https://polyhaven.com/a/SchoolChair_01",
+  "licence": "CC0 1.0",
+  "core": 48020,
+  "far": 528
+ },
+ "coffee-table": {
+  "mid": [
+   0,
+   0.24543,
+   0
+  ],
+  "half": 0.65065,
+  "size": [
+   1.301,
+   0.491,
+   1.301
+  ],
+  "triangles": 2200,
+  "parts": [
+   {
+    "v": 2082,
+    "i": 6600,
+    "wide": false,
+    "position": 0,
+    "normal": 16656,
+    "uv": 24984,
+    "index": 41640,
+    "color": "coffee-table-0-color.webp",
+    "bumps": "coffee-table-0-bumps.webp",
+    "orm": "coffee-table-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1254,
+     "index": 54840
+    }
+   }
+  ],
+  "author": "Ulan Cabanilla",
+  "source": "https://polyhaven.com/a/coffee_table_round_01",
+  "licence": "CC0 1.0",
+  "core": 54840,
+  "far": 418
+ },
+ "side-table": {
+  "mid": [
+   0,
+   0.31874,
+   0
+  ],
+  "half": 0.38617,
+  "size": [
+   0.772,
+   0.638,
+   0.752
+  ],
+  "triangles": 8404,
+  "parts": [
+   {
+    "v": 8070,
+    "i": 25212,
+    "wide": false,
+    "position": 0,
+    "normal": 64560,
+    "uv": 96840,
+    "index": 161400,
+    "color": "side-table-0-color.webp",
+    "bumps": "side-table-0-bumps.webp",
+    "orm": "side-table-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 8928,
+     "index": 211824
+    }
+   }
+  ],
+  "author": "Ulan Cabanilla",
+  "source": "https://polyhaven.com/a/industrial_coffee_table",
+  "licence": "CC0 1.0",
+  "core": 211824,
+  "far": 2976
+ },
+ "plant-tall": {
+  "mid": [
+   -7e-05,
+   0.68182,
+   0
+  ],
+  "half": 0.66792,
+  "size": [
+   0.587,
+   1.336,
+   0.634
+  ],
+  "triangles": 8985,
+  "parts": [
+   {
+    "v": 5052,
+    "i": 12846,
+    "wide": false,
+    "position": 0,
+    "normal": 40416,
+    "uv": 60624,
+    "index": 101040,
+    "color": "plant-tall-0-color.webp",
+    "bumps": "plant-tall-0-bumps.webp",
+    "orm": "plant-tall-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 2823,
+     "index": 223932
+    }
+   },
+   {
+    "v": 3449,
+    "i": 14109,
+    "wide": false,
+    "position": 126732,
+    "normal": 154324,
+    "uv": 168120,
+    "index": 195712,
+    "color": "plant-tall-1-color.webp",
+    "bumps": "plant-tall-1-bumps.webp",
+    "orm": "plant-tall-1-orm.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 4224,
+     "index": 229580
+    }
+   }
+  ],
+  "author": "Rico Cilliers",
+  "source": "https://polyhaven.com/a/potted_plant_01",
+  "licence": "CC0 1.0",
+  "core": 223932,
+  "far": 2349
+ },
+ "plant-low": {
+  "mid": [
+   0.00012,
+   0.42036,
+   -0.00065
+  ],
+  "half": 0.41976,
+  "size": [
+   0.701,
+   0.84,
+   0.656
+  ],
+  "triangles": 7668,
+  "parts": [
+   {
+    "v": 6532,
+    "i": 20250,
+    "wide": false,
+    "position": 0,
+    "normal": 52256,
+    "uv": 78384,
+    "index": 130640,
+    "color": "plant-low-0-color.webp",
+    "bumps": "plant-low-0-bumps.webp",
+    "orm": "plant-low-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 4452,
+     "index": 192028
+    }
+   },
+   {
+    "v": 769,
+    "i": 2754,
+    "wide": false,
+    "position": 171140,
+    "normal": 177292,
+    "uv": 180368,
+    "index": 186520,
+    "color": "plant-low-1-color.webp",
+    "bumps": "plant-low-1-bumps.webp",
+    "orm": "plant-low-1-orm.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 819,
+     "index": 200932
+    }
+   }
+  ],
+  "author": "Rico Cilliers",
+  "source": "https://polyhaven.com/a/potted_plant_02",
+  "licence": "CC0 1.0",
+  "core": 192028,
+  "far": 1757
+ },
+ "plant-small": {
+  "mid": [
+   9e-05,
+   0.13367,
+   -1e-05
+  ],
+  "half": 0.13353,
+  "size": [
+   0.167,
+   0.267,
+   0.184
+  ],
+  "triangles": 3000,
+  "parts": [
+   {
+    "v": 2149,
+    "i": 9000,
+    "wide": false,
+    "position": 0,
+    "normal": 17192,
+    "uv": 25788,
+    "index": 42980,
+    "color": "plant-small-0-color.webp",
+    "bumps": "plant-small-0-bumps.webp",
+    "orm": "plant-small-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 1977,
+     "index": 60980
+    }
+   }
+  ],
+  "author": "James Ray Cock",
+  "source": "https://polyhaven.com/a/potted_plant_04",
+  "licence": "CC0 1.0",
+  "core": 60980,
+  "far": 659
+ },
+ "cabinet": {
+  "mid": [
+   0,
+   0.34007,
+   0
+  ],
+  "half": 1.22,
+  "size": [
+   2.44,
+   0.68,
+   0.52
+  ],
+  "triangles": 8917,
+  "parts": [
+   {
+    "v": 13999,
+    "i": 19308,
+    "wide": false,
+    "position": 0,
+    "normal": 111992,
+    "uv": 167988,
+    "index": 279980,
+    "color": "cabinet-0-color.webp",
+    "bumps": "cabinet-0-bumps.webp",
+    "orm": "cabinet-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 3504,
+     "index": 406444
+    }
+   },
+   {
+    "v": 3648,
+    "i": 7443,
+    "wide": false,
+    "position": 318596,
+    "normal": 347780,
+    "uv": 362372,
+    "index": 391556,
+    "color": "cabinet-1-color.webp",
+    "bumps": "cabinet-1-bumps.webp",
+    "orm": "cabinet-1-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 0,
+    "far": {
+     "i": 1377,
+     "index": 413452
+    }
+   }
+  ],
+  "author": "Patrik Pangerl",
+  "source": "https://polyhaven.com/a/modern_wooden_cabinet",
+  "licence": "CC0 1.0",
+  "core": 406444,
+  "far": 1627
+ },
+ "terrace-set": {
+  "mid": [
+   0,
+   0.42877,
+   0.00023
+  ],
+  "half": 0.85811,
+  "size": [
+   0.742,
+   0.858,
+   1.716
+  ],
+  "triangles": 5339,
+  "parts": [
+   {
+    "v": 6098,
+    "i": 11907,
+    "wide": false,
+    "position": 0,
+    "normal": 48784,
+    "uv": 73176,
+    "index": 121960,
+    "color": "terrace-set-0-color.webp",
+    "bumps": "terrace-set-0-bumps.webp",
+    "orm": "terrace-set-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 4806,
+     "index": 199496
+    }
+   },
+   {
+    "v": 2275,
+    "i": 4110,
+    "wide": false,
+    "position": 145776,
+    "normal": 163976,
+    "uv": 173076,
+    "index": 191276,
+    "color": "terrace-set-1-color.webp",
+    "bumps": "terrace-set-1-bumps.webp",
+    "orm": "terrace-set-1-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 756,
+     "index": 209108
+    }
+   }
+  ],
+  "author": "James Ray Cock",
+  "source": "https://polyhaven.com/a/outdoor_table_chair_set_01",
+  "licence": "CC0 1.0",
+  "core": 199496,
+  "far": 1854
+ },
+ "planter": {
+  "mid": [
+   -8e-05,
+   0.22653,
+   -9e-05
+  ],
+  "half": 0.62571,
+  "size": [
+   1.251,
+   0.452,
+   0.467
+  ],
+  "triangles": 2352,
+  "parts": [
+   {
+    "v": 2570,
+    "i": 7056,
+    "wide": false,
+    "position": 0,
+    "normal": 20560,
+    "uv": 30840,
+    "index": 51400,
+    "color": "planter-0-color.webp",
+    "bumps": "planter-0-bumps.webp",
+    "orm": "planter-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 1548,
+     "index": 65512
+    }
+   }
+  ],
+  "author": "James Ray Cock",
+  "source": "https://polyhaven.com/a/planter_box_02",
+  "licence": "CC0 1.0",
+  "core": 65512,
+  "far": 516
+ },
+ "books": {
+  "mid": [
+   0,
+   0.11871,
+   -0.00057
+  ],
+  "half": 0.27565,
+  "size": [
+   0.551,
+   0.237,
+   0.162
+  ],
+  "triangles": 4242,
+  "parts": [
+   {
+    "v": 974,
+    "i": 1962,
+    "wide": false,
+    "position": 0,
+    "normal": 7792,
+    "uv": 11688,
+    "index": 19480,
+    "color": "books-0-color.webp",
+    "bumps": "books-0-bumps.webp",
+    "orm": "books-0-orm.webp",
+    "both": true,
+    "rough": 1,
+    "metal": 1,
+    "far": {
+     "i": 774,
+     "index": 153592
+    }
+   },
+   {
+    "v": 5433,
+    "i": 10764,
+    "wide": false,
+    "position": 23404,
+    "normal": 66868,
+    "uv": 88600,
+    "index": 132064,
+    "color": "books-1-color.webp",
+    "bumps": "books-1-bumps.webp",
+    "both": true,
+    "rough": 0.2980392156862745,
+    "metal": 0,
+    "far": {
+     "i": 2217,
+     "index": 155140
+    }
+   }
+  ],
+  "author": "John Malcolm",
+  "source": "https://polyhaven.com/a/book_encyclopedia_set_01",
+  "licence": "CC0 1.0",
+  "core": 153592,
+  "far": 997
+ },
+ "oak": {
+  "mid": [
+   -0.56142,
+   4.5,
+   0.21958
+  ],
+  "half": 4.5,
+  "size": [
+   7.472,
+   9,
+   7.911
+  ],
+  "triangles": 16046,
+  "parts": [
+   {
+    "v": 2780,
+    "i": 9498,
+    "wide": false,
+    "position": 0,
+    "normal": 22240,
+    "uv": 33360,
+    "index": 55600,
+    "color": "oak-0-color.webp",
+    "bumps": "oak-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 1188,
+     "index": 667076
+    }
+   },
+   {
+    "v": 25760,
+    "i": 38640,
+    "wide": false,
+    "position": 74596,
+    "normal": 280676,
+    "uv": 383716,
+    "index": 589796,
+    "color": "oak-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 667076,
+  "far": 4692
+ },
+ "oak-2": {
+  "mid": [
+   0.02889,
+   5.5,
+   -0.13376
+  ],
+  "half": 5.5,
+  "size": [
+   9.013,
+   11,
+   9.03
+  ],
+  "triangles": 14926,
+  "parts": [
+   {
+    "v": 2780,
+    "i": 9498,
+    "wide": false,
+    "position": 0,
+    "normal": 22240,
+    "uv": 33360,
+    "index": 55600,
+    "color": "oak-2-0-color.webp",
+    "bumps": "oak-2-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 1320,
+     "index": 615556
+    }
+   },
+   {
+    "v": 23520,
+    "i": 35280,
+    "wide": false,
+    "position": 74596,
+    "normal": 262756,
+    "uv": 356836,
+    "index": 544996,
+    "color": "oak-2-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 615556,
+  "far": 4360
+ },
+ "ash": {
+  "mid": [
+   -0.44101,
+   5,
+   0.2168
+  ],
+  "half": 5,
+  "size": [
+   9.336,
+   10,
+   8.319
+  ],
+  "triangles": 20000,
+  "parts": [
+   {
+    "v": 6639,
+    "i": 27360,
+    "wide": false,
+    "position": 0,
+    "normal": 53112,
+    "uv": 79668,
+    "index": 132780,
+    "color": "ash-0-color.webp",
+    "bumps": "ash-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 3699,
+     "index": 687980
+    }
+   },
+   {
+    "v": 21760,
+    "i": 32640,
+    "wide": false,
+    "position": 187500,
+    "normal": 361580,
+    "uv": 448620,
+    "index": 622700,
+    "color": "ash-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 687980,
+  "far": 4861
+ },
+ "pine": {
+  "mid": [
+   -0.0609,
+   7,
+   -0.38349
+  ],
+  "half": 7,
+  "size": [
+   8.196,
+   14,
+   8.605
+  ],
+  "triangles": 19872,
+  "parts": [
+   {
+    "v": 6431,
+    "i": 30096,
+    "wide": false,
+    "position": 0,
+    "normal": 51448,
+    "uv": 77172,
+    "index": 128620,
+    "color": "pine-0-color.webp",
+    "bumps": "pine-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 3939,
+     "index": 641452
+    }
+   },
+   {
+    "v": 19680,
+    "i": 29520,
+    "wide": false,
+    "position": 188812,
+    "normal": 346252,
+    "uv": 424972,
+    "index": 582412,
+    "color": "pine-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 641452,
+  "far": 4593
+ },
+ "pine-2": {
+  "mid": [
+   0.01226,
+   9,
+   0.49383
+  ],
+  "half": 9,
+  "size": [
+   11.555,
+   18,
+   11.022
+  ],
+  "triangles": 19392,
+  "parts": [
+   {
+    "v": 7817,
+    "i": 36576,
+    "wide": false,
+    "position": 0,
+    "normal": 62536,
+    "uv": 93804,
+    "index": 156340,
+    "color": "pine-2-0-color.webp",
+    "bumps": "pine-2-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 4773,
+     "index": 560692
+    }
+   },
+   {
+    "v": 14400,
+    "i": 21600,
+    "wide": false,
+    "position": 229492,
+    "normal": 344692,
+    "uv": 402292,
+    "index": 517492,
+    "color": "pine-2-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 560692,
+  "far": 3991
+ },
+ "cherry": {
+  "mid": [
+   0.07272,
+   2.7,
+   0.15685
+  ],
+  "half": 3.40468,
+  "size": [
+   6.809,
+   5.4,
+   6.193
+  ],
+  "triangles": 15740,
+  "parts": [
+   {
+    "v": 6200,
+    "i": 24180,
+    "wide": false,
+    "position": 0,
+    "normal": 49600,
+    "uv": 74400,
+    "index": 124000,
+    "color": "cherry-0-color.webp",
+    "bumps": "cherry-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 2931,
+     "index": 525640
+    }
+   },
+   {
+    "v": 15360,
+    "i": 23040,
+    "wide": false,
+    "position": 172360,
+    "normal": 295240,
+    "uv": 356680,
+    "index": 479560,
+    "color": "cherry-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    },
+    "tint": 16771810
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 525640,
+  "far": 3537
+ },
+ "bush": {
+  "mid": [
+   0.07365,
+   0.74869,
+   0.01492
+  ],
+  "half": 0.90728,
+  "size": [
+   1.683,
+   1.503,
+   1.815
+  ],
+  "triangles": 2852,
+  "parts": [
+   {
+    "v": 813,
+    "i": 2556,
+    "wide": false,
+    "position": 0,
+    "normal": 6504,
+    "uv": 9756,
+    "index": 16260,
+    "color": "bush-0-color.webp",
+    "bumps": "bush-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 348,
+     "index": 113372
+    }
+   },
+   {
+    "v": 4000,
+    "i": 6000,
+    "wide": false,
+    "position": 21372,
+    "normal": 53372,
+    "uv": 69372,
+    "index": 101372,
+    "color": "bush-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 113372,
+  "far": 784
+ },
+ "bush-rich": {
+  "mid": [
+   -0.0528,
+   0.59435,
+   0.17311
+  ],
+  "half": 0.91721,
+  "size": [
+   1.62,
+   1.811,
+   1.834
+  ],
+  "triangles": 13872,
+  "parts": [
+   {
+    "v": 6331,
+    "i": 26640,
+    "wide": false,
+    "position": 0,
+    "normal": 50648,
+    "uv": 75972,
+    "index": 126620,
+    "color": "bush-0-color.webp",
+    "bumps": "bush-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 3591,
+     "index": 409532
+    }
+   },
+   {
+    "v": 9984,
+    "i": 14976,
+    "wide": false,
+    "position": 179900,
+    "normal": 259772,
+    "uv": 299708,
+    "index": 379580,
+    "color": "bush-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    }
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 409532,
+  "far": 2861
+ },
+ "dogwood": {
+  "mid": [
+   0.07272,
+   2.7,
+   0.15685
+  ],
+  "half": 3.40468,
+  "size": [
+   6.809,
+   5.4,
+   6.193
+  ],
+  "triangles": 15740,
+  "parts": [
+   {
+    "v": 6200,
+    "i": 24180,
+    "wide": false,
+    "position": 0,
+    "normal": 49600,
+    "uv": 74400,
+    "index": 124000,
+    "color": "cherry-0-color.webp",
+    "bumps": "cherry-0-bumps.webp",
+    "rough": 0.95,
+    "metal": 0,
+    "far": {
+     "i": 2931,
+     "index": 525640
+    }
+   },
+   {
+    "v": 15360,
+    "i": 23040,
+    "wide": false,
+    "position": 172360,
+    "normal": 295240,
+    "uv": 356680,
+    "index": 479560,
+    "color": "dogwood-1-color.webp",
+    "cut": 0.5,
+    "both": true,
+    "rough": 0.75,
+    "metal": 0,
+    "far": {
+     "leaf": 3,
+     "grow": 1.62
+    },
+    "tint": 16775916
+   }
+  ],
+  "source": "https://github.com/dgreenheck/ez-tree (shape made with ez-tree 1.1.0)",
+  "author": "Daniel Greenheck",
+  "licence": "MIT",
+  "core": 525640,
+  "far": 3537,
+  "bin": "cherry.bin"
+ }
+}

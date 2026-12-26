@@ -1,0 +1,80 @@
+{
+ "picture": "cards.webp",
+ "cols": 8,
+ "rows": 3,
+ "kinds": {
+  "oak": {
+   "high": 9.0,
+   "span": 9.27,
+   "top": 8.852,
+   "cells": [
+    0,
+    1,
+    2
+   ]
+  },
+  "oak-2": {
+   "high": 11.0,
+   "span": 11.33,
+   "top": 9.576,
+   "cells": [
+    3,
+    4,
+    5
+   ]
+  },
+  "ash": {
+   "high": 10.0,
+   "span": 10.524,
+   "top": 10.524,
+   "cells": [
+    6,
+    7,
+    8
+   ]
+  },
+  "pine": {
+   "high": 14.0,
+   "span": 14.42,
+   "top": 9.654,
+   "cells": [
+    9,
+    10,
+    11
+   ]
+  },
+  "pine-2": {
+   "high": 18.0,
+   "span": 18.54,
+   "top": 12.37,
+   "cells": [
+    12,
+    13,
+    14
+   ]
+  },
+  "cherry": {
+   "high": 5.4,
+   "span": 7.163,
+   "top": 7.163,
+   "cells": [
+    15,
+    16,
+    17
+   ]
+  },
+  "dogwood": {
+   "high": 5.4,
+   "span": 7.163,
+   "top": 7.163,
+   "cells": [
+    18,
+    19,
+    20
+   ]
+  }
+ },
+ "author": "Daniel Greenheck (tree shapes)",
+ "source": "Pictures of the trees in this folder, taken by exhibits/props/tools/cards.py",
+ "licence": "MIT"
+}

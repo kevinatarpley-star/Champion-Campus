@@ -16,6 +16,8 @@ export function doorShop({T,texture,staticDoors=false}){
    for(const x of [28,340,684,996]){c.fillStyle='#9ba0a3';c.fillRect(x-10,0,20,13);c.fillRect(x-10,h-13,20,13);c.fillStyle='#61666a';c.fillRect(x-1,5,3,3);c.fillRect(x-1,h-8,3,3)}
  });
  const steel=new T.MeshStandardMaterial({map,color:0xe4e0da,roughness:.5,metalness:.05});
+ // Inside, the halls are lit by their own baked light (rooms.js) and not the walk's; a little light of their own keeps the doors white there.
+ steel.emissive=new T.Color(0xffffff);steel.emissiveMap=map;steel.emissiveIntensity=.3;
  steel.name='Overhead door';
  const glass=new T.MeshStandardMaterial({color:0x779caa,roughness:.14,opacity:.32,transparent:true,depthWrite:false,metalness:.26});
  glass.name='Overhead door glass';

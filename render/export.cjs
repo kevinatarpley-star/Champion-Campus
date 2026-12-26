@@ -1,6 +1,6 @@
 // Developer build only. Run node render/export.cjs. No WebGL or UI is involved.
 const fs=require('node:fs'), path=require('node:path');
-const {createCanvas,GlobalFonts}=require('@napi-rs/canvas');
+const {createCanvas,GlobalFonts,loadImage}=require('@napi-rs/canvas');
 const out=path.join(__dirname,'exported');
 fs.mkdirSync(out,{recursive:true});
 // Skia's bare "sans-serif" fallback can be a serif face on Linux.
@@ -18,6 +18,10 @@ function canvasElement(){
 globalThis.document={createElement:canvasElement};
 globalThis.matchMedia=()=>({matches:false});
 async function main(){
+ // Kev's own logo for every sign that carries it (stamp and plate in studio.js).
+ globalThis.crestImage=await loadImage(path.join(__dirname,'..','brand','crest.webp'));
+ // Pictures out of mats/ that stand on a texture (picture in studio.js).
+ globalThis.campusPictures={};for(const f of ['circuit.webp','scans/clay.webp'])if(fs.existsSync(path.join(__dirname,'..','mats',f)))globalThis.campusPictures[f]=await loadImage(path.join(__dirname,'..','mats',f));
  const [{studio},{environment},{createCarFactory},{buildCommons},{hangout},{buildGarages},{buildTrack},{buildLandscape}]=await Promise.all(
  ['studio','atmosphere','cars','commons','hangout','garages','track','landscape'].map(n=>import('../'+n+'.js')));
  const renderer={capabilities:{getMaxAnisotropy:()=>8}},api=studio(renderer),{scene,T}=api;
@@ -36,18 +40,27 @@ async function main(){
  (await import('../pavilion.js')).buildPavilion(api);
  const plant=buildLandscape(api)||{};
  (await import('../approach.js')).buildApproach(api,plant);
+ (await import('../track-strip.js')).buildStrip(api,plant);
+ const trail=(await import('../landscape-trail.js')).buildTrail(api);
+ // The ground of the 4x4 area ('4x4 earth') is mixed in the walk's own shader. Its pictures go out by themselves:
+ // trail-where.png says what lies where (red clay, green sand, blue wet), trail-shade.png is the shade on it. Both
+ // cover x 213 to 287 and z 207 to 379, north at the top. trail-clay.png and trail-sand.png repeat every 3.4 and 3 m.
+ for(const [name,t] of Object.entries(trail.pictures))fs.writeFileSync(path.join(out,'trail-'+name+'.png'),t.image.toBuffer('image/png'));
  (await import('../facades.js')).buildFacades(api,academy);
  // Match the precise starting pose in campus.js drive() before any time step.
  const lap=.965,length=curve.getLength(),f=curve.getTangentAt(lap);
  const pace=new T.Group();scene.add(pace);pace.position.copy(curve.getPointAt(lap));
  pace.rotation.y=Math.atan2(f.x,f.z);
- const racer=api.car(pace,0,0,0,0,2,0xae1123);
- racer.name='Pace car '+racer.name;
  const eye=curve.getPointAt((lap+1-7.75/length)%1),aim=curve.getPointAt((lap+6.6/length)%1);
  eye.y+=3.07;aim.y+=.88;
  console.log('Race start, Three.js coordinates',{position:pace.position.toArray(),eye:eye.toArray(),aim:aim.toArray(),forward:f.toArray()});
  scene.updateMatrixWorld(true);
  console.log('Built',lifts.length,'bays and',cars.size,'cars');
+ // Finished pieces and trees are not in the scene file: render/pano.py stands them up itself, from
+ // exhibits/props, at the places written here.
+ const list=api.placed.map(({name,zone,g})=>({name,zone,at:g.matrixWorld.toArray()}));
+ fs.writeFileSync(path.join(out,'props.json'),JSON.stringify({props:list,trees:[]}));
+ console.log('Pieces',list.length,'trees in the woods of the walk',api.wood.length);
  // These stone surfaces share a browser material with the gallery plinths.
  // Split the lounge and treads for the offline renderer. Only give them a
  // fallback planar UV if the original material does not already have a map.

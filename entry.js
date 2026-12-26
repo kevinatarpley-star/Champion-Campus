@@ -1,28 +1,73 @@
 // The pre-rendered stops use the same models as the interactive walkthrough.
 // Look-around views are listed in around.js.
-import {around} from './around.js?v=e5b88fc4';
+import {around,places,ways,spots} from './around.js?v=3d08be5a';
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
-const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['headquarters','Headquarters'],['garage','Training garage'],['lobby','Hanging engine'],['reception','Reception'],['waiting','Waiting room'],['lecture','Lecture hall'],['lesson','Ground floor classroom'],['office2','Service office'],['restroom','Restrooms'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['v8','V8 exhibit'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['cockpit','Driver’s seat'],['gallery','Classic car gallery'],['detail','Turntable close-up'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['strip','Drag strip'],['trail','4x4 area'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['lobby','Hanging engine'],['reception','Reception'],['waiting','Waiting room'],['lesson','Ground floor classroom'],['office2','Service office'],['restroom','Restrooms'],['lecture','Lecture hall'],['gallery','Courtyard garden'],['detail','The lounge'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
-let page=0,touchStart,app,busy=false,failed=false;
+// page is the tour stop. between is a standing place that is no stop of the tour, reached by an arrow.
+let page=0,between=null,touchStart,app,busy=false,failed=false;
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let view=null,asked=0,drag=null,hintTimer=0;
 function endLook(){
  asked++;drag=null;clearTimeout(hintTimer);
  entry.classList.remove('around','turning');get('lookHint').hidden=true;get('tourKind').textContent='Rendered tour';
- if(view){view.close();view=null}
+ setWays();if(view){view.close();view=null}
 }
 async function look(key){
  endLook();
  const want=asked,spec=around[key];
  if(!spec||entry.hidden)return;
  try{
-   const {lookAround}=await import('./panorama.js?v=3da9e5c8');
-   const next=await lookAround(get('around'),spec[0],{yaw:innerWidth<innerHeight?spec[3]:spec[1],pitch:spec[2],drift:reduced?0:.03,lost:endLook});
+   const {lookAround}=await import('./panorama.js?v=57605f86');
+   const next=await lookAround(get('around'),spec[0],{yaw:innerWidth<innerHeight?spec[3]:spec[1],pitch:spec[2],drift:reduced?0:.03,lost:endLook,drawn:layWays});
    if(want!==asked||entry.hidden){next.close();return}
-   view=next;entry.classList.add('around');get('tourKind').textContent='Look-around view';
+   view=next;entry.classList.add('around');get('tourKind').textContent='Look-around view';setWays(key);
    const hint=get('lookHint');hint.hidden=false;hintTimer=setTimeout(()=>{hint.hidden=true},7000)
  }catch(e){/* The still stays in place when the look-around view cannot open. */}
+}
+// The ways on from a picture: an arrow on the ground for a place on the same level, a name pin at its true
+// spot for a place higher up or lower down. around.js lists them. The arrows move with every frame.
+const signs=[],titles={...Object.fromEntries(stops),...spots},current=()=>between||stops[page][0];
+let stepping=false;
+function setWays(key){
+ const box=get('ways');box.replaceChildren();signs.length=0;box.classList.remove('going');
+ const from=places[key];if(!view||!from)return;
+ for(const k of (ways[key]||'').split(' ')){
+   const to=places[k];if(!to||!around[k]||!titles[k])continue;
+   const dx=to[0]-from[0],dz=to[2]-from[2],far=Math.hypot(dx,dz),rise=to[1]-from[1],level=Math.abs(rise)<3;
+   const button=document.createElement('button'),name=document.createElement('span');
+   button.className=level?'way':'way pin';button.innerHTML='<svg viewBox="0 0 48 30" aria-hidden="true">'+(level?'<path d="M24 3 45 23l-6 5-15-14L9 28l-6-5z"/>':'<circle cx="24" cy="15" r="6"/>')+'</svg>';
+   name.textContent=titles[k];button.append(name);button.setAttribute('aria-label','Go to '+titles[k]);
+   button.onclick=()=>step(k);button.onpointerenter=()=>ready(k);box.append(button);
+   signs.push({button,level,far,turn:Math.atan2(dx,-dz)-from[3],tilt:level?-Math.atan(1.64/Math.min(15,Math.max(8,far*.7))):Math.atan2(rise,far)})
+ }
+ // Two arrows that point nearly the same way: the farther place lies farther out.
+ const flat=signs.filter(s=>s.level).sort((a,b)=>a.far-b.far),apart=(a,b)=>Math.abs(Math.atan2(Math.sin(a.turn-b.turn),Math.cos(a.turn-b.turn)));
+ flat.forEach((s,i)=>{for(const near of flat.slice(0,i))if(apart(s,near)<.26&&s.tilt<near.tilt+.1)s.tilt=Math.min(-.04,near.tilt+.1)});
+ view.redraw();const soon=asked;setTimeout(()=>{if(soon===asked&&view&&!navigator.connection?.saveData)(ways[key]||'').split(' ').slice(0,2).forEach(ready)},2500)
+}
+function layWays(spot){
+ const box=get('ways');box.classList.toggle('going',!spot);if(!spot)return;
+ // Nothing hides behind the title and the row of pictures at the foot of the screen.
+ const w=innerWidth,h=entry.querySelector('.lead').getBoundingClientRect().top-34;
+ for(const s of signs){
+   const at=spot(s.turn,s.tilt),on=at&&at[0]>44&&at[0]<w-44&&at[1]>40&&at[1]<h;
+   s.button.hidden=!on;if(on)s.button.style.transform='translate('+at[0].toFixed(1)+'px,'+at[1].toFixed(1)+'px)'
+ }
+}
+const fetched=new Set();
+function ready(k){if(!fetched.has(k)&&around[k]){fetched.add(k);new Image().src=around[k][0]}}
+async function step(k){
+ if(!view||stepping)return;stepping=true;
+ const mine=asked,now=view,from=places[current()],to=places[k],spec=around[k],dx=to[0]-from[0],dz=to[2]-from[2];
+ const level=Math.abs(to[1]-from[1])<3,tilt=level?-.03:Math.max(-.6,Math.min(.6,Math.atan2(to[1]-from[1],Math.hypot(dx,dz))));
+ clearTimeout(hintTimer);get('lookHint').hidden=true;get('ways').classList.add('going');now.face(Math.atan2(dx,-dz)-from[3],tilt);
+ try{
+   // On one level the visitor keeps facing the way they walk. Up or down, the place shows its best side.
+   const there=await now.step(spec[0],([turn,tip])=>level?[turn+from[3]-to[3],tip*.5-.02]:[innerWidth<innerHeight?spec[3]:spec[1],spec[2]]);
+   if(there&&mine===asked&&view===now){arrive(k);setWays(k)}
+ }catch(e){/* The picture could not be fetched: the visitor stays where they are. */if(mine===asked)setWays(current())}
+ finally{stepping=false}
 }
 const buttons=stops.map(([key,title],i)=>{
  const button=document.createElement('button'),image=new Image();
@@ -30,14 +75,20 @@ const buttons=stops.map(([key,title],i)=>{
  button.title=title;button.setAttribute('aria-label',title);button.onclick=()=>show(i);
  get('tape').append(button);return button
 });
-function show(i,still){
- page=(i+stops.length)%stops.length;
+function arrive(k){
+ const i=stops.findIndex(([key])=>key===k);if(i>=0)return mark(i);
+ between=k;get('stopName').textContent=titles[k];entry.dataset.view=k;buttons.forEach(b=>b.setAttribute('aria-pressed','false'))
+}
+function mark(i){
+ page=(i+stops.length)%stops.length;between=null;
  const [key,title]=stops[page];photo.src=source(key);photo.alt=title;get('stopName').textContent=title;
  entry.dataset.view=key;
  buttons.forEach((b,i)=>b.setAttribute('aria-pressed',String(i===page)));
  const row=get('tape'),b=buttons[page];
  row.scrollTo({left:b.offsetLeft-row.offsetLeft-(row.clientWidth-b.clientWidth)/2,behavior:'instant'});
- if(still)endLook();else look(key)
+}
+function show(i,still){
+ mark(i);if(still)endLook();else look(stops[page][0])
 }
 // A link can name one place. #garage opens that stop in the tour. #see=garage opens it in the
 // walk. #see=go:x,z,turn,tilt, #see=aerial:turn,tilt,zoom and the like open one exact spot
@@ -82,7 +133,7 @@ entry.addEventListener('pointerup',letGo);entry.addEventListener('pointercancel'
 entry.addEventListener('wheel',e=>{if(view&&!e.target.closest('#tape')){e.preventDefault();view.zoom(Math.exp(e.deltaY*.0012))}},{passive:false});
 function showGallery(){
  entry.hidden=false;get('directory').close();get('walk3d').focus({preventScroll:true});
- look(stops[page][0])
+ look(current())
 }
 addEventListener('keydown',e=>{
  if(entry.hidden)return;
@@ -120,10 +171,10 @@ async function launch(){
    if(!loaded){
      // Keep the lightweight still tour independent. Only fetch the engine and
      // model code once the visitor actually asks to walk.
-     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=0689c162','garages.js?v=fae8682e','headquarters.js?v=ad91fd52','academy.js?v=01de647b','approach.js?v=ed3c66f1','plaza.js?v=34725431','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=5816d495']){
+     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=501ab6e6','garages.js?v=3d95ecba','headquarters.js?v=7fd69fe4','academy.js?v=4800726b','approach.js?v=4a04d741','plaza.js?v=191ef9d8','stairs.js?v=9734d666','facades.js?v=2e43626e','pavilion.js?v=c8bab1dd']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=f3c3dcbc');
+     app=await import('./campus.js?v=103f3910');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;
@@ -135,7 +186,7 @@ async function launch(){
      interrupted=false;get('simLink').hidden=true;
    }
    // A link's exact spot is used once. On a first load campus.js opened it before its first frame.
-   const exact=place;place=null;delete entry.dataset.see;
+   const spot=between&&places[between],exact=place||(spot&&Math.abs(spot[1]-1.64)<.01?'go:'+[spot[0],spot[2],spot[3]].join(','):null);place=null;delete entry.dataset.see;
    if(exact)app.see(exact);
    else if(loaded||app.firstStop!==stops[page][0])app.openStop(stops[page][0]);
    entry.hidden=true;endLook();get('world').focus({preventScroll:true});status.textContent='';

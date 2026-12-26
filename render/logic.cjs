@@ -4,13 +4,19 @@ let ids=new Map(),update;
 function element(id){if(!ids.has(id))ids.set(id,{style:{},addEventListener(){},append(){},add(){},setAttribute(){},querySelector(){return element('label')},focus(){},close(){this.open=false},showModal(){this.open=true}});return ids.get(id)}
 globalThis.document={getElementById:element,createElement:(n)=>n==='canvas'?createCanvas(100,100):element(n),querySelector:element};
 globalThis.requestAnimationFrame=fn=>{if(fn.name==='frame')update=fn;else setTimeout(fn,1)};
+// Kev's own logo is the only one on the page: his picture, in every place that shows a brand, and no mark drawn beside it.
+for(const f of ['index.html','campus.html']){
+  const html=fs.readFileSync(f,'utf-8'),spots=html.split('class="brand"').length-1,crests=html.split('<div class="brand"><img src="./brand/crest.webp"').length-1;
+  if(!spots||spots!==crests||!fs.existsSync('brand/crest.webp')||!fs.existsSync('brand/logo-original.jpg')){console.error('The logo on '+f+' is not the one in brand/.');process.exit(1)}
+}
 // Look-around pictures: each one belongs to a tour stop, is a full 360 by 180 degree
 // picture with a power-of-two width, and was rendered from that stop's own eye position.
 const entrySource=fs.readFileSync('entry.js','utf-8'),aroundSource=fs.readFileSync('around.js','utf-8'),panoSource=fs.readFileSync('render/pano.py','utf-8');
 const tourStops=[...entrySource.match(/const stops=\[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m=>m[1]);
+const betweenStops=aroundSource.includes('export const spots')?Object.keys(new Function('return '+aroundSource.match(/export const spots=(\{[^;]*\});/)[1])()):[];
 const lookAround=[...aroundSource.match(/const around=\{([^}]*)\}/)[1].matchAll(/(\w+):\['([^']+)'/g)].map(m=>{
  const [,key,file]=m,b=fs.readFileSync(file);
- if(!tourStops.includes(key))throw Error('Look-around view without a tour stop: '+key);
+ if(!tourStops.includes(key)&&!betweenStops.includes(key))throw Error('Look-around view that is no tour stop and has no name in spots: '+key);
  let i=2,size;
  while(i<b.length&&!size){
    if(b[i]!==255)throw Error('Unreadable picture '+file);
@@ -23,6 +29,17 @@ const lookAround=[...aroundSource.match(/const around=\{([^}]*)\}/)[1].matchAll(
  if(!pose)throw Error('No render pose in render/pano.py for '+key);
  return [key,pose[1].split(',').map(Number),pose[2].split(',').map(Number)]
 });
+// The arrows between the pictures: every place stands and faces as its picture does, every arrow leads to a
+// picture on the tour, and a visitor can get from the overview to every picture and back.
+if(aroundSource.includes('export const places')){const read=name=>new Function('return '+aroundSource.match(new RegExp('export const '+name+'=(\\{[^;]*\\});'))[1])(),places=read('places'),ways=read('ways'),keys=lookAround.map(v=>v[0]);
+for(const [key,eye,ahead] of lookAround){
+  const p=places[key],turn=Math.atan2(ahead[0]-eye[0],-(ahead[2]-eye[2]));
+  if(!p||eye.some((v,i)=>Math.abs(v-p[i])>.002)||Math.abs(Math.atan2(Math.sin(turn-p[3]),Math.cos(turn-p[3])))>.002)throw Error('around.js: the place of '+key+' is not where render/pano.py takes its picture');
+  for(const to of (ways[key]||'').split(' '))if(!keys.includes(to)||to===key)throw Error('around.js: the way from '+key+' to '+(to||'nowhere')+' has no picture');
+}
+const reach=(from,next)=>{const seen=new Set([from]);for(const k of seen)for(const n of next(k))seen.add(n);return seen.size};
+if(reach('campus',k=>ways[k].split(' '))!==keys.length||reach('campus',k=>keys.filter(n=>ways[n].split(' ').includes(k)))!==keys.length)throw Error('around.js: some picture cannot be reached by the arrows, or has no way back');
+console.log('Arrows join all',keys.length,'look-around pictures')}
 // Report links: each lane's usual place can be opened, and the link maker, the entry page and
 // the walk agree on the words a link may carry.
 const lanesFile=JSON.parse(fs.readFileSync('lanes.json','utf-8')),seeTool=require('./see.cjs');
@@ -34,7 +51,9 @@ const code=fs.readFileSync('campus.js','utf-8').replaceAll("from './","from '../
 fs.writeFileSync('render/verify.mjs',code+`
 document.getElementById('entry').hidden=true;function assert(test,why){if(!test)throw new Error('Test failure '+why)}
 let time=performance.now();function tick(n){for(let j=0;j<n;j++)frame(time+=50)}
-assert(lifts.length===16,'16 lifts');assert(exhibits.length===5,'5 exhibits');
+assert(lifts.length===16,'16 bays');
+// Kev, 2026-12-25: a car, a lift or a tool is accurate to the real one or it is not there. Whatever does stand here is still checked in full.
+const shown=exhibits.length>0,fitted=l=>l.fitted!==false;
 // Repeat at the original orientation after a full turn. Offscreen copies must
 // return, including their original order and transforms, without rebuilding.
 const testRoom=new T.Scene(),testCam=new T.PerspectiveCamera(64,1,.1,90);
@@ -70,9 +89,9 @@ for(const {o,a,far} of carParts){
   assert(far.attributes.position===a.attributes.position,'shared positions');
   allNear+=a.index.count/3;allFar+=far.index.count/3;
 }
-assert(allCarGeometry.size>0&&allFar<allNear*.65,'distant car reduction');
+assert(!shown||allCarGeometry.size>0&&allFar<allNear*.65,'distant car reduction');
 console.log('Vehicle parts initially close',allCarGeometry.size);
-const models=Array.from({length:4},(_,style)=>api.car(new T.Group(),0,0,0,0,style));
+const models=api.car?Array.from({length:4},(_,style)=>api.car(new T.Group(),0,0,0,0,style)):[];
 function triangles(model,far){return model.children.reduce((n,o)=>n+(far?o.geometry.userData.distanceMesh:o.geometry).index.count/3,0)}
 for (const model of models) {
  const near=triangles(model,false),far=triangles(model,true);
@@ -85,13 +104,15 @@ for (const model of models) {
  }
 }
 const heroPart=carParts.find(({o})=>{for(let p=o;p;p=p.parent)if(p===hero)return true});
+if(shown){
 assert(heroPart,'hero part');
 sky();tick(1);assert(heroPart.o.geometry===heroPart.far,'aerial distance');
 commons();tick(1);assert(heroPart.o.geometry===heroPart.a,'return to detailed car');
 assert(lifts.filter(l=>l.shade).length===4,'independent car shadows');
+}
 console.log('Lifts',lifts.length,'displays',exhibits.length,'perimeter',length);
-openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.lift===lifts[0],"direct cockpit");stepOut();tick(1);assert(target.number===1,"direct exit");
-action();tick(38);openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.hero&&lifts[0].up,"no seating on raised car");stepOut();toBay(1);tick(1);action();tick(38);
+if(shown){openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.lift===lifts[0],"direct cockpit");stepOut();tick(1);assert(target.number===1,"direct exit");
+action();tick(38);openStop("cockpit");tick(1);assert(mode==="seat"&&cockpit.car.hero&&lifts[0].up,"no seating on raised car");stepOut();toBay(1);tick(1);action();tick(38)}
 function checkSeats(name){
  const from=spawn.clone(),angle=yaw,before=camera.fov,car=parked;
  assert(car&&$('walk').textContent==='Sit inside','available '+name);
@@ -113,9 +134,11 @@ for(const [i,e] of exhibits.entries()){
  go(Math.sin(a)*r,Math.cos(a)*r);tick(1);
  checkSeats('display '+i)
 }
-console.log('Five show cars, both seats and exit passed');
+console.log(exhibits.length,'show cars, both seats and exit passed');
 for(let n=1;n<=16;n++){
- toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert(!canInspect(target),'no inspection when down');if(target.occupied)checkSeats('bay '+n);else assert(!parked&&$('walk').hidden,'empty bay');action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
+ toBay(n);tick(1);assert(walkable(spawn.x,spawn.z),'bay spot '+n);assert(target?.number===n,'nearest bay '+n);assert(!canInspect(target),'no inspection when down');if(target.occupied)checkSeats('bay '+n);else assert(!parked&&$('walk').hidden,'empty bay');
+ if(!fitted(target)){assert(!/lift/i.test($('interact').textContent),'no lift control without a lift '+n);action();tick(1);assert(target?.number===n%16+1,'on to the next bay '+n);continue}
+ action();tick(2);assert($('walk').hidden,'no inspection while lifting');tick(38);assert(lifts[n-1].group.position.y===1.55,'raise '+n);
  if(lifts[n-1].occupied){
   const slab=lifts[n-1].group.parent.children.find(o=>o.userData.dynamic&&o.position.x===lifts[n-1].group.position.x&&o.children.some(c=>c.material?.opacity<.3&&c.material?.opacity>.23));
   assert(slab,'lifted car casts softer shadow '+n);
@@ -139,7 +162,7 @@ for(let n=1;n<=16;n++){
  }
  action();tick(40);assert(!lifts[n-1].group.position.y,'lower '+n)
 }
-console.log('16 destination, raise and lower checks passed');
+console.log('16 bays passed,',lifts.filter(fitted).length,'of them with a lift to raise and lower');
 // The ground floor is more than a shop: every hall holds reception, waiting, a classroom, offices and
 // restrooms, and a visitor can walk to each of them, and to the lecture hall, from the Commons.
 function reach(sx,sz,want,ok){
@@ -174,11 +197,13 @@ function reach(sx,sz,want,ok){
  console.log('Rooms in four halls and the lecture hall can be walked to')
 }
 
+if(fitted(lifts[0])){
 toBay(1);tick(1);action();frame(time+=600);assert(Math.abs(target.group.position.y-.552)<.001&&$('walk').hidden,'elapsed lift motion');
 action();frame(time+=1800);assert(target.group.position.y===0,'reverse lift on slow graphics');
 action();frame(time+=2500);assert(canInspect(target)&&!$('walk').hidden,'slow frame completes full stroke');
 action();frame(time+=2500);assert(target.group.position.y===0,'full stroke down');
 console.log('Slow frame and mid-stroke reversal checks passed');
+}
 for(let i=0;i<4;i++){
  toGarage(i);tick(1);assert(walkable(spawn.x,spawn.z),'garage '+i);let f=new T.Vector3();camera.getWorldDirection(f);
  assert(f.dot(spawn.clone().normalize())>.89,'garage look '+i)
@@ -196,7 +221,7 @@ for(const i of [1,2,3]){
  action();tick(1);assert(level===i&&walkable(spawn.x,spawn.z)&&!target&&!parked,'elevator '+i);
  assert(!walkable(0,-30)&&!walkable(-25,-41),'building limits');
  if(i<3)assert(!walkable(-8.36,-39)&&walkable(-8.36,-43),'glass and doorway');
- else assert(!walkable(-5,-40.5)&&height(-10,-41)>19.5,'helipad');
+ else assert(height(-5,-40.5)>19.5&&height(-10,-41)>19.5,'helipad');
 }
 $('walk').onclick();tick(1);assert(!level&&spawn.y===1.64,'ground floor');
 openStop('pool');tick(1);assert(!walkable(0,21.5)&&!walkable(0,26.03),'water and apron');
@@ -272,6 +297,30 @@ keys.clear();
 go(0,71,0,0);tick(1);assert(Math.abs(spawn.y-(1.64+6*42/80))<1e-9&&$('place').textContent==='Bridge ramp','height halfway up the ramp');
 assert(!walkable(0,64)&&!walkable(0,78),'no stepping off the side of the ramp');
 go(0,62,0,0);tick(1);assert(spawn.y===1.64&&walkable(0,62)&&!walkable(0,67),'no climbing the ramp wall');
+// The drag strip: the stop, the walls, the walk in from the boulevard, and hills that stay clear of it.
+openStop('strip');tick(1);
+assert(spawn.y===1.64&&walkable(spawn.x,spawn.z)&&$('place').textContent==='Drag strip'&&$('interact').textContent==='Finish line','drag strip stop '+$('place').textContent);
+assert(!walkable(-149.35,300)&&!walkable(-130.65,300)&&walkable(-140,380)&&walkable(-134,300),'drag strip walls');
+action();tick(1);assert(walkable(spawn.x,spawn.z)&&spawn.z<220&&$('interact').textContent==='Start line','finish line');
+for(const [x,z] of [[34,293],[20,293],[0,293],[-12,293],[-50,293],[-91,303],[-100,303],[-100,350],[-100,408],[-125,408],[-140,400],[-140,374]])assert(walkable(x,z),'the walk to the drag strip is open at '+x+','+z);
+{
+ let near=0,seen=0;scene.traverse(o=>{if(o.isMesh&&o.material?.name==='Wooded hills'){const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++){seen++;const x=p.getX(i),z=p.getZ(i);if(p.getY(i)>.5&&x>-158&&x<-100&&z>-112&&z<408)near++}}});
+ assert(seen&&!near,'the hills stand clear of the drag strip. landscape.js must keep the extra valley floor on the west side ('+near+')')
+}
+console.log('Drag strip: stop, walls, finish line, the walk in and the hills round it passed');
+// The 4x4 ground: the stop on the hill, a walk in from the boulevard, and the whole loop on foot.
+openStop('trail');tick(1);
+assert(spawn.y>7&&walkable(spawn.x,spawn.z)&&$('place').textContent==='4x4 area'&&$('interact').textContent==='Rock garden','4x4 stop '+$('place').textContent+' '+spawn.y.toFixed(1));
+action();tick(1);assert(walkable(spawn.x,spawn.z)&&spawn.y<6&&$('interact').textContent==='Top of the hill','rock garden');
+for(const [x,z] of [[59,293],[80,293],[103.8,293],[140,293],[183.8,305],[200,305],[212.5,305],[216,305],[221,305]])assert(walkable(x,z)||(go(x,z,0,0),walkable(x,z)),'the walk to the 4x4 area is open at '+x+','+z);
+{
+ const loop=[[-29,12],[-22,2],[-20,-14],[-20,-32],[-13,-52],[1,-69],[16,-70],[17,-48],[16,-24],[18,-4],[20,16],[14,34],[5,48],[1,62],[-10,72],[-23,66],[-27,48],[-26,30],[-29,12]];let last=null;
+ for(let i=1;i<loop.length;i++)for(let k=0;k<40;k++){const x=250+loop[i-1][0]+(loop[i][0]-loop[i-1][0])*k/40,z=293+loop[i-1][1]+(loop[i][1]-loop[i-1][1])*k/40,y=surfaceAt(x,z);assert(y!==null&&(last===null||Math.abs(y-last)<.62),'the 4x4 loop can be walked at '+x.toFixed(1)+','+z.toFixed(1));last=y}
+ let near=0;scene.traverse(o=>{if(o.isMesh&&o.material?.name==='Wooded hills'){const p=o.geometry.getAttribute('position');for(let i=0;i<p.count;i++){const x=p.getX(i),z=p.getZ(i);if(p.getY(i)>.5&&x>205&&x<283&&z>215&&z<360)near++}}});
+ assert(!near,'the hills stand clear of the 4x4 ground. landscape.js must keep the extra valley floor on the south-east side')
+}
+commons();tick(1);assert(!trail.root.visible,'the 4x4 ground is not drawn from the Commons');sky();tick(1);assert(trail.root.visible,'the 4x4 ground shows from the air');
+console.log('4x4 ground: stop, hill, rock garden, the walk in and the loop passed');
 sky();tick(1);assert(zoom===1.8&&camera.near===3&&camera.position.z>300,'overview takes in the whole campus');
 commons();tick(1);assert(camera.near===.095,'near plane restored on the ground');
 console.log('Bridge, ramps, boulevard, main entrance and wide overview passed');
@@ -309,12 +358,20 @@ for(const i of [1,2,3]){
  assert(!walkable(sx,sz)&&walkable(fx,fz)&&walkable(...academy[i].world(28.6,-34.2)),'classroom sign is solid, its face and the foot of the stairs are open '+i);
 }
 console.log('Food truck, simulators, electronics, tools, three stairs, three elevators and three classroom signs passed');
-openStop('v8');tick(1);assert(walkable(spawn.x,spawn.z)&&!walkable(3.18,-10.32)&&!parked&&!target,'V8 visitor and plinth');
-assert($('interact').textContent==='Rotate engine','V8 control');action();tick(1);assert(mode==='walk','engine rotates independently');
+// Finished pieces: each kind the campus asks for is on the list, with its files, its source and its licence.
+{const {readFileSync,existsSync,statSync}=await import('node:fs'),dir='exhibits/props/',list=existsSync(dir+'props.json')?JSON.parse(readFileSync(dir+'props.json','utf-8')):{},asked=new Set(api.placed.map(p=>p.name));
+for(const name of asked){const e=list[name];assert(e&&e.source&&e.licence&&e.author,'piece on the list with its source: '+name);
+ for(const f of [e.bin||name+'.bin',...e.parts.flatMap(q=>[q.color,q.bumps,q.orm])].filter(Boolean))assert(existsSync(dir+f)&&statSync(dir+f).size<900000,'file of '+name+': '+f)}
+assert(api.placed.every(p=>p.at&&p.at.elements.every(Number.isFinite)),'every piece has a place');console.log('Finished pieces',api.placed.length,'of',asked.size,'kinds')}
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');
-recoverGraphics();openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection');
+recoverGraphics();if(shown){openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection')}else{commons();tick(1);assert(simpleMaterials&&walkable(spawn.x,spawn.z),'low graphics')}
 for(const [key,eye,ahead] of ${JSON.stringify(lookAround)}){
- openStop(key);tick(1);const dx=ahead[0]-eye[0],dz=ahead[2]-eye[2],far=Math.hypot(dx,dz);
+ const dx=ahead[0]-eye[0],dz=ahead[2]-eye[2],far=Math.hypot(dx,dz);
+ if(${JSON.stringify(betweenStops)}.includes(key)){go(eye[0],eye[2],Math.atan2(dx,-dz));assert(walkable(eye[0],eye[2]),'a visitor can stand at '+key)}else openStop(key);
+ tick(1);
+ // The overview hangs in the air over the grounds, and Champion Circuit stands on the grid: nobody walks there.
+ if(key==='campus'){assert(mode==='aerial'&&eye[1]>20&&Math.hypot(eye[0],eye[2])<400,'the overview picture hangs over the campus');continue}
+ if(key==='track'){let near=1e9;for(let i=0;i<=2000;i++){const p=curve.getPointAt(i/2000);near=Math.min(near,Math.hypot(p.x-eye[0],p.z-eye[2]))}assert(mode==='lap'&&near<4&&Math.abs(eye[1]-1.64)<.02,'the circuit picture stands on the track');continue}
  assert(Math.hypot(spawn.x-eye[0],spawn.y-eye[1],spawn.z-eye[2])<.02,'look-around picture stands at the '+key+' stop');
  assert(Math.hypot(Math.sin(yaw)-dx/far,-Math.cos(yaw)-dz/far)<.002,'look-around picture faces the way the '+key+' stop faces');
 }
@@ -324,7 +381,7 @@ assert(see('go:-18.92,-34.05,-.298,.016')&&mode==='walk'&&Math.abs(spawn.x+18.92
 assert(see('aerial:.5,.74,1.2')&&mode==='aerial'&&orbit===.5&&zoom===1.2,'a link opens the view from the air');tick(1);
 assert(see('toClass:2,1')&&level===5,'a link opens a classroom');tick(1);
 assert(see('toFloor:2')&&level===2,'a link opens a headquarters floor');tick(1);
-assert(see('toBay:9')&&mode==='walk'&&!level,'a link opens a lift');tick(1);
+assert(see('toBay:9')&&mode==='walk'&&!level,'a link opens a bay');tick(1);
 assert(see('toGarage:1')&&see('ride:.5')&&mode==='lap'&&lap===.5,'a link opens a hall and the circuit');tick(1);
 assert(see('garage')&&mode==='walk'&&Math.abs(spawn.x+17.9)<1e-9,'a link opens a tour stop');tick(1);
 for(const bad of ['toggle:1','info:','go:1','go:a,b','go:1,2,3,4,5','go:1e9,2','go:9000,0','aerial:1,2','toBay:99','toFloor:0','toClass:4','ride:2','','a b']){const was=[mode,spawn.x,spawn.z,yaw].join();assert(!see(bad)&&was===[mode,spawn.x,spawn.z,yaw].join(),'a link refuses "'+bad+'" and moves nothing')}
