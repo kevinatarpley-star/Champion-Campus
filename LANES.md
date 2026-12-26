@@ -79,15 +79,15 @@ Each lane lists first jobs. Do the first one your log does not show as done. Whe
 
 ### Look-around pictures (`views`, minute 01)
 
-For the headset: "I want people to feel like they are in a real place." One path-traced 360 degree picture per tour stop, with worked-out light. The steps are in render/README.md under "Look-around views".
+For the headset: "I want people to feel like they are in a real place." This is the most real thing on the campus: one path-traced 360 degree picture for each place, and arrows on the ground that take the visitor from picture to picture, so the pictures together are a photo-real walk. The steps and what makes them look real are in render/README.md.
 
-1. Render Service Advisor Training again. Its picture was made before the gallery doorway, the stair towers, the courtyard stations and the new roofs.
-2. The Commons courtyard, from a spot that shows the food truck and one more station.
-3. The main entrance. It is outdoors, so it takes the walk's own sun.
-4. A right-eye picture for each stop already done, so the headset sees depth. Convention shared with the VR lane: the entry in around.js gets a fifth item, the address of the right-eye picture, and the main picture is then the left eye.
-5. Then the stops in tour order.
+One run makes one picture (it takes about ten minutes, rule 15), in this order:
 
-A stop with a look-around view keeps the first frame of that picture as its still in views/ and thumbs/. You own those two folders only for such stops.
+1. **A picture that is out of date.** Compare the landings of the other lanes since the picture was made. A new sign, new furniture or new ground that shows in a picture means that picture is made again. First the ones a visitor sees first in the tour.
+2. **What looks most fake in all pictures at once.** The things every picture shares (sky, trees, grass, stone, water, paint) are the functions called real_ in render/pano.py. Improve one, try it small at two stops, then make the picture that gains most.
+3. **A standing place between two others**, so the photo-real walk has no long jumps: the boulevard, the finish line of the drag strip, the far corner of the circuit, the rock climb, inside a bay, each stair landing. around.js: a name in `spots`, the picture in `around`, the eye and heading in `places`, and arrows both ways in `ways`. render/pano.py: the same eye and heading in STOPS. render/logic.cjs checks that they agree and that a visitor can stand there.
+
+A stop with a look-around picture keeps the first look of that picture as its still in views/ and thumbs/ (`python3 render/pano.py still <stop>`).
 
 ### VR mode (`vr`, minute 07)
 

@@ -47,3 +47,9 @@
 
 ## 2026-12-25 18:41 · The test knows pictures from the air, from the track and the arrows between them
 - render/logic.cjs: a look-around picture of the Campus overview hangs in the air and one of Champion Circuit stands on the grid, so those two are checked for that. When around.js lists places and ways (the arrows a visitor walks along from picture to picture), each place must match render/pano.py, each arrow must lead to a picture, and every picture must be reachable from the overview and back.
+
+## 2026-12-25 19:05 · Arrows from picture to picture: a photo-real walk
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real"). In a look-around picture an arrow on the ground now leads to each place nearby, and a name pin stands at the true spot of a place higher up or lower down. A tap turns the visitor, moves them forward and brings the next picture in, in about a second. On the overview the pins are a map laid over the campus itself.
+- entry.js, entry.css, index.html. The list of places and ways is in around.js (views lane). render/logic.cjs checks that every place stands where its picture was taken, that every arrow leads to a picture, that every picture can be reached and left, and that a visitor can stand at a place between the stops.
+- LANES.md: the jobs of the views lane are rewritten around this.
+- Checked in Chromium at 1240 x 804 and 390 x 844 with touch: overview to entrance to 4x4 area and back, turning in between, each step about one second. Not checked: a real phone, a headset.

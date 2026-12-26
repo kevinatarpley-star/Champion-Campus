@@ -13,9 +13,10 @@ for(const f of ['index.html','campus.html']){
 // picture with a power-of-two width, and was rendered from that stop's own eye position.
 const entrySource=fs.readFileSync('entry.js','utf-8'),aroundSource=fs.readFileSync('around.js','utf-8'),panoSource=fs.readFileSync('render/pano.py','utf-8');
 const tourStops=[...entrySource.match(/const stops=\[(.*)\];/)[1].matchAll(/\['(\w+)'/g)].map(m=>m[1]);
+const betweenStops=aroundSource.includes('export const spots')?Object.keys(new Function('return '+aroundSource.match(/export const spots=(\{[^;]*\});/)[1])()):[];
 const lookAround=[...aroundSource.match(/const around=\{([^}]*)\}/)[1].matchAll(/(\w+):\['([^']+)'/g)].map(m=>{
  const [,key,file]=m,b=fs.readFileSync(file);
- if(!tourStops.includes(key))throw Error('Look-around view without a tour stop: '+key);
+ if(!tourStops.includes(key)&&!betweenStops.includes(key))throw Error('Look-around view that is no tour stop and has no name in spots: '+key);
  let i=2,size;
  while(i<b.length&&!size){
    if(b[i]!==255)throw Error('Unreadable picture '+file);
@@ -329,7 +330,9 @@ assert(api.placed.every(p=>p.at&&p.at.elements.every(Number.isFinite)),'every pi
 drive();tick(90);let start=lap;action();tick(4);assert(lap===start,'lap paused');action();tick(1010);assert(remaining===0,'lap finished');assert(Math.abs(lap-.965)<.00001,'lap returns');
 recoverGraphics();if(shown){openStop('cockpit');tick(1);assert(simpleMaterials&&mode==='seat','low graphics seat');stepOut();tick(1);assert(target.number===1,'low graphics exit');action();tick(38);inspect();tick(1);assert(mode==='inspect'&&workLight.value>0,'low graphics inspection')}else{commons();tick(1);assert(simpleMaterials&&walkable(spawn.x,spawn.z),'low graphics')}
 for(const [key,eye,ahead] of ${JSON.stringify(lookAround)}){
- openStop(key);tick(1);const dx=ahead[0]-eye[0],dz=ahead[2]-eye[2],far=Math.hypot(dx,dz);
+ const dx=ahead[0]-eye[0],dz=ahead[2]-eye[2],far=Math.hypot(dx,dz);
+ if(${JSON.stringify(betweenStops)}.includes(key)){go(eye[0],eye[2],Math.atan2(dx,-dz));assert(walkable(eye[0],eye[2]),'a visitor can stand at '+key)}else openStop(key);
+ tick(1);
  // The overview hangs in the air over the grounds, and Champion Circuit stands on the grid: nobody walks there.
  if(key==='campus'){assert(mode==='aerial'&&eye[1]>20&&Math.hypot(eye[0],eye[2])<400,'the overview picture hangs over the campus');continue}
  if(key==='track'){let near=1e9;for(let i=0;i<=2000;i++){const p=curve.getPointAt(i/2000);near=Math.min(near,Math.hypot(p.x-eye[0],p.z-eye[2]))}assert(mode==='lap'&&near<4&&Math.abs(eye[1]-1.64)<.02,'the circuit picture stands on the track');continue}

@@ -74,4 +74,19 @@
 #entry.around.turning{cursor:grabbing}
 #entry.around .tape{touch-action:pan-x}
 #entry.around #fit{display:none}
-#lookHint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:9px;padding:10px 17px 10px 14px;background:#0c1923c7;border:1px solid #ffffff30;border-radius:22px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 26px #0006}
+#lookHint{position:absolute;left:50%;top:21%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:9px;padding:10px 17px 10px 14px;background:#0c1923c7;border:1px solid #ffffff30;border-radius:22px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none;box-shadow:0 6px 26px #0006}
+/* The ways on from a look-around picture: arrows on the ground, name pins on what is higher or lower. */
+#ways{position:absolute;inset:0;z-index:0;overflow:hidden;pointer-events:none;transition:opacity .25s ease;opacity:0}
+#entry.around #ways{opacity:1}
+#entry.around #ways.going{opacity:0}
+.way{position:absolute;left:0;top:0;width:0;height:0;min-width:0;min-height:0;padding:0;border:0;background:none;overflow:visible;pointer-events:none}
+.way>*{position:absolute;left:0;top:0;transform:translate(-50%,-50%);pointer-events:auto;cursor:pointer}
+.way svg{width:74px;height:44px;fill:#fff;stroke:#0c1923;stroke-width:1.1;stroke-linejoin:round;filter:drop-shadow(0 3px 5px #020a13a6);transition:transform .18s ease;overflow:visible}
+.way span{margin-top:39px;padding:5px 11px 6px;border-radius:15px;background:#0c1923d1;border:1px solid #ffffff2e;color:#fff;font-size:13px;font-weight:600;line-height:1.2;white-space:nowrap;box-shadow:0 2px 10px #020a1359}
+.way.pin svg{width:44px;height:30px;stroke-width:2.4}
+.way.pin span{margin-top:-27px}
+.way:hover svg,.way:focus-visible svg{transform:translate(-50%,-50%) scale(1.14)}
+.way:hover span,.way:focus-visible span{background:#be182b;border-color:#ff89908a}
+.way:focus-visible{outline:none}.way:focus-visible span{outline:2px solid #fff;outline-offset:2px}
+@media(max-width:700px){.way svg{width:62px;height:37px}.way span{font-size:12px;margin-top:35px;padding:4px 9px 5px}.way.pin span{margin-top:-25px}}
+@media(prefers-reduced-motion:reduce){.way svg,#ways{transition:none}}
