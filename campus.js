@@ -4,8 +4,8 @@ import {shopFinish,blockWalls} from './shop-finish.js?v=394ec675';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=4010a1dd';
 import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=a4424a8b';
-import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.js?v=5c7d88d4';
-import {finisher,keepColours,realLamps,asLight} from './light-finish.js?v=26a3de82';
+import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.js';
+import {finisher,keepColours,realLamps,realGlass,asLight} from './light-finish.js';
 import {environment} from './atmosphere.js?v=ae429818';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=7f1dcb81';
@@ -98,7 +98,7 @@ const selectDetail=carDetail(api,paceCar);
 // cannot keep up is found out by how fast it draws (pace, below), and first gives up sharpness, not shadows.
 const compact=requestLight;
 let prepareBatches=null,finish=requestLight?null:finisher(T,renderer,{small:coarse});
-if(finish)realLamps(scene);keepColours(T,scene);if(finish)api.toLight?.(asLight);
+if(finish)realLamps(scene);realGlass(scene);keepColours(T,scene);if(finish)api.toLight?.(asLight);
 function lightGraphics(){
  if(prepareBatches)return;
  prepareBatches=cameraBatches(scene,camera);

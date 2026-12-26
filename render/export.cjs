@@ -21,7 +21,7 @@ async function main(){
  // Kev's own logo for every sign that carries it (stamp and plate in studio.js).
  globalThis.crestImage=await loadImage(path.join(__dirname,'..','brand','crest.webp'));
  // Pictures out of mats/ that stand on a texture (picture in studio.js).
- globalThis.campusPictures={};for(const f of ['circuit.webp'])if(fs.existsSync(path.join(__dirname,'..','mats',f)))globalThis.campusPictures[f]=await loadImage(path.join(__dirname,'..','mats',f));
+ globalThis.campusPictures={};for(const f of ['circuit.webp','scans/clay.webp'])if(fs.existsSync(path.join(__dirname,'..','mats',f)))globalThis.campusPictures[f]=await loadImage(path.join(__dirname,'..','mats',f));
  const [{studio},{environment},{createCarFactory},{buildCommons},{hangout},{buildGarages},{buildTrack},{buildLandscape}]=await Promise.all(
  ['studio','atmosphere','cars','commons','hangout','garages','track','landscape'].map(n=>import('../'+n+'.js')));
  const renderer={capabilities:{getMaxAnisotropy:()=>8}},api=studio(renderer),{scene,T}=api;

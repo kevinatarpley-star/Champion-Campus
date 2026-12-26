@@ -94,3 +94,8 @@
 ## 2026-12-26 02:19 · Signs share a few sheets
 - Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
 - studio.js: every sign without a background goes on shared sheets (some twenty to a sheet), which frees about 70 picture slots of the 260. glow() is gone: no painted light. mat() marks its materials with PIECE and box() and cyl() their corners, for the rounded edges in light.js. share holds pictures two modules need.
+
+## 2026-12-26 02:41 · No dark bands over the picture
+- Done live with Kev ("Does this look real to you?").
+- campus.css: the walk had a navy veil over the top and the bottom of every picture, for the buttons. It took the light out of the sky. It is gone; the words keep their own shadow.
+- studio.js: clad(). Crowns: blossom is lit as a cloud that light passes through.

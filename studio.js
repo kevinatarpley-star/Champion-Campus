@@ -10,6 +10,8 @@ export function studio(renderer) {
    if(!materials.has(key)){const m=new T.MeshStandardMaterial({color,roughness,metalness});m.defines.PIECE='';materials.set(key,m)}
    return materials.get(key)
  };
+ // The skin of a building: light.js draws the joints between its sheets on every box longer than 3.6 m.
+ const clad=m=>{m.defines.CLAD='';return m};
  function mesh(parent,geo,material,x,y,z,rot=0){
    const o=new T.Mesh(geo,mat(material));o.position.set(x,y,z);o.rotation.y=rot;parent.add(o);return o
  }
@@ -136,7 +138,7 @@ export function studio(renderer) {
    plateMaterial||=new T.MeshBasicMaterial({map:stamp(texture(639,700,()=>{}),319.5,350,700),transparent:true,depthWrite:false,toneMapped:false});
    const o=mesh(parent,plane,plateMaterial,x,y,z,r);o.scale.set(h*639/700,h,1);o.renderOrder=3;return o
  }
- const out={T,scene,mat,mesh,box,cyl,block,texture,label,shadow,solids,batch,prop,placed,wood:[],share:{},stamp,plate,picture,crestReady};
+ const out={T,scene,mat,clad,mesh,box,cyl,block,texture,label,shadow,solids,batch,prop,placed,wood:[],share:{},stamp,plate,picture,crestReady};
  return out
 }
 
@@ -208,13 +210,13 @@ export async function loadProps({T,scene,placed,wood=[]},sets,{coarse=false,refr
          '#ifdef USE_MAP\n{vec2 px=vMapUv*vec2(textureSize(map,0)),a=dFdx(px),b=dFdy(px);diffuseColor.a*=1.+.32*max(0.,.5*log2(max(max(dot(a,a),dot(b,b)),1e-6)));}\n#endif\n#include <alphatest_fragment>')};
        // A crown is a cloud of leaves, not a pile of cards: every leaf is lit as part of the round crown and sits
        // darker the deeper it hangs in it.
-       if(part.far?.leaf){const cover=m.onBeforeCompile;m.customProgramCacheKey=()=>'crown'+(part.tint===undefined);m.envMapIntensity=.3;m.roughness=1;m.color.setHex(part.tint??0xfff2c4);m.onBeforeCompile=s=>{
+       if(part.far?.leaf){const cover=m.onBeforeCompile;m.customProgramCacheKey=()=>'crown'+(part.tint===undefined);m.envMapIntensity=.3;m.roughness=1;m.color.setHex(part.tint??0xfff2c4);m.defines.CROWN=part.tint===undefined?'.12':'.40';m.onBeforeCompile=s=>{
          cover(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
            .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(position+vec3(0.,.35,0.));vDeep=smoothstep(.15,.95,length(position*vec3(1.,.9,1.)));');
          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
-           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 crownN=normalize(vNormal),leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(leafN,crownN)<0.)leafN=-leafN;vec3 normal=normalize(crownN*.62+leafN*.70);vec3 nonPerturbedNormal=normal;')
-           .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.12;reflectedLight.directDiffuse*=vec3('+(part.tint===undefined?'.38,.47,.20':'.74,.62,.70')+');reflectedLight.indirectDiffuse*=vec3('+(part.tint===undefined?'.52,.62,.32':'.96,.84,.92')+');')
-           .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(.5,1.08,vDeep);')
+           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 crownN=normalize(vNormal),leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(leafN,crownN)<0.)leafN=-leafN;vec3 normal=normalize(crownN*'+(part.tint===undefined?'.66+leafN*.60':'.84+leafN*.34')+'+directionalLights[0].direction*'+(part.tint===undefined?'.18':'.42')+');vec3 nonPerturbedNormal=normal;')
+           .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.12;reflectedLight.directDiffuse*=vec3('+(part.tint===undefined?'.42,.52,.22':'.50,.41,.46')+');reflectedLight.indirectDiffuse*=vec3('+(part.tint===undefined?'.52,.62,.32':'1.30,1.10,1.22')+');')
+           .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix('+(part.tint===undefined?'.5':'.68')+',1.08,vDeep);')
        }}
        const card=spec.parts.some(q=>q.far?.leaf)&&cards?.spec.kinds[name],twin=light(geo,data,part),speck=part.far?.leaf&&!card?light(geo,data,part,3):twin,byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
        for(const [zone,all] of byZone)sets.push(stand(T,scene,{name,zone,shapes:[geo,twin,speck],m,fit,all,half:spec.half,open:zone==='commons'||zone==='grounds',coarse,until:card?spec.half*12:1e9}))
