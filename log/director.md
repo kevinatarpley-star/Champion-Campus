@@ -118,3 +118,9 @@
 - Done live with Kev ("Does this look real to you?").
 - studio.js: next to a traced picture of the same place the crowns in the walk were twice as bright and flat: every leaf got nearly the same light. Now a crown hangs in clumps (`clumps`): a leaf sits darker the more leaves there are between it and the sun, and leaves catch the light one by one. Petals stay soft, because light goes through them. Middle brightness of the maple in the lounge .037 before, .013 now, .008 traced.
 - It is worked out at the corners of the leaves, so it costs a phone next to nothing.
+
+## 2026-12-26 07:42 · Eyes that open for the room ahead
+- Done live with Kev ("Does this look real to you?").
+- campus.js: the stop Service Advisor Training stands on the sunny landing and looks into the classroom, so the classroom came out nearly black. ahead() reads how bright it is up to seven metres that way, as far as one could walk, and the eyes open for it. A bright spot ahead never darkens the room.
+- LANES.md: it said no car or lift stands anywhere. It now says what is there: runway lifts in 16 bays and five made-up cars, and that Kev was asked on 2026-12-26 whether the cars go.
+- render/logic.cjs passes as it was.

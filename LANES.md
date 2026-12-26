@@ -63,7 +63,7 @@ The halls and the lecture hall now follow those pictures. Do not bring back the 
 - A stair a visitor can walk and a glass elevator a visitor can ride on each classroom building, with a sign at the foot.
 - The drag strip west of the circuit (track-strip.js, stop `strip`) and the 4x4 ground south-east of the boulevard (landscape-trail.js, stop `trail`). Both are built to published measures, listed in log/grounds.md. The valley floor was widened to hold them.
 - Light roofs with solar rows, skylights and planted strips. Each subject in tall letters between cedar battens on the outer wall.
-- No car, lift, tool cart, shop machine or helicopter stands anywhere. Kev's rule of 2026-12-25 took out everything automotive that could not be proved accurate. The 32 bays are empty on purpose, and so is the landing pad on Headquarters, which is marked the way the FAA asks. Never fill them with something drawn from memory.
+- Cars, lifts and shop equipment. Kev's rule of 2026-12-25 took out everything automotive that could not be proved accurate. The landing pad on Headquarters is empty on purpose and marked the way the FAA asks. The shops made after his five pictures brought runway lifts, benches and tool chests back in all 16 bays, and five made-up cars: one in the first bay of every hall (garages.js) and one on the stage of the lecture hall (lecture.js). Those five do not meet his rule. He was asked on 2026-12-26 whether they go until he names real ones. Until he answers, add no car and take none out. Never draw a new one from memory.
 - Trees, furniture, sky, ground, asphalt and stone come from scans and models with a free licence (exhibits/props, mats/scans; each folder lists its sources). New pieces of that kind come from there too, not from boxes and drawn pictures.
 
 ## Rules for every lane
@@ -159,7 +159,7 @@ Kev: "Any tool or car cart must be 100% accurate. If not remove it. The couches 
 
 1. More furniture, plants and small things people use, from sources with a free licence (Poly Haven and ambientCG are CC0). props.json lists every piece with its maker, source and licence; exhibits/props/tools holds the scripts that pack them.
 2. Each piece needs a light version for far away, a picture size a phone can carry, and its real size in metres.
-3. No car, car part or aircraft drawn in code. One comes back only from a real, measured model with a free licence, or from Kev's own files, with the source in the log. cars.js and vehicle-surfaces.js stay for the tests and show nothing.
+3. No car, car part or aircraft drawn in code. One comes back only from a real, measured model with a free licence, or from Kev's own files, with the source in the log. cars.js draws the five cars that wait for Kev's answer (see What is built and stays).
 
 ### Light and materials (`light`, minute 43)
 

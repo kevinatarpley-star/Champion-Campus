@@ -565,8 +565,15 @@ function inRooms(){
  for(let i=0;i<4;i++){const a=i*pi/2,p=x*Math.cos(a)-z*Math.sin(a),q=x*Math.sin(a)+z*Math.cos(a);if(Math.abs(p)<24&&q<-33.2&&q>-53&&y<7.3)return ROOMS[roomAt(i,x,z)]||ROOMS.Shop}
  return null
 }
+// Where someone looks counts as much as where they stand: from a sunny landing the dark classroom behind the open door
+// opens up before they are in it. As far as they could walk that way, seven metres at most. In the open it counts less,
+// and a bright spot ahead never darkens the room.
+function ahead(){
+ const dx=Math.sin(yaw),dz=-Math.cos(yaw);let d=0;while(d<7&&walkable(spawn.x+dx*(d+1),spawn.z+dz*(d+1)))d++;
+ return d<3?null:brightness(spawn.x+dx*d,spawn.y,spawn.z+dz*d)
+}
 function adapt(dt){
- const roomy=inRooms(),at=roomy||mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=roomy?roomy[0]:!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
+ const roomy=inRooms(),at=roomy||mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),there=at&&mode==='walk'&&ahead(),part=at?.much<.65?.75:.3,here=there?Math.min(at.much,at.much**(1-part)*there.much**part):at?.much,want=roomy?roomy[0]:!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
  // They get used to the colour of the lamps as well, half way.
  const white=roomy?.[1]||at?.white||[1,1,1];let turning=false;for(let i=0;i<3;i++){const gap=white[i]-balance[i];if(Math.abs(gap)>.002){balance[i]+=!eyes||reduced||!dt?gap:gap*Math.min(1,dt*2.6);turning=true}}if(turning)changed=true;
  if(!eyes||reduced||!dt)eyes=want;else if(Math.abs(want-eyes)>.004)eyes+=(want-eyes)*Math.min(1,dt*2.6);else eyes=want;
