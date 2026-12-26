@@ -15,7 +15,7 @@ export function foodTruck(api,parent,{menu,x:X0=0,z:Z0=0}){
  const fine=new T.Group();fine.name='Food truck, fine parts';fine.userData.dynamic=true;g.add(fine);
  const paint=mat(0x0b1f3b,.32,.25),white=mat(0xe6e4dc,.42,.05),steel=mat(0xb4babd,.3,.85),black=mat(0x0c0e11,.55,.1),rubber=mat(0x15171a,.86,0),dark=mat(0x23272c,.62,.35),red=mat(0x8e1220,.4,.15);
  const wheelWhite=mat(0xd9d8d2,.45,.1),bright=mat(0xd4dade,.14,.95),pan=mat(0x9ca3a7,.34,.75);
- const glass=new T.MeshStandardMaterial({color:0x0f1a20,roughness:.06,metalness:.55});glass.name='Van glass';
+ const glass=new T.MeshStandardMaterial({color:0x5f686d,roughness:.035,metalness:.78});glass.name='Van glass';
  const lens=mat(0xe9eef0,.12,.5),amber=mat(0xc8720f,.25,.1),tail=mat(0x9c0d14,.22,.1),glow=new T.MeshBasicMaterial({color:0xffe2b8});glow.name='LED warm kitchen';
  const L=285*inch,W=96*inch/2,H=122*inch,front=L/2,back=-L/2,bumper=12*inch,rear=back+bumper,rearAxle=back+84*inch,frontAxle=rearAxle+158*inch,R=.405,bulk=rear+171*inch,doorW=.79,doorX=bulk+.10+doorW/2;
  // ---- Body: one side view, rounded over its long edges. The serving window goes through the curb side.
@@ -132,5 +132,7 @@ export function foodTruck(api,parent,{menu,x:X0=0,z:Z0=0}){
  for(const x of [-1.0,1.0])add(dark,soft(.05,.24,.05,.01),[winX+x,H+.13,W-.20]);add(paint,soft(2.7,.40,.07,.03,3),[winX,H+.43,W-.20]);add(steel,soft(2.62,.012,.012,.004),[winX,H+.265,W-.155]);k.done(fine,mesh);
  label(g,'FOOD TRUCK',winX,H+.43,W-.161,2.1,.27);
  logo(g,winX+.02,2.09,-W-.014,1.36,pi);logo(g,doorX+.02,1.60,inset(doorX)+.012,.34,0);logo(g,doorX+.02,1.60,-inset(doorX)-.012,.34,pi);
+ // Its lamps light it in the walk (light.js).
+ api.litSpace?.(g,[winX,winY,(zi+zb)/2],[winW/2+.06,winH/2+.02,(zi-zb)/2+.03]);
  return {group:g,fine}
 }

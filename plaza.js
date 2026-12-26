@@ -131,6 +131,7 @@ export function buildPlaza(api){
    box(g,0,1.5,-1.365,1.74,.52,.03,steel);box(g,0,1.5,-1.346,1.68,.46,.012,mat(0x24282c,.96));
    box(g,0,1.80,-1.276,1.74,.03,.16,steel);{const glow=new T.MeshBasicMaterial({color:0xfff0dc});glow.name='LED warm tools';box(g,0,1.783,-1.262,1.66,.008,.05,glow)}
    WRENCHES.forEach((row,i)=>{const x=-.765+i*.102;wrench(g,x,1.525,-1.329,row);label(g,String(row[0]),x,1.325,-1.338,.05,.026)});
+   api.litSpace?.(g,[0,1.52,-1.27],[.9,.27,.11],1);
    box(g,0,.45,-1.12,2.2,.06,.5,slat);for(const s of [-1,1])box(g,s*.98,.22,-1.12,.05,.44,.44,steel);
    for(const x of [-1,1])block(g,x,-1.4,2.0,.6);
    if(decals)shadow(g,0,-1.2,5,2.6,.5,.016)

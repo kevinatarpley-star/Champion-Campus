@@ -53,7 +53,7 @@ export function buildCommons(api){
    }
    stipple(c,w,h,24)
  },.45,.05);
- paving.map.repeat.set(12,12);
+ paving.map.repeat.set(12,12);api.terrazzo?.(paving);
  const benchLeather=finish(512,256,(c,w,h)=>{
    c.fillStyle='#a65832';c.fillRect(0,0,w,h);
    for(let j=0;j<6;j++){
@@ -97,10 +97,12 @@ export function buildCommons(api){
  }
  // Recessed lounge, stepped edges, softly illuminated risers.
  const depths=[[-.59,6.5],[-.45,6.86],[-.30,7.18],[-.15,7.49],[0,7.82]];
- cyl(scene,0,-.67,0,6.55,6.55,.16,stone,128);
+ // The floor of the sunken lounge: honed slate, sealed, so lamps and sky lie on it.
+ const slate=new T.MeshStandardMaterial({color:0x59636a,roughness:.24,metalness:0});slate.name='Lounge floor';
+ cyl(scene,0,-.67,0,6.55,6.55,.16,slate,128);
  for(let i=1;i<depths.length;i++){
    const [y,r]=depths[i],ri=depths[i-1][1];
-   ring(ri,r,y,stone);ring(ri,ri+.029,y+.004,brass);
+   ring(ri,r,y,slate);ring(ri,ri+.029,y+.004,brass);
    const inner=belt(ri,y-.078,.158,mat(0x222626));inner.material.side=T.DoubleSide;
    let under=belt(ri-.004,y-.029,.018,led);under.material.side=T.DoubleSide;
  }

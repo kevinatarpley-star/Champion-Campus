@@ -31,3 +31,7 @@
 
 ## 2026-12-25 22:39 · The wrench set is looked at from close by
 - plaza.js: the Tool wall stop stands an arm's length from the board, under a brighter lamp (LED warm tools), so the sixteen wrenches and their sizes can be read.
+
+## 2026-12-25 01:01 · Terrazzo under the dome, slate in the lounge, a lit kitchen in the truck
+- Done live with Kev ("still looks like a20 year old video game shading and lighting it needs to be better", "Does this look real to you?").
+- commons.js: polished terrazzo and honed slate that mirror the room. plaza-truck.js: clear dark glass that mirrors, and its lamps light the kitchen. plaza.js: the lamp over the wrenches lights them.
