@@ -21,3 +21,10 @@
 ## 2026-12-25 19:32 · Walnut that is brown, not red
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - commons.js: the walnut finish (benches, slats, tables, stage) had the red of mahogany. Its tint now takes the red out.
+
+## 2026-12-25 21:12 · A real food truck and real racing simulators
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- plaza-truck.js: the food truck is a walk-in van built to the maker's sheet for a food truck body (Morgan Olson on the Ford F59, 14 ft body: wheelbase 158 in, length 285, width 96, height 120 to 124, rear overhang 84 with the 12 in grated bumper, twin 19 in rear doors; morganolson.com, Ford F59 FOUNDATION food truck) on the wheels that fit it (Accuride 50180: 19.5 x 6.75, eight holes on 275 mm, four hand holes; tires 225/70R19.5). It now serves on the curb side as real ones do. The sheet does not give the shape of the nose, the glass and the lamps: those are drawn as such vans look, and no maker is copied. The kitchen behind the window is a room. Kev's logo is on the street side and the cab doors.
+- plaza-rigs.js: three rigs of slotted 40 x 80 mm bars with a bucket seat, a 300 mm wheel on its motor, pedals and three 32 in 16:9 screens at true size, showing Champion Circuit. The screens carry no made-up times or readings.
+- plaza-kit.js: rounded boxes, plates with holes, turned shapes and pipes, gathered into one mesh for each material. Use it for the next real thing.
+- Measured: commons 452,277 triangles (700,000), campus 995,140 (1,050,000), entrance 849,395 (1,060,000), stairs 371,277 (450,000).

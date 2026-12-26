@@ -1,8 +1,12 @@
 // The Commons at play. A food truck, racing simulators, an electronics wall and a tool wall
 // stand where four of the car displays used to be. Lettering only, no brand names.
+import {foodTruck} from './plaza-truck.js';
+import {racingRigs} from './plaza-rigs.js';
 export function buildPlaza(api){
  const {T,scene,box,cyl,mat,mesh,label,block,texture,shadow}=api;
  const pi=Math.PI,tau=2*pi,R=24.8;
+ // Fine parts that only a visitor in or near the Commons can make out.
+ const near=[];
  // The offline export replaces contact shadows with nothing.
  const decals=!!shadow(new T.Group(),0,0,1,1);
  let seed=90417;
@@ -48,34 +52,6 @@ export function buildPlaza(api){
  // ---------- Food truck ----------
  {
    const g=station(0,'food truck'),Z=-1.45;
-   box(g,0,.56,Z,6.5,.26,2.0,steel);
-   box(g,.55,1.96,Z,5.3,2.52,2.3,navy);box(g,.55,3.25,Z,5.34,.07,2.34,pale);
-   // Cab with a raked windscreen.
-   box(g,-2.7,1.42,Z,1.3,1.46,2.2,navy);box(g,-2.6,2.5,Z,1.1,.7,2.16,navy);
-   const screen=box(g,-3.27,2.42,Z,.05,.86,2.0,glassy);screen.rotation.z=-.2;
-   for(const s of [-1,1])box(g,-2.72,2.47,Z+s*1.105,.8,.6,.02,glassy);
-   box(g,-3.4,.78,Z,.14,.26,2.3,chrome);box(g,3.25,.7,Z,.12,.22,2.3,chrome);
-   for(const s of [-1,1]){cyl(g,-3.37,1.22,Z+s*.78,.13,.13,.05,warm,14).rotation.z=pi/2;box(g,3.21,1.3,Z+s*.9,.03,.3,.16,red)}
-   for(const x of [-2.45,2.05])for(const s of [-1,1]){
-     cyl(g,x,.43,Z+s*.92,.43,.43,.3,rubber,22).rotation.x=pi/2;cyl(g,x,.43,Z+s*1.08,.2,.2,.03,chrome,16).rotation.x=pi/2;
-     box(g,x,.94,Z+s*1.16,1.14,.1,.04,navy)
-   }
-   for(const s of [-1,1]){box(g,.55,1.12,Z+s*1.16,5.3,.2,.02,red);box(g,.55,.96,Z+s*1.16,5.3,.05,.02,pale)}
-   // Service side: the lit kitchen, a steel counter, a striped awning and the menu.
-   const kitchen=lit(512,192,(c,w,h)=>{
-     const k=c.createLinearGradient(0,0,0,h);k.addColorStop(0,'#ffe2b0');k.addColorStop(.6,'#f0b56a');k.addColorStop(1,'#8a5a2c');c.fillStyle=k;c.fillRect(0,0,w,h);
-     c.fillStyle='#5a4a3a';c.fillRect(0,34,w,7);c.fillRect(0,86,w,6);
-     for(let i=0;i<22;i++){c.fillStyle=['#c8141f','#e9e7df','#2f5a2c','#d69a2c','#6b4a2c'][i%5];const x=14+i*23;c.fillRect(x,i%2?14:54,15,i%2?20:32)}
-     c.fillStyle='#9aa3a8';c.fillRect(300,96,170,60);c.fillStyle='#2a3036';c.fillRect(312,104,146,8);
-     c.fillStyle='#3a2a1e';c.fillRect(0,150,w,42);c.fillStyle='#aeb7bd';c.fillRect(40,112,120,40);c.fillStyle='#c8141f';c.fillRect(190,120,26,30);c.fillStyle='#e9e7df';c.fillRect(224,124,22,26)
-   });
-   box(g,1.05,2.15,Z+1.12,3.1,1.3,.1,dark);panel(g,kitchen,1.05,2.15,Z+1.176,2.9,1.1);
-   box(g,1.05,1.52,Z+1.36,3.2,.05,.46,inox);box(g,1.05,1.3,Z+1.2,3.2,.4,.04,inox);
-   const stripe=printed(256,64,(c,w,h)=>{for(let i=0;i<8;i++){c.fillStyle=i%2?'#f1f2f4':'#c8141f';c.fillRect(i*w/8,0,w/8,h)}c.fillStyle='rgba(0,0,0,.12)';c.fillRect(0,h-6,w,6)});
-   stripe.side=T.DoubleSide;
-   const awning=box(g,1.05,3.0,Z+1.85,3.4,.04,1.5,stripe);awning.rotation.x=.3;
-   for(const x of [-.6,2.7])strut(g,[x,2.86,Z+1.17],[x,2.82,Z+2.52],.03,chrome);
-   box(g,1.05,2.74,Z+1.2,3.0,.04,.05,warm);
    const menu=lit(256,384,(c,w,h)=>{
      c.fillStyle='#11161b';c.fillRect(0,0,w,h);c.strokeStyle='#c8141f';c.lineWidth=6;c.strokeRect(5,5,w-10,h-10);
      c.fillStyle='#ffdcae';c.textAlign='center';c.font='bold 44px Arial, sans-serif';c.fillText('MENU',w/2,58);
@@ -83,14 +59,11 @@ export function buildPlaza(api){
      c.fillStyle='#f1f2f4';c.font='bold 30px Arial, sans-serif';
      ['TACOS','BURGERS','BBQ','HOT DOGS','FRIES','COLD DRINKS','COFFEE'].forEach((t,i)=>c.fillText(t,w/2,122+i*40))
    });
-   box(g,-1.42,2.0,Z+1.17,1.08,1.6,.04,steel);panel(g,menu,-1.42,2.0,Z+1.195,1.0,1.5);
-   label(g,'FOOD TRUCK',1.05,2.6,Z-1.165,3.4,.46,pi);
-   box(g,1.05,3.52,Z+1.08,3.2,.5,.08,navy);box(g,1.05,3.3,Z+1.13,3.2,.05,.03,maroon);label(g,'FOOD TRUCK',1.05,3.54,Z+1.13,2.5,.32);
-   // Roof kit.
-   box(g,1.6,3.5,Z,.9,.42,.9,inox);cyl(g,-.4,3.5,Z+.3,.2,.24,.44,inox,14);box(g,2.6,3.42,Z-.4,.7,.28,.6,pale);
+   // The van stands with its curb side, and so its serving window, toward the middle of the Commons.
+   near.push(foodTruck(api,g,{menu,z:Z}).fine);
    // Lights strung from the roof to two posts, and tables to stand at.
    post(g,-4.3,2.7,3.7);post(g,4.5,2.7,3.7);
-   festoon(g,[-2.05,3.28,Z+1.15],[-4.3,3.66,2.7]);festoon(g,[3.15,3.28,Z+1.15],[4.5,3.66,2.7]);festoon(g,[-4.3,3.66,2.7],[4.5,3.66,2.7],.6);
+   festoon(g,[-3.1,3.16,Z+1.1],[-4.3,3.66,2.7]);festoon(g,[2.3,3.16,Z+1.1],[4.5,3.66,2.7]);festoon(g,[-4.3,3.66,2.7],[4.5,3.66,2.7],.6);
    for(const [x,z] of [[-2.7,1.5],[-.5,2.35],[2.2,2.2],[4.0,.9]]){
      cyl(g,x,1.08,z,.36,.36,.04,oak,22);cyl(g,x,.55,z,.03,.03,1.06,chrome,8);cyl(g,x,.02,z,.24,.26,.04,chrome,18);block(g,x,z,.66,.66);
      cyl(g,x+.12,1.16,z+.05,.04,.035,.12,red,10);box(g,x-.12,1.115,z-.06,.13,.03,.13,pale)
@@ -98,10 +71,10 @@ export function buildPlaza(api){
    const sign=box(g,-4.15,.5,.55,.62,1.0,.04,dark);sign.rotation.x=-.2;
    const chalk=lit(128,192,(c,w,h)=>{c.fillStyle='#161b20';c.fillRect(0,0,w,h);c.fillStyle='#ffdcae';c.textAlign='center';c.font='bold 40px Arial, sans-serif';c.fillText('OPEN',w/2,70);c.fillStyle='#f1f2f4';c.font='bold 22px Arial, sans-serif';c.fillText('ORDER',w/2,118);c.fillText('HERE',w/2,146)});
    const board=panel(g,chalk,-4.15,.52,.585,.54,.86);board.rotation.x=-.2;
-   cyl(g,3.75,.42,-.2,.24,.2,.84,steel,16);cyl(g,3.75,.85,-.2,.25,.25,.03,maroon,16);block(g,3.75,-.2,.5,.5);
+   cyl(g,-3.75,.42,1.75,.24,.2,.84,steel,24);cyl(g,-3.75,.85,1.75,.25,.25,.03,maroon,24);block(g,-3.75,1.75,.5,.5);
    // Small blocks follow the truck closely, since each one is squared up to the campus grid.
-   for(let x=-3;x<=3.01;x+=1.2)for(const z of [Z-.5,Z+.5])block(g,x,z,1.1,.9);
-   if(decals)shadow(g,0,Z,8.2,4.4,.62,.016)
+   for(let x=-3;x<=3.01;x+=1.2)for(const z of [Z-.55,Z+.55])block(g,x,z,1.25,1.0);
+   if(decals)shadow(g,0,Z,8.8,4.4,.62,.016)
  }
 
  // ---------- Electronics wall ----------
@@ -166,38 +139,11 @@ export function buildPlaza(api){
  // ---------- Racing simulators ----------
  {
    const g=station(3,'simulators');
-   const view=texture(1536,288,(c,w,h)=>{
-     const sky=c.createLinearGradient(0,0,0,h*.5);sky.addColorStop(0,'#2c64bd');sky.addColorStop(1,'#cfe1f1');c.fillStyle=sky;c.fillRect(0,0,w,h*.5);
-     c.fillStyle='#2f5a2c';c.beginPath();c.moveTo(0,h*.5);for(let x=0;x<=w;x+=24)c.lineTo(x,h*.5-18-14*Math.sin(x/90)-8*Math.sin(x/37));c.lineTo(w,h*.5);c.fill();
-     c.fillStyle='#588f3e';c.fillRect(0,h*.5,w,h*.5);
-     // The road runs to a vanishing point in the centre screen.
-     const vx=w*.5,vy=h*.5;c.fillStyle='#3c3e42';c.beginPath();c.moveTo(vx-10,vy);c.lineTo(vx+10,vy);c.lineTo(vx+470,h);c.lineTo(vx-470,h);c.fill();
-     for(let i=0;i<9;i++){const t0=(i/9)**2.2,t1=((i+.5)/9)**2.2;for(const s of [-1,1]){c.fillStyle=i%2?'#f1f2f4':'#c8141f';c.beginPath();c.moveTo(vx+s*(10+460*t0),vy+(h-vy)*t0);c.lineTo(vx+s*(10+460*t1),vy+(h-vy)*t1);c.lineTo(vx+s*(10+520*t1),vy+(h-vy)*t1);c.lineTo(vx+s*(10+520*t0),vy+(h-vy)*t0);c.fill()}}
-     c.fillStyle='#e7e5dc';for(let i=1;i<9;i++){const t0=(i/9)**2.2,t1=((i+.35)/9)**2.2;c.beginPath();c.moveTo(vx-1-3*t0,vy+(h-vy)*t0);c.lineTo(vx+1+3*t0,vy+(h-vy)*t0);c.lineTo(vx+1+3*t1,vy+(h-vy)*t1);c.lineTo(vx-1-3*t1,vy+(h-vy)*t1);c.fill()}
-     c.fillStyle='#0b1f3b';c.fillRect(vx-150,vy-64,300,30);c.fillStyle='#800000';c.fillRect(vx-150,vy-36,300,4);c.fillStyle='#f1f2f4';c.font='bold 19px Arial, sans-serif';c.textAlign='center';c.fillText('CHAMPION UNIVERSITY',vx,vy-43);
-     c.fillStyle='#e8e9e5';c.fillRect(vx-140,vy-34,6,34);c.fillRect(vx+134,vy-34,6,34);
-   });
-   const part=k=>{const map=view.clone();map.repeat.set(1/3,1);map.offset.set(k/3,0);map.needsUpdate=true;const m=new T.MeshBasicMaterial({map,toneMapped:false});m.name='Screen';return m};
-   const screens=[part(0),part(1),part(2)];
-   box(g,0,.11,-.55,8.6,.22,3.7,navy);box(g,0,.205,1.305,8.6,.03,.02,warm);box(g,0,.225,-.55,8.4,.012,3.5,rubber);
-   const wheelRim=new T.TorusGeometry(.155,.02,8,22);
-   for(const x of [-2.8,0,2.8]){
-     // Driver faces away from the Commons, so the crowd sees the screens over a shoulder.
-     box(g,x,.3,-.2,.62,.07,1.9,steel);
-     box(g,x,.52,.62,.5,.1,.5,dark);const back=box(g,x,.98,.9,.5,.82,.09,dark);back.rotation.x=.22;
-     box(g,x,.98,.862,.2,.74,.03,red).rotation.x=.22;box(g,x,1.44,.99,.28,.2,.08,dark).rotation.x=.22;
-     for(const s of [-1,1]){box(g,x+s*.27,.62,.62,.05,.2,.5,red);box(g,x+s*.27,1.0,.86,.05,.5,.14,red).rotation.x=.22}
-     box(g,x,.74,-.36,.5,.05,.3,steel);box(g,x,.52,-.42,.07,.42,.07,steel);
-     const rim=mesh(g,wheelRim,dark,x,.98,-.2);rim.rotation.x=-.3;cyl(g,x,.95,-.27,.05,.05,.12,dark,10).rotation.x=pi/2-.3;
-     box(g,x,.37,-.86,.42,.05,.16,steel);for(const dx of [-.12,.02,.15])box(g,x+dx,.46,-.82,.07,.16,.02,chrome).rotation.x=.5;
-     for(const [k,dx,z,r] of [[1,0,-1.42,0],[0,-.98,-1.16,.52],[2,.98,-1.16,-.52]]){
-       const backing=box(g,x+dx,1.5,z-.025,1.14,.66,.035,dark);backing.rotation.y=r;
-       const pane=panel(g,screens[k],x+dx,1.5,z,1.1,.62,r)
-     }
-     box(g,x,.72,-1.5,.08,1.0,.08,steel);box(g,x,.26,-1.5,.9,.06,.4,steel)
-   }
+   box(g,0,.11,-.55,8.6,.22,3.7,navy);box(g,0,.205,1.305,8.6,.03,.02,warm);box(g,0,.225,-.55,8.4,.012,3.5,mat(0x474c52,.94,0));
+   // The driver faces away from the Commons, so the crowd sees the screens over a shoulder.
+   near.push(racingRigs(api,g));
    for(const x of [-4.1,4.1])for(const z of [-2.2,1.1]){cyl(g,x,1.72,z,.06,.06,3.0,steel,12);block(g,x,z,.3,.3)}
-   box(g,0,3.28,-.55,8.6,.12,3.7,navy);box(g,0,3.2,-.55,8.3,.03,3.4,dark);for(const x of [-2.8,0,2.8])box(g,x,3.17,-.3,1.6,.02,.1,warm);
+   box(g,0,3.28,-.55,8.6,.12,3.7,navy);box(g,0,3.2,-.55,8.3,.03,3.4,dark);const lamp=new T.MeshBasicMaterial({color:0xfff0dc});lamp.name='LED warm rigs';for(const x of [-2.8,0,2.8])for(const z of [-1.5,.35])box(g,x,3.17,z,1.8,.02,.1,lamp);
    box(g,0,3.52,1.24,8.6,.5,.1,navy);box(g,0,3.25,1.3,8.6,.05,.03,maroon);label(g,'RACING SIMULATORS',0,3.52,1.3,5.2,.32);
    for(let x=-3.6;x<=3.61;x+=1.2)for(const z of [-1.7,-.55,.6])block(g,x,z,1.1,1.0);
    if(decals)shadow(g,0,-.55,10,5,.5,.016)
@@ -210,5 +156,7 @@ export function buildPlaza(api){
    const view=i===2?[x-Math.sin(a)*1.05,z-Math.cos(a)*1.05,Math.atan2(Math.sin(a),-Math.cos(a)),-.03]:[vx,vz,Math.atan2(x-vx,vz-z),.02];
    spots.push({x,z,title:names[i],view})
  }
- return {spots}
+ return {spots,
+  // Shows or hides the fine parts for where the visitor stands. True when that changed.
+  nearBy({x,y,z}){const show=Math.hypot(x,y,z)<78;if(near[0].visible===show)return false;for(const o of near)o.visible=show;return true}}
 }
