@@ -13,3 +13,8 @@
 
 ## 2026-12-25 19:26 · The photographed sky for the walk
 - mats/sky.jpg (118 KB): the upper half of mats/scans/sky.exr, turned so its sun stands where the campus sun stands, with the same film curve as the look-around pictures.
+
+## 2026-12-25 20:35 · Job 1 done: floors mirror the room as it is now
+- Done live with Kev. Both reflection pictures still showed the old red lifts, a display car, orange sofas and strip lights that are gone, on every shiny floor of the halls and the Commons. They are made again from the walk as it stands: the hall from bay 2, the lounge from beside the oak. 1024 x 512 (they were 542 x 271), 126 and 151 KB.
+- New tool render/bake-probes.cjs makes both in under two minutes, no Blender: 70 views from each place, laid into one all-round picture, with the old reflections kept out. RUN IT AGAIN whenever a hall, the lounge or the sky changes, or floors will show what is no longer there.
+- Checked in pictures at the garage stop, bay 2, a side wall and the lounge: the back windows and the hanging lamps stand in the hall floor, the dome and its lettering in the lounge floor. Not checked: a real phone or a headset.
