@@ -32,7 +32,7 @@ export function buildAcademy(api){
  });
  slab.wrapS=slab.wrapT=T.RepeatWrapping;slab.repeat.set(12,5);
  const concrete=new T.MeshStandardMaterial({map:slab,color:0xa9aeb2,roughness:.3,metalness:.06});
- concrete.name='Classroom floor';
+ concrete.name='Classroom floor';api.slabs?.(concrete,{size:3.92,tint:[.345,.338,.322],shine:.42});
  // Painted block in the charcoal navy of the reference rooms.
  const courses=texture(1024,512,(c,w,h)=>{
    c.fillStyle='#070d1a';c.fillRect(0,0,w,h);

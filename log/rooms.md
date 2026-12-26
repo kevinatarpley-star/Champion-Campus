@@ -21,3 +21,7 @@
 
 ## 2026-12-25 01:03 · Classroom ceilings and wall light
 - academy.js: a lighter ceiling that takes the light, and hardly any painted glow on the walls: the measured light does it.
+
+## 2026-12-26 02:24 · Classroom floors: polished concrete
+- Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
+- The drawn floor with its green cast is gone. api.slabs, joints every 3.9 m, sealed.
