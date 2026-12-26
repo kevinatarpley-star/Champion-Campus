@@ -2,7 +2,7 @@ import {recoveryMaterials} from './recovery.js?v=fc53017a';
 import {reflections} from './reflections.js?v=e7fca3e0';
 import {shopFinish,blockWalls} from './shop-finish.js?v=394ec675';
 import * as T from './three.module.js';
-import {hangout} from './hangout.js?v=4010a1dd';
+import {hangout} from './hangout.js?v=18732dd3';
 import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=26570a94';
 import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.js?v=ec069073';
 import {finisher,keepColours,realLamps,realGlass,asLight} from './light-finish.js?v=26a3de82';
