@@ -2,7 +2,7 @@
 // 300 mm wheel on its motor, three pedals and three 32 inch 16:9 screens (708.4 x 398.5 mm of picture each).
 // The driver faces -z. The screens show Champion Circuit from the front row of the grid, traced by
 // render/pano.py (the pose `circuit`). Nothing on them is a reading or a lap time.
-import {kit} from './plaza-kit.js';
+import {kit} from './plaza-kit.js?v=3982b14a';
 export function racingRigs(api,parent,{at=[-2.8,0,2.8],y:Y=.23,z:Z=.45}={}){
  const {T,mat,mesh,picture}=api,pi=Math.PI,k=kit(T),{soft,plate,panel,turned,pipe,rod,smooth,add}=k;
  const bar=mat(0xa7acb0,.36,.8),steel=mat(0xb4babd,.3,.85),black=mat(0x0d0f12,.5,.12),shell=mat(0x7d1420,.16,.2),suede=mat(0x26292e,.96,0),insert=mat(0x64101b,.95,0),rubber=mat(0x15171a,.86,0),carbon=mat(0x1a1d21,.32,.3),red=mat(0x8e1220,.4,.15),blue=mat(0x1d4f8a,.4,.15),pale=mat(0xd8d6cf,.5,.05),dark=mat(0x23272c,.62,.35);

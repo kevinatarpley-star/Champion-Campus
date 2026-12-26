@@ -6,7 +6,7 @@
 // holes on 275 mm, bore 221 mm, four hand holes, offset 5.5. Tires 225/70R19.5: 810 mm tall, 226 mm wide.
 // The sheet gives no shape for the nose, the glass and the lamps. Those are drawn as such vans look.
 // x runs to the front bumper, +z is the curb side, where a food truck serves.
-import {kit} from './plaza-kit.js';
+import {kit} from './plaza-kit.js?v=3982b14a';
 export function foodTruck(api,parent,{menu,x:X0=0,z:Z0=0}){
  const {T,mat,mesh,texture,label,plate:logo}=api,pi=Math.PI,k=kit(T),{soft,plate,panel,turned,pipe,rod,smooth,add}=k,inch=.0254;
  const g=new T.Group();g.name='Food truck';g.position.set(X0,0,Z0);parent.add(g);
