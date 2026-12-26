@@ -26,3 +26,6 @@
 - approach.js: the painted yellow windows are gone. The shader works out a room behind every 4.4 m of glass for where the visitor stands: ceiling lights, desks, screens, doors, blinds in one room of four. No geometry. The lean renderer and the offline pictures use a calmer daytime picture of the same glass.
 - The canopies over the entrances have cedar boards and six downlights each.
 - Next: a lobby with depth behind the entrance doors.
+
+## 2026-12-25 23:01 · The bridge edge no longer flickers
+- approach.js: the navy beam and the concrete deck of the bridge shared one plane for 20 cm and flickered in stripes. The beam ends under the deck now.

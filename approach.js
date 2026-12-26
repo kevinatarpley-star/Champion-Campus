@@ -206,7 +206,7 @@ export function buildApproach(api,plant={}) {
  box(span,AX,DECK-.2,96.75,11,.4,33.5,concrete);
  ribbon(span,[[AX,DECK+.035,79.9],[AX,DECK+.035,113.5]],11,road.deck);
  for(const x of [40.8,51.2]){
-   box(span,x,5.05,95.25,.6,1.5,30.5,band);
+   box(span,x,4.952,95.25,.6,1.304,30.5,band);
    box(span,x,4.33,95.25,.72,.07,30.5,red);
    railing(span,[x<AX?40.67:51.33,DECK,80],[x<AX?40.67:51.33,DECK,113.5])
  }
