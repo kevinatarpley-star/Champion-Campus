@@ -461,3 +461,7 @@
 ## 2026-12-25 21:14 · The bridge, the circuit and Service Advisor Training
 - Done live with Kev. Look-around pictures made the new way so far: 15 campus entrance bridge strip trail headquarters advisor owner pool office commons garage gallery detail track.
 - HOLD UNTIL 23:45 ON 12-25: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-25 22:41 · Six more photo-real stops: DVI Training, Tools, the bays with the new halls, stairs, coffee bar, billiards
+- Done live with Kev. Look-around pictures made the new way so far: 20 campus entrance bridge strip trail headquarters advisor dvi owner tools pool office commons stairs garage gallery detail cafe billiards track.
+- HOLD UNTIL 00:45 ON 12-26: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.

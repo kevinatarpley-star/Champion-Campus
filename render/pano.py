@@ -141,18 +141,18 @@ STOPS={
  'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),like=OFFICE,exposure=2.55,strips=12.),
  'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),like=ROOM,sun_height=16,exposure=2.15,pendant=18.),
  'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),like=COURT),
- 'roof':dict(eye=(2.55,19.27,-32.55),ahead=(-3.4220,19.27,-40.5710),like=SHOP,exposure=.4,lamp=32.,lines=1.5,navy=(3.8,3.8,5.2),roofing=(2.9,3.19)),
+ 'roof':dict(eye=(2.55,19.27,-32.55),ahead=(1.1111,19.27,-22.6541),like=SHOP,exposure=.4,lamp=32.,lines=1.5,navy=(3.8,3.8,5.2),roofing=(2.9,3.19)),
  'office':dict(eye=(-12.1,14.58,-42.32),ahead=(-18.2831,14.58,-34.4607),like=OFFICE,exposure=2.,strips=24.),
  'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),like=COURT),
  'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),like=COURT),
  'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),like=COURT),
  'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),like=COURT),
- 'toolwall':dict(eye=(-16.7938,1.64,-16.7938),ahead=(-23.8649,1.64,-23.8649),like=COURT),
+ 'toolwall':dict(eye=(-17.4514,1.64,-17.4514),ahead=(-24.5225,1.64,-24.5225),like=COURT,exposure=1.15),
  'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),like=COURT),
  'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),like=SHOP,sun_height=20,exposure=2.05,lamp=30.),
  'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
  'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85,lounge=(3.4,.09,.24)),
- 'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT),
+ 'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT,exposure=1.05),
  'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),like=COURT),
  # No stop of the tour: the picture on the screens of the racing simulators, from the front row of the grid.
  # PIECE=.31,.69,.42,.58 at 6144 wide, then three views of 42.1 by 24.4 degrees, 43 degrees apart, side by side.
@@ -673,8 +673,8 @@ for m in b.data.materials:
   val('Alpha',.16);val('Metallic',.5);val('Roughness',.04)
  if m.name.startswith('LED'):
   val('Emission Strength',env('LED',1.5 if 'strips' not in stop and 'pendant' not in stop else 4.))
- if m.name.startswith(('LED warm kitchen','LED warm rigs')):
-  # The strips over the serving window light the kitchen of the food truck, those under the canopy the simulators.
+ if m.name.startswith(('LED warm kitchen','LED warm rigs','LED warm tools')):
+  # The strips over the serving window light the kitchen of the food truck, those under the canopy the simulators, and the one over the board the wrenches.
   val('Emission Strength',28. if 'kitchen' in m.name else 40.);m.cycles.emission_sampling='FRONT'
  if m.name.startswith('LED warm street'):
   val('Emission Strength',1.)
@@ -948,7 +948,7 @@ if stop.get('roofing'):
  # that are a little smoother, dirt along the joints and a fine grain near the visitor's feet.
  bx,bz=stop['roofing'][:2];floor=stop['eye'][1]-1.64
  for o in b.data.objects:
-  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 767e80'):continue
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(('Finish 767e80','Roof deck')):continue
   turn=o.matrix_world.to_3x3();faces=[p for p in o.data.polygons if (turn@p.normal).z>.9 and abs((o.matrix_world@p.center).z-floor)<.25]
   if not faces:continue
   pts=[o.matrix_world@o.data.vertices[v].co for p in faces for v in p.vertices]
@@ -981,7 +981,8 @@ if stop.get('roofing'):
   tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',dirt,.09)));tone=calc('MULTIPLY',tone,calc('SUBTRACT',1.,calc('MULTIPLY',puddle,.13)))
   seen=nt.nodes.new('ShaderNodeCameraData');close=span(seen.outputs['View Distance'],2.5,8.,1.,0.,True);speck=cloud(55.,2.,.5);grain=calc('MULTIPLY',speck,calc('MULTIPLY',close,.25))
   tone=calc('MULTIPLY',tone,calc('ADD',1.,calc('MULTIPLY',calc('SUBTRACT',speck,.5),calc('MULTIPLY',close,.16))))
-  col=bs.inputs['Base Color'].default_value;pale=env('ROOFING',stop['roofing'][2] if len(stop['roofing'])>2 else 1.25)
+  col=(.181,.209,.216);pale=env('ROOFING',   # the grey of the walk's slab: its deck wears a picture now
+   stop['roofing'][2] if len(stop['roofing'])>2 else 1.25)
   paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';paint.inputs[0].default_value=(col[0]*1.17*pale,col[1]*1.03*pale,col[2]*.89*pale);nt.links.new(tone,paint.inputs['Scale'])
   seal=nt.nodes.new('ShaderNodeMix');seal.data_type='RGBA';nt.links.new(joint,seal.inputs[0]);nt.links.new(paint.outputs[0],seal.inputs[6]);seal.inputs[7].default_value=(.030,.032,.035,1.)
   nt.links.new(seal.outputs[2],bs.inputs['Base Color'])
