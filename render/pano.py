@@ -9,8 +9,8 @@
 #   PIECE=.36,.66,.47,.58 python3 render/pano.py 4096 48 commons, then the same with: lay commons
 #                                                      (a piece again with many samples, laid into the picture)
 #   python3 render/pano.py pair commons                (do the two eyes in pano/ belong together?)
-#   python3 render/pano.py 4096 14 garage              (also lobby reception waiting lesson office2 restroom lecture:
-#                                                       path-traced from their own models by render/interiors/around.py)
+#   python3 render/pano.py 4096 11 garage              (also lobby reception waiting lesson lecture: rooms with the campus
+#                                                       outside. office2 and restroom go to render/interiors/around.py)
 #
 # A run writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr, the same picture before the
 # tone curve. render/README.md has the steps, the settings and the sources of everything scanned.
@@ -145,12 +145,15 @@ def pos(x,y,z):return Vector((x,-z,y))
 #     beside the joints is and how much smoother the stone is where people walk
 #   grass: real blades, out to how many metres and how far apart the near tufts stand
 #   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
+#   hall: the visitor stands in this hall (0 to 3, 4 is the lecture hall). It keeps every lamp, and the sun comes in
+#     from the front left, as it does in the walk (render/interiors/bake.py)
 #   pendant, ceiling: a classroom's lamp discs and the lift of its ceiling
 #   strips, navy, carpet, panels: an office floor's light lines, its navy paint, its carpet tiles (width, how
 #     far apart in tone, how much darker where walked) and its acoustic ceiling (width, length, joint)
 #   roofing: the two bay sizes of the cut joints in the roof deck of Headquarters
 SHOP=dict(deck=1)
-COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),paving=(.06,.22,.14),plaza=(.06,.22,.14))
+COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),paving=(.05,.22,.08),plaza=(.06,.22,.14))
+INSIDE=dict(COURT,halls=(2.,1.2))
 ROOM=dict(ceiling=12.,kelvin=4600.)
 OFFICE=dict(sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
 GROUNDS=dict(exposure=.55,grass=(26.,.24))
@@ -175,16 +178,16 @@ STOPS={
  'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),like=COURT),
  'toolwall':dict(eye=(-17.4514,1.64,-17.4514),ahead=(-24.5225,1.64,-24.5225),like=COURT,exposure=1.15),
  'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),like=COURT),
- # The ground-floor rooms and the lecture hall are path-traced from their own full models.
- # render/interiors/around.py makes these pictures. This script hands them over.
- 'garage':dict(eye=(-17.9000,1.64,-42.3000),ahead=(-7.9000,1.64,-42.3000),rooms=1),
- 'lobby':dict(eye=(11.6000,1.64,-34.7000),ahead=(18.1938,1.64,-42.2181),rooms=1),
- 'reception':dict(eye=(-43.2000,1.64,-10.4000),ahead=(-48.1757,1.64,-1.7258),rooms=1),
- 'waiting':dict(eye=(19.2000,1.64,-42.6000),ahead=(25.9546,1.64,-35.2261),rooms=1),
- 'lesson':dict(eye=(1.2000,1.64,-34.6000),ahead=(8.0164,1.64,-41.9169),rooms=1),
+ # The rooms on the ground floor and the lecture hall, with the real campus outside their glass. The two without a
+ # window are made from their own model alone: render/interiors/around.py does that, and this script hands them over.
+ 'garage':dict(eye=(-17.9000,1.64,-42.3000),ahead=(-7.9000,1.64,-42.3000),like=INSIDE,hall=0,exposure=1.5),
+ 'lobby':dict(eye=(11.6000,1.64,-34.7000),ahead=(18.1938,1.64,-42.2181),like=INSIDE,hall=0,exposure=1.6),
+ 'reception':dict(eye=(-43.2000,1.64,-10.4000),ahead=(-48.1757,1.64,-1.7258),like=INSIDE,hall=1,exposure=1.6),
+ 'waiting':dict(eye=(19.2000,1.64,-42.6000),ahead=(25.9546,1.64,-35.2261),like=INSIDE,hall=0,exposure=1.6),
+ 'lesson':dict(eye=(1.2000,1.64,-34.6000),ahead=(8.0164,1.64,-41.9169),like=INSIDE,hall=0,exposure=1.0),
  'office2':dict(eye=(5.5000,1.64,-48.0000),ahead=(10.7269,1.64,-56.5252),rooms=1),
  'restroom':dict(eye=(12.2000,1.64,-48.7500),ahead=(6.3896,1.64,-56.8888),rooms=1),
- 'lecture':dict(eye=(48.7417,3.11,-59.3257),ahead=(48.0882,3.11,-49.3471),rooms=1),
+ 'lecture':dict(eye=(48.7417,3.11,-59.3257),ahead=(48.0882,3.11,-49.3471),like=INSIDE,hall=4,exposure=1.8),
  'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
  'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85),
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT,exposure=1.05),
@@ -226,6 +229,14 @@ flat=math.hypot(sx,sz)
 asked=os.getenv('SUN_HEIGHT') or stop.get('sun_height')
 height=math.radians(float(asked)) if asked else math.atan2(sy,flat)
 sun_dir=Vector((sx/flat*math.cos(height),-sz/flat*math.cos(height),math.sin(height)))
+def place_of(k):
+ # Where a hall stands (0 to 3), and the lecture hall (4), as garages.js and lecture.js have it.
+ if k<4:return Matrix.Rotation(k*math.pi/2,4,'Z')@Matrix.Translation((0,0,.012))
+ cx,cz=(float(re.search(q+r'=(-?\d+)',open(base+'/lecture.js').read()).group(1)) for q in ('CX','CZ'));return Matrix.Translation((cx,-cz,.012))@Matrix.Rotation(-(math.pi/2-.72)-math.atan2(1,-1),4,'Z')
+if 'hall' in stop:
+ k=stop['hall'];high,left=(63,-28) if k<4 else (53,-14)
+ sun_dir=place_of(k).to_3x3()@Matrix.Rotation(math.radians(left),3,'Z')@Vector((0,-math.sin(math.radians(high)),math.cos(math.radians(high))))
+ c.diffuse_bounces=4
 sun=b.data.lights.new('Sun','SUN');sun.energy=env('SUN',4.6);sun.color=(1.,.93,.82);sun.angle=math.radians(env('SUN_SOFT',1.6))
 so=b.data.objects.new('Sun',sun);s.collection.objects.link(so)
 so.rotation_euler=(-sun_dir).to_track_quat('-Z','Y').to_euler()
@@ -572,8 +583,8 @@ def real_pool():
  print('POOL',round(x1-x0,2),'x',round(y1-y0,2),'cut out of',opened,'surfaces',flush=True)
 
 def real_paving():
- # Cast stone at its true size: chips of 6 to 14 mm in a grey binder that a scan of real concrete
- # stains a little. The walk's own picture of the round floor has flecks as wide as a hand.
+ # Outside the dome cast stone at its true size: chips of 6 to 14 mm in a grey binder that a scan of real concrete
+ # stains a little.
  court=[o for o in b.data.objects if o.type=='MESH' and o.name.startswith('Surface') and 100.<o.dimensions.x<120. and 100.<o.dimensions.y<120. and o.dimensions.z<.01 and abs(o.bound_box[0][2])<.01]
  flat={sl.material for o in court for sl in o.material_slots if sl.material}
  for m in list(b.data.materials):
@@ -588,8 +599,10 @@ def real_paving():
   stain=g.math('MULTIPLY',g.span(bw.outputs[0],.36,.62,.86,1.12),g.span(bw2.outputs[0],.36,.62,.94,1.06));k=g.math('MULTIPLY',grain,stain)
   warm=g.mix(g.math('MULTIPLY',g.span(sep.outputs[2],0.,1.,0.,.10),near),(1,1,1,1),(1.,.86,.72,1))
   if round_:
-   new=g.vec('SCALE',g.mix(1.,(.345,.332,.312,1),warm,'MULTIPLY'),scale=k)
-   for t in [n for n in g.N if n.type=='TEX_IMAGE' and n.image and 'concrete' not in n.image.name]:
+   # Under the dome the walk has polished terrazzo (atmosphere-ground.js): the same picture, 80 cm to a tile, in two
+   # directions that take turns, so no pattern repeats.
+   way=g.span(g.noise(1.1,2.,.5,(5,5,0)),.46,.54,0.,1.,True);new=g.vec('SCALE',g.mix(way,g.scan(base+'/mats/terrazzo.webp',.8),g.scan(base+'/mats/terrazzo.webp',.8,at=g.vec('ADD',g.spot,(.34,.34,0.)),turn=.681)),scale=g.math('MULTIPLY',g.span(g.noise(.31,2.),.3,.7,.92,1.05),g.span(stain,.8,1.2,.95,1.04)))
+   for t in [n for n in g.N if n.type=='TEX_IMAGE' and n.image and not n.image.name.startswith(('concrete','terrazzo'))]:
     for l in list(t.outputs[0].links):
      to=l.to_socket;g.L.remove(l);g.L.new(stain if to.node.type=='BUMP' else new,to)
   else:g.set(Base_Color=g.vec('SCALE',g.mix(1.,g.colour(),warm,'MULTIPLY'),scale=g.math('MULTIPLY',k,.80)))
@@ -669,18 +682,16 @@ def real_halls():
  os.environ.pop('LOW',None);sys.path.insert(0,base+'/render/interiors');import hall,lecture
  for o in [o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Overhead door')]:b.data.objects.remove(o)
  eye=pos(*stop['eye']);lift=[env(k,v) for k,v in zip(('HALLS','HALL_LINES'),stop['halls'])];share=4.6/15;old=set(b.data.materials);n=lamps=0   # 15 is the sun of the rooms' own pictures, 4.6 the sun here.
- src=open(base+'/lecture.js').read();cx,cz=(float(re.search(q+r'=(-?\d+)',src).group(1)) for q in ('CX','CZ'))
- at_=[Matrix.Rotation(k*math.pi/2,4,'Z')@Matrix.Translation((0,0,.012)) for k in range(4)]+[Matrix.Translation((cx,-cz,.012))@Matrix.Rotation(-(math.pi/2-.72)-math.atan2(1,-1),4,'Z')]
  for kind,places in (('a',(0,2)),('b',(1,3)),('lecture',(4,))):
   have=set(b.data.objects);hall.build(kind) if kind in 'ab' else lecture.build();made_=[o for o in b.data.objects if o not in have];stay=[]
   for o in made_:
    if o.get('proto') or o.get('zone')=='out':continue
    stay.append((o,o.matrix_basis.copy()))
   for k in places:
-   turn=at_[k];near=((turn@Vector((0,43 if k<4 else 0,0)))-eye).length<45.
+   turn=place_of(k);near=((turn@Vector((0,43 if k<4 else 0,0)))-eye).length<45.
    for o,at in stay:
     # Far halls keep their strong lamps only, and no hall those of its rear rooms: they cost grain and nobody sees them.
-    if o.type=='LIGHT' and o.data.energy<(45. if near else 300.):continue
+    if o.type=='LIGHT' and o.data.energy<(0. if k==stop.get('hall') else 45. if near else 300.):continue
     q=o.copy();s.collection.objects.link(q);q.matrix_basis=turn@at;n+=1;lamps+=o.type=='LIGHT'
   for d in {o.data for o,_ in stay if o.type=='LIGHT'}:d.energy*=share*lift[0]
   b.data.batch_remove(made_)
@@ -1069,7 +1080,7 @@ if stop.get('paving'):
   tone=calc('MULTIPLY',tone,calc('ADD',.985,calc('MULTIPLY',walked,.045)))
   paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';nt.links.new(bs.inputs['Base Color'].links[0].from_socket,paint.inputs[0]);nt.links.new(tone,paint.inputs['Scale'])
   nt.links.new(paint.outputs[0],bs.inputs['Base Color'])
-  rough=calc('ADD',calc('SUBTRACT',calc('SUBTRACT',span(mid,.3,.7,.42,.56),calc('MULTIPLY',walked,wear)),calc('MULTIPLY',mark,.07)),calc('MULTIPLY',dirt,.18))
+  rough=calc('ADD',calc('SUBTRACT',calc('SUBTRACT',span(mid,.3,.7,.27,.39),calc('MULTIPLY',walked,wear)),calc('MULTIPLY',mark,.07)),calc('MULTIPLY',dirt,.18))
   nt.links.new(rough,bs.inputs['Roughness'])
   print('PAVING',m.name,'slabs',shade,'apart, dirt',grime,'along 56 strips and',len(rings),'rings, walked stone smoother by',wear,flush=True)
 

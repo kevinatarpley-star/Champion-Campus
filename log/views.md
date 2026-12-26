@@ -484,3 +484,8 @@
 - pano/commons.jpg: 4096 wide, 9 samples, 635 s, 12 minutes in all. One picture now needs 5 GB of memory: run nothing else beside it here.
 - ASK DIRECTOR (the cars): put to Kev on 2026-12-26 at 05:18. No answer yet, so the pictures show what the walk shows.
 - HOLD UNTIL 13:00 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-26 08:42 · Pictures made again with the new shops: cafe campus commons foodtruck stairs 
+- Done live with Kev ("Does this look real to you?").
+- Made with render/pano.py as it stands now, 4096 wide, 9 to 10 samples, 5 to 13 minutes each: cafe campus commons foodtruck stairs . The Food truck had no look-around picture before: its arrows go to the garden, the Commons, the pool and the billiards table. - render/pano.py: under the dome lies the polished terrazzo of the walk. The rooms with a window or an open door (garage, lobby, reception, waiting, lesson, lecture) are stops like all others now, with the real sky, trees and courtyard outside: `hall` says which hall, keeps its lamps and lets the sun in as the walk does. Their old pictures show the courtyard of last week through the glass, cars and all. They follow. - Looked at all of them the whole way round.
+- HOLD UNTIL 14:00 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
