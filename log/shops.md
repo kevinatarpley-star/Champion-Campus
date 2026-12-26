@@ -21,3 +21,6 @@
 - His picture of the bench showed two faults: the cabinets were plain boxes, and the bench stood 1.4 m off the wall with the wall cabinets hanging in the air.
 - garages-bench.js: built to the sizes Rousseau Metal publishes for its technician stations. Three cabinets 48 in wide, 27 deep, 30 in housing on a 4 in recessed base, drawer fronts 3, 3, 4, 4, 6, 6 in with full-width handles, 1 3/4 in stainless top with a no. 4 finish at 36 in; over it three flipper-door cabinets 48 x 14 x 21 in, a light under them, perforated panel with holes 1 in apart. Sources: R cabinet brochure (cisco-eagle.com, Rousseau-Flyers/Drawer-Cabinet-Brochure.pdf) and the automotive catalog (heyzine, dfae4803705e). Not in the papers, so drawn as such cabinets look: the section of the handle, the 1 in frame, the 2 in setback of the base, the 1/8 in gaps. No name and no lock on it.
 - shop-finish.js: painted concrete block worked out as relief (16 x 8 in units, 3/8 in tooled joints, pores, roller stipple). blockWalls() gives it to every block wall on the campus. The old painted-on corner shadows are gone: they still showed where the lift posts had stood.
+
+## 2026-12-26 02:22 · Brass is a metal
+- The same brass as in the Commons.
