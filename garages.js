@@ -1,4 +1,4 @@
-import {rearBench} from './garages-bench.js';
+import {rearBench} from './garages-bench.js?v=5c9cb4ea';
 // Four radial training halls. Local +Z points toward the commons. Units are meters.
 import {doorShop} from './doors.js?v=32cbc02f';
 export function buildGarages(api) {
