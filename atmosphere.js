@@ -1,4 +1,4 @@
-import {sunlight} from './light.js?v=db489a8d';
+import {sunlight} from './light.js?v=07d2085a';
 import {groundwork} from './atmosphere-ground.js?v=ca9115bf';
 import {ink,unfilm} from './light-finish.js?v=f11ed318';
 // A clear spring day: high sun, a photographed sky and fresh grass. Until the photograph has loaded, and
