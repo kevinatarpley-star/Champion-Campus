@@ -1,5 +1,12 @@
 // Look-around views. Where a tour stop has one, a single path-traced picture wraps around the visitor.
 // stop: [picture, first heading to the right, first tilt up, first heading on a tall phone screen],
-// in radians from the stop's own heading. A fifth item is the right-eye picture for a headset: the
-// main picture is then the left eye. render/README.md has the steps for a new picture.
-export const around={advisor:['./pano/advisor.jpg',1.42,-.03,1.78,'./pano/advisor-right.jpg'],garage:['./pano/garage.jpg',.35,-.03,0,'./pano/garage-right.jpg'],foodtruck:['./pano/foodtruck.jpg',.14,-.03,-.11,'./pano/foodtruck-right.jpg'],headquarters:['./pano/headquarters.jpg',.08,.2,.12,'./pano/headquarters-right.jpg'],dvi:['./pano/dvi.jpg',0,-.06,0,'./pano/dvi-right.jpg'],owner:['./pano/owner.jpg',-.12,-.05,-.08,'./pano/owner-right.jpg'],tools:['./pano/tools.jpg',0,-.1,0,'./pano/tools-right.jpg'],pool:['./pano/pool.jpg',0,.12,-.02,'./pano/pool-right.jpg'],roof:['./pano/roof.jpg',-.06,.04,-.1,'./pano/roof-right.jpg'],office:['./pano/office.jpg',-.25,-.05,.1,'./pano/office-right.jpg'],commons:['./pano/commons.jpg',0,.25,0,'./pano/commons-right.jpg'],simulators:['./pano/simulators.jpg',-.14,.05,.07,'./pano/simulators-right.jpg'],electronics:['./pano/electronics.jpg',.33,.1,.08,'./pano/electronics-right.jpg'],stairs:['./pano/stairs.jpg',.3,.22,.27,'./pano/stairs-right.jpg'],gallery:['./pano/gallery.jpg',-.04,-.1,.06,'./pano/gallery-right.jpg'],detail:['./pano/detail.jpg',.12,-.18,.16,'./pano/detail-right.jpg'],cafe:['./pano/cafe.jpg',.08,-.25,.06,'./pano/cafe-right.jpg'],billiards:['./pano/billiards.jpg',.2,-.16,-.04,'./pano/billiards-right.jpg']};
+// in radians from the stop's own heading. render/README.md has the steps for a new picture.
+export const around={campus:['./pano/campus.jpg',0,-.33,0],entrance:['./pano/entrance.jpg',0,.05,0],trail:['./pano/trail.jpg',0,-.14,0]};
+// Where each picture was taken: the eye in metres (x east, y up, z south) and the way it faces (0 is
+// north, right is positive). render/pano.py has the same numbers and render/logic.cjs compares them.
+export const places={campus:[66,66,146,-.3608],entrance:[46,1.64,447,-.36],trail:[266.4,10.805,247.4,3.02]};
+// Where a visitor can step to from each picture. The arrows on the ground and the name pins point there.
+export const ways={campus:'trail entrance',entrance:'trail campus',trail:'entrance campus'};
+// Standing places between the tour stops: name them here and give them a picture, a place and ways above. They
+// are not in the row of pictures. A visitor comes to them by the arrows.
+export const spots={};

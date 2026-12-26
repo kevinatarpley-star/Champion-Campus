@@ -1,38 +1,21 @@
-# Path-traced look-around views for the tour stops. Developer build only.
-# The browser loads the finished JPEG from pano/, never this script or the GLB.
+# Path-traced look-around pictures of the tour stops, and the stills made from them. Developer build only.
+# The browser loads the finished JPEG from pano/, never this script or the exported scene.
 #
-#   pip install --break-system-packages bpy        (Blender 5.3 as a Python module)
-#   node render/export.cjs                         (writes render/exported/campus.glb)
-#   python3 render/pano.py 4096 16 advisor         (width, samples, stop, then optional left|right)
-#   python3 render/pano.py 4096 11 garage
-#   python3 render/pano.py 4096 12 foodtruck
-#   python3 render/pano.py 4096 12 owner
-#   python3 render/pano.py 4096 11 tools
-#   python3 render/pano.py 4096 12 pool
-#   python3 render/pano.py 4096 40 roof
-#   python3 render/pano.py 4096 18 office
-#   python3 render/pano.py 4096 10 commons
-#   python3 render/pano.py 4096 13 simulators
-#   python3 render/pano.py 4096 16 electronics
-#   python3 render/pano.py 4096 13 toolwall
-#   python3 render/pano.py 4096 13 stairs
-#   python3 render/pano.py 4096 10 cockpit
-#   python3 render/pano.py 4096 16 gallery
-#   python3 render/pano.py 4096 10 detail
-#   python3 render/pano.py 4096 12 cafe
-#   python3 render/pano.py 4096 18 billiards
-#   python3 render/pano.py 4096 14 dvi right       (the right eye of a stop, 64 mm from the main picture)
-#   python3 render/pano.py lay pool render/pool-pano-piece.jpg 3940 1130   (lay a many-sample piece into pano/pool.jpg, before mend)
-#   python3 render/pano.py mend cockpit            (join the two ends of both pictures in pano/ behind the visitor)
-#   python3 render/pano.py pair advisor            (do the two eyes in pano/ belong together?)
+#   pip install --break-system-packages bpy OpenEXR    (Blender 5.3 as a Python module, and its picture format)
+#   bash render/oidn/install.sh                        (the denoiser)
+#   node render/export.cjs                             (writes the scene and the places of the pieces)
+#   python3 render/pano.py 4096 9 commons              (width, samples, stop, then optional: right, the second eye of a headset)
+#   python3 render/pano.py still commons               (views/ and thumbs/ from pano/, the first look of the viewer)
+#   python3 render/pano.py pair commons                (do the two eyes in pano/ belong together?)
 #
-# Writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr for regrading.
-# One sun and one sky light everything. The sun keeps the compass bearing of the walk
-# (SUN in atmosphere.js) and can sit lower for interiors, so windows throw long shadows.
-import bpy as b, sys, os, re, math, time
-from mathutils import Vector
+# A run writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr, the same picture before the
+# tone curve. render/README.md has the steps, the settings and the sources of everything scanned.
+import bpy as b, bmesh, sys, os, re, math, time, glob, json, random, subprocess
+import numpy as np
+from mathutils import Vector, Matrix
 args=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else sys.argv[1:]
-base=os.getcwd()
+base=os.getcwd();SCAN=base+'/mats/scans'
+env=lambda k,d:float(os.getenv(k,d))
 
 def pair(stop):
  # Do the two eyes of a stop belong together? Cuts the main picture (the left eye) into blocks and
@@ -40,7 +23,6 @@ def pair(stop):
  # far things must not move, nothing may sit a pixel higher or lower, and the poles must match.
  # What is left over after the shift shows anything that is in one eye only: a scene that changed
  # between the two renders, or lettering drawn with another font.
- import numpy as np
  def read(path):
   im=b.data.images.load(path);w,h=im.size;px=np.empty(w*h*4,np.float32);im.pixels.foreach_get(px)
   return px.reshape(h,w,4)[::-1,:,:3]*255.
@@ -103,273 +85,79 @@ def pair(stop):
  elif np.percentile(shift[seen],98)<1:why.append('nothing shifts, so there is no depth (the same picture twice?)')
  print('PAIR OK' if not why else 'PAIR SUSPECT: '+'; '.join(why)+'. Open render/'+stop+'-pair-leftover.jpg and look where it is bright.')
  sys.exit(1 if why else 0)
+def still(stop):
+ # The tour shows a flat picture first and swaps it for the look-around view when that has loaded. The
+ # flat one is cut from the same picture with the heading in around.js and the lens of panorama.js.
+ from PIL import Image
+ entry=re.search(r"\b"+stop+r":\[([^\]]+)\]",open(base+'/around.js').read())
+ if not entry:print('NOT CUT: '+stop+' is not listed in around.js');sys.exit(1)
+ yaw,pitch=[float(v) for v in entry.group(1).split(',')[1:3]];a=np.asarray(Image.open(base+'/pano/'+stop+'.jpg').convert('RGB')).astype(np.float32);H,W=a.shape[:2]
+ w,h=1240,804;k=2;f=(h*k/2)/math.tan(math.radians(66)/2);X,Y=np.meshgrid((np.arange(w*k)+.5-w*k/2)/f,-(np.arange(h*k)+.5-h*k/2)/f);Z=np.ones_like(X)
+ c,q=math.cos(pitch),math.sin(pitch);Y,Z=Y*c+Z*q,Z*c-Y*q;c,q=math.cos(yaw),math.sin(yaw);X,Z=X*c+Z*q,Z*c-X*q
+ u=(np.arctan2(X,Z)/(2*math.pi)+.5)*W-.5;v=(.5-np.arctan2(Y,np.hypot(X,Z))/math.pi)*H-.5;i=np.floor(u).astype(int);j=np.floor(v).astype(int);fu,fv=(u-i)[...,None],(v-j)[...,None]
+ g=lambda y,x:a[np.clip(y,0,H-1),x%W];o=(g(j,i)*(1-fu)+g(j,i+1)*fu)*(1-fv)+(g(j+1,i)*(1-fu)+g(j+1,i+1)*fu)*fv
+ im=Image.fromarray(np.clip(o+.5,0,255).astype(np.uint8)).resize((w,h),Image.BOX)
+ im.save(base+'/views/'+stop+'.jpg',quality=92);im.resize((248,160),Image.LANCZOS).save(base+'/thumbs/'+stop+'.jpg',quality=80);print('CUT views/'+stop+'.jpg and thumbs/'+stop+'.jpg')
+
 if args[0]=='pair':pair(args[1])
-
-def mend(stop):
- # The denoiser does not know that the two ends of the picture meet behind the visitor. It leaves
- # a faint step there, strongest in the last three columns at each end: a line down a plain
- # surface, such as a seat back a hand away. This measures the step just inside those columns, row
- # by row and colour by colour, smooths it down the plain rows and shares it out over the last
- # sixty-fourth of the picture on each side, so both sides meet in the middle. Then it draws the
- # three end columns on each side again as a straight run between their inner neighbours, except
- # in rows where strong detail crosses the ends (see below). It does the same to both eyes in
- # pano/ and saves them again with the tables Blender saved them with.
- import numpy as np
- from PIL import Image
- for file in (stop+'.jpg',stop+'-right.jpg'):
-  path=base+'/pano/'+file
-  if not os.path.exists(path):continue
-  a=np.asarray(Image.open(path).convert('RGB')).astype(np.float32);H,W=a.shape[:2];M=W//64;K=3
-  before=float(np.abs(a[:,0]-a[:,-1]).mean())
-  step=a[:,K:K+6].mean(1)-a[:,W-K-6:W-K].mean(1)
-  # Only a plain row shows the denoiser's step. Where a band, a strip or a shadow edge crosses the
-  # ends at a slant, the two sides differ because the picture does, and sharing that out drew a
-  # step of its own down the band (the navy band round the dome at the Racing simulators: 8 grey
-  # levels on average, 16 at most). So a row counts in full only while its step is under 6 grey
-  # levels and neither side changes by more than 3 within its own six columns, and not at all
-  # from 12 and 6. The step is the mean of the rows that count among the seventeen around, and
-  # it fades out where fewer than half of them do.
-  inner=np.maximum(np.abs(a[:,K:K+3].mean(1)-a[:,K+3:K+6].mean(1)),np.abs(a[:,W-K-6:W-K-3].mean(1)-a[:,W-K-3:W-K].mean(1))).max(1)
-  plain=np.clip(1.-(np.maximum(np.abs(step).max(1),2.*inner)-6.)/6.,0.,1.);pad=np.pad(plain,(2,2),mode='edge')
-  plain=np.min([pad[k:k+H] for k in range(5)],axis=0)
-  pad=np.pad(step*plain[:,None],((8,8),(0,0)),mode='edge');count=np.pad(plain,(8,8),mode='edge')
-  count=sum(count[k:k+H] for k in range(17))
-  step=np.clip(sum(pad[k:k+H] for k in range(17))/np.maximum(count,1e-3)[:,None],-16.,16.)*np.clip(count/8.5,0.,1.)[:,None]
-  fall=(1.-(np.arange(M)+.5)/M)[None,:,None]
-  a[:,:M]-=step[:,None,:]/2.*fall;a[:,W-M:]+=step[:,None,:]/2.*fall[:,::-1]
-  one,two=a[:,W-K-1].copy(),a[:,K].copy()
-  cols=[(W-K+i)%W for i in range(2*K)];runs=[(1.-(i+1.)/(2*K+1.))*one+(i+1.)/(2*K+1.)*two for i in range(2*K)]
-  # A strut or a post that crosses the two ends at a slant would be drawn twice by a straight run,
-  # as a notch six pixels wide. So a row keeps its own end columns where the run would move them
-  # by 24 grey levels or more on average, takes the run where that is under 12, and blends between.
-  # A line thinner than the run (a dark joint between two ceiling panels) moves few of the six
-  # columns, so its mean stays low and it came out with a grey nick: half of the column that moves
-  # most counts as well.
-  off=np.array([np.abs(a[:,c]-r).mean(1) for c,r in zip(cols,runs)]);far=np.maximum(off.mean(0),off.max(0)/2.);pad=np.pad(far,(2,2),mode='edge')
-  keep=np.clip((np.max([pad[k:k+H] for k in range(5)],axis=0)-12.)/12.,0.,1.)[:,None]
-  for c,r in zip(cols,runs):a[:,c]=keep*a[:,c]+(1.-keep)*r
-  Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2)
-  print('MENDED',file,': the two ends differed by %.2f grey levels and now differ by %.2f;'%(before,float(np.abs(a[:,0]-a[:,-1]).mean())),int((keep>0).sum()),'of',H,'rows keep their own end columns across strong detail, and',int((count<8.5).sum()),'are not plain enough to share a step out in full')
+if args[0]=='still':
+ for name in args[1:]:still(name)
  sys.exit(0)
-if args[0]=='mend':mend(args[1])
+W,spp,name=int(args[0]),int(args[1]),args[2];side=args[3] if len(args)>3 else ''
+def pos(x,y,z):return Vector((x,-z,y))
 
-def lay(picture,pieces):
- # A surface that mirrors, seen at a flat angle from far off, can stay grainy at a sample count
- # that is enough for the rest of the picture: the slate floor of the lounge, seen through the gap
- # between its sofas from the Pool terrace & stage stop, came out as gold grain at 12 samples and
- # as a soft mirror at 600. Such a spot is rendered again alone with PIECE and many samples, and
- # this lays that piece into a picture in pano/ at its place (the pixel its upper left corner
- # belongs to), with an edge ten pixels soft on every side that does not lie on an end of the
- # picture. It saves the picture with the tables and the colour profile Blender saved it with, so
- # it still tells as unmended. Lay all the pieces of one picture in one call, then run mend.
- import numpy as np
- from PIL import Image
- path=base+'/pano/'+picture+'.jpg';im=Image.open(path);icc=im.info.get('icc_profile')
- a=np.asarray(im.convert('RGB')).astype(np.float32);H,W=a.shape[:2];F=10
- t=(np.arange(F)+.5)/F;soft=t*t*(3.-2.*t)
- for file,x,y in pieces:
-  p=np.asarray(Image.open(file if os.path.isabs(file) else base+'/'+file).convert('RGB')).astype(np.float32);h,w=p.shape[:2]
-  if x<0 or y<0 or x+w>W or y+h>H or w<=2*F or h<=2*F:print('NOT LAID',file,': a piece of',w,'x',h,'does not fit at',x,y);sys.exit(1)
-  wx=np.ones(w,np.float32);wy=np.ones(h,np.float32)
-  if x>0:wx[:F]=soft
-  if x+w<W:wx[w-F:]=soft[::-1]
-  if y>0:wy[:F]=soft
-  if y+h<H:wy[h-F:]=soft[::-1]
-  k=wy[:,None]*wx[None,:];was=a[y:y+h,x:x+w];apart=np.abs(p-was).mean(2)
-  print('LAID',file,'into',picture+'.jpg at',x,y,': %d x %d pixels. Round the soft edge the two differ by %.2f grey levels, inside by %.2f'%(w,h,float(apart[(k>0)&(k<.5)].mean()) if ((k>0)&(k<.5)).any() else 0.,float(apart[k>=.999].mean())))
-  a[y:y+h,x:x+w]=was*(1.-k[...,None])+p*k[...,None]
- keep=dict(icc_profile=icc) if icc else {}
- Image.fromarray(np.clip(a+.5,0,255).astype(np.uint8)).save(path,quality=90,subsampling=2,**keep)
- sys.exit(0)
-if args[0]=='lay':lay(args[1],[(args[i],int(args[i+1]),int(args[i+2])) for i in range(2,len(args)-2,3)])
-
-W,spp,name=int(args[0]),int(args[1]),args[2]
-eye_side=args[3] if len(args)>3 else 'mono'
-env=lambda k,d:float(os.getenv(k,d))
-def pos(x,y,z): return Vector((x,-z,y))
-
-# Eye position and the point straight ahead, in the walk's coordinates (metres, y up).
-# These match the tour stops in campus.js so the page can open the view facing the same way.
-# Optional per stop: sun_height in degrees (the walk's own height when left out), exposure in stops,
-# block (the tint of the shop's painted block), concrete (shop floor lightness and roughness factor),
-# lamp (strength of the lamp discs, which also makes the shop's dome pendants light sources),
-# deck (the shop's steel roof deck as painted steel) and lines (with lamp, for a hall seen from
-# outdoors: the strength of the thin light lines that share the lamps' material, so they stay warm).
-# For a classroom lit by its own lamps: pendant (strength of the classroom lamp discs alone),
-# wood (a tint for the walnut tables), polish (how rough the classroom floor is where it is dull
-# and where it shines) and ceiling (the lift of the classroom ceiling alone).
-# For a Headquarters office floor: strips (strength of the long light lines under the ceiling,
-# which become the room's lamps), weave (the two distances in metres between which the carpet's
-# fine weave fades into its plain colour) and navy (a lift for Headquarters' own navy, by colour).
-# And for the surfaces of that floor: carpet (how wide a carpet tile is, how far apart in tone two
-# may be and how much darker the walked ways are; it takes the place of weave), panels (how wide and
-# how long the acoustic panels of the ceiling are and how wide the joint between them is) and veneer
-# (how wide a sheet of walnut veneer is; it takes the place of wood).
-# For a lounge: leather (a tint for the cognac leather of the sofas, by colour, with a soft sheen).
-# For the sunken lounge of the Commons: lounge (cushion, a tint for the ribbed leather cushions, by
-# colour; floor, a lift for its dark stone floor; and if wanted shine, how rough that floor is where
-# it is most and least polished), so the sofas read as cognac leather and the floor as honed slate.
-# For the paving under the dome of the Commons: paving (how far apart in tone two slabs may be, how
-# dark the dirt beside the joints is and how much smoother the stone is where people walk), so the
-# floor reads as laid, walked-on stone and not as one picture repeated.
-# For the paving outside the dome, between the dome and the halls: plaza (the same three numbers),
-# so its square slabs get a shade each, dirt beside the joints, sharp sunk joints and walked paths.
-# For a stop beside the pool: water (the strength of the fine ripples and how many lie in a metre),
-# which lays a clear surface that mirrors over the pool's painted floor.
-# For a stop on the roof of Headquarters: roofing (the two bay sizes in metres of the cut joints,
-# and optionally how pale the concrete is), which turns the flat grey roof into a poured deck.
-# For the stop in the driver's seat: cabin (glass, trim, lamp, seat and liner), which lets light into
-# the car the visitor sits in, deepens its leather, hangs a dome lamp and lines its roof.
+# Eye position and the point straight ahead, in the walk's coordinates (metres, y up). They match the
+# tour stops in campus.js, so the page opens the view facing the same way (render/logic.cjs checks that; the
+# overview hangs in the air and Champion Circuit stands on the grid). `like` takes a shared set, and what the
+# stop names itself wins. The settings:
+#   exposure (stops) and sun_height (degrees; the walk's own height when left out: a low sun lights rooms)
+#   lamp: the strength of the shop's dome pendants, which light the bays. lines: how the thin light lines
+#     that share their material glow. deck: the steel roof deck as painted steel. block: the tint of the
+#     painted block. concrete: how light the shop floor is and how dull
+#   lounge: how much lighter the slate of the sunken lounge is than in the walk, and its least and most shine
+#   paving (under the dome) and plaza (outside it): how far apart in tone two slabs may be, how dark the dirt
+#     beside the joints is and how much smoother the stone is where people walk
+#   grass: real blades, out to how many metres and how far apart the near tufts stand
+#   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
+#   pendant, polish, ceiling: a classroom's lamp discs, its floor (dull, shiny) and the lift of its ceiling
+#   strips, navy, carpet, panels: an office floor's light lines, its navy paint, its carpet tiles (width, how
+#     far apart in tone, how much darker where walked) and its acoustic ceiling (width, length, joint)
+#   roofing: the two bay sizes of the cut joints in the roof deck of Headquarters
+SHOP=dict(block=(.046,.125,.30),concrete=(1.15,.55),deck=1)
+COURT=dict(SHOP,exposure=.6,lamp=32.,lines=1.5,lounge=(3.,.09,.24),paving=(.06,.22,.14),plaza=(.06,.22,.14))
+ROOM=dict(polish=(.20,.08),ceiling=12.)
+OFFICE=dict(sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
+GROUNDS=dict(exposure=.55,grass=(26.,.24))
 STOPS={
- # Service Advisor Training, classroom floor: the gallery in front of the middle classroom.
- 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,floor='C'),
- # Training garage: just inside the door of Bay 01, looking down the shop to the rear windows.
- 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),sun_height=20,exposure=1.85,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1),
- # Food truck, outdoors in the Commons under the walk's own sun: about 10 m from the truck, with
- # the stage screen and the pool terrace to its right and the lounge behind. The bays of the halls
- # are lit by their own lamps and the pool mirrors the stage, as at The Commons stop one step
- # before it in the tour, so the same halls and water look the same from both. It takes `lounge`
- # and `paving` with the numbers of The Commons stop, so the lounge and the floor under the dome
- # behind the visitor look as they do one step before, and `plaza`, which it is the first stop to
- # take: the visitor stands just outside the dome here, on the square slabs that run to the halls,
- # and they fill the lower half of the picture. 12 samples: the `2048 6` test took 84 seconds.
- 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Headquarters, seen from the Commons 10 m from hall A under the walk's own sun. The bays are lit
- # by their own lamps, as in the training garage, and the thin light lines on the hall fronts keep
- # a low warm glow. It stands in the same courtyard as the Food truck stop, on the square slabs
- # between the dome and hall A, so it takes the same settings: `plaza` for the slabs, which fill
- # the lower half of the picture, `paving` and `lounge` for the floor under the dome and the lounge
- # behind the visitor, and `water` with them (the cars hide the pool from this spot). 16 samples:
- # the `2048 6` test took 61 seconds.
- 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # DVI Training, inside Classroom 2 facing the screen. The room looks east over the Commons and
- # the sun stands in the west, so no sun reaches it: the eight lamp discs light the room, and the
- # sunlit Commons shows through the glass behind the visitor under the walk's own sun. 14 samples.
- 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),exposure=2.55,pendant=45.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
- # Shop Owner Training, the first floor of Headquarters above hall A: beside the long table,
- # looking across it to the glass front and the Commons. The sun stands behind the building, so
- # the light lines under the ceiling light the floor and a lower sun reaches in through the west
- # glass and the gap beside the core. The floor is laid carpet tile (`carpet`), the ceiling hangs
- # in acoustic panels (`panels`), the counter, the tables and the walls behind the desks are walnut
- # veneer at its true size (`veneer`) and the sofas are a browner cognac than at the Executive
- # offices (`leather`). 12 samples: the `2048 6` test took 82 seconds.
- 'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),sun_height=22,exposure=2.55,strips=12.,navy=(3.8,3.8,5.2),leather=(.5,.86,1.3),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012),veneer=.8),
- # Tools, inside Classroom 2 facing the screen. The room looks west over the Commons, toward the
- # sun, so a low sun comes through the gallery glass and the glass front behind the visitor, lies
- # across the floor as far as the first tables and climbs the side wall. The lamp discs are turned
- # down so the sun stays the brightest thing in the room. 11 samples.
- 'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),sun_height=16,exposure=2.15,pendant=18.,wood=(.38,.38,.44),polish=(.20,.08),ceiling=12.),
- # Pool terrace & stage, outdoors in the Commons under the walk's own sun: on the paving in front
- # of the pool, looking across the water to the stage and its screen. The hall behind the stage is
- # lit by its own lamps, as at Headquarters, and the pool mirrors what stands behind it. It stands
- # in the same courtyard as the Food truck stop, so it takes the same settings: the visitor stands
- # under the dome here, so `paving` is the floor at the feet and fills the lower half of the
- # picture, `lounge` is the lounge behind the visitor and `plaza` the square slabs on both sides
- # of the pool, past the dome's edge. 12 samples: the `2048 6` test took 80 seconds. At 12 samples
- # the slate floor of the lounge, seen through the gap in the sofas behind the visitor, is gold
- # grain: both eyes carry two pieces of it rendered with 600 samples and laid in with `lay`.
- 'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Helipad, outdoors on the roof of Headquarters under the walk's own sun: a few steps from the
- # landing pad, with the helicopter ahead and the Commons, the dome and all four halls below the
- # glass rail. The roof is a poured concrete deck with cut joints, the stair head reads navy, the
- # hall bays are lit by their own lamps and the pool under the dome mirrors. 40 samples.
- 'roof':dict(eye=(2.55,19.27,-32.55),ahead=(-3.4220,19.27,-40.5710),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,navy=(3.8,3.8,5.2),water=(.12,7.),roofing=(2.9,3.19)),
- # Executive offices, the second floor of Headquarters above Shop Owner Training: in the lounge,
- # looking across the two sofas to the glass front and the Commons. The light lines under the
- # ceiling light the floor, as on the floor below, but twice as strong and with the exposure a
- # stop lower: here the sun lies across the carpet a few steps from the visitor, and at the lower
- # floor's exposure that patch burned white and the sky through the glass went pale. 18 samples.
- 'office':dict(eye=(-12.1,14.58,-42.32),ahead=(-18.2831,14.58,-34.4607),sun_height=22,exposure=1.55,strips=24.,weave=(2.2,4.5),navy=(3.8,3.8,5.2),wood=(.5,.48,.52),leather=(.6,.5,.5)),
- # The Commons, outdoors under the dome and the walk's own sun: a few steps from the lounge, looking
- # across it and the turntable car to Headquarters. All four halls show from here, so their bays
- # are lit by their own lamps, as at Headquarters, and the pool behind the visitor mirrors the
- # stage. The sun falls through the dome and lays the shadows of its ribs on the paving. It takes
- # `lounge` with the numbers of the Turntable close-up, because the lounge lies right in front of
- # the visitor, and `paving`, so the slabs round the lounge read as laid, walked-on stone. With
- # `lounge` a sample costs 65 to 68 seconds at 4096 wide: 10 samples, about eleven minutes an eye.
- 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14)),
- # Racing simulators, outdoors in the Commons under the walk's own sun: on the west side under the
- # canopy ring, about 10 m from the three simulators. The pool, the loungers and the stage are to
- # the left and hall B with its lit bays is to the right. It is the step after the Food truck and
- # stands in the same courtyard, so it takes the same settings as the Food truck stop. The visitor
- # stands just outside the dome, on the square slabs, so `plaza` fills the lower half. 13 samples.
- 'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Electronics wall, outdoors in the Commons under the walk's own sun: on the east side under the
- # canopy ring, about 10 m from the wall with its counter and stools. Headquarters with its lit
- # bays stands behind the wall and hall D is to the right. It is the step after the Racing
- # simulators and stands in the same courtyard, so it takes the same settings as the Food truck
- # stop. The visitor stands just outside the dome, on the square slabs, so `plaza` fills the lower
- # half, and the floor under the dome and the lounge are behind and to the left. 16 samples: the
- # `2048 6` test took 58 seconds.
- 'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Tool wall, outdoors in the Commons under the walk's own sun: on the north-west side under the
- # canopy ring, about 10 m from the wall with its tools, its bench and its red chests. Hall B with
- # its lit bays is to the left, and Headquarters with its lit bays stands behind the wall and to
- # the right. It is the step after the Electronics wall and stands in the same courtyard, so it
- # takes the same settings as the Food truck stop. The visitor stands just outside the dome, on
- # the square slabs, so `plaza` fills the lower half, and the floor under the dome and the lounge
- # are behind. 13 samples: the `2048 6` test took 72 seconds.
- 'toolwall':dict(eye=(-15.7281,1.64,-7.8985),ahead=(-17.5720,1.64,-17.7270),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Stairs and elevator, outdoors in the Commons under the walk's own sun: in the south-west corner,
- # about 13 m from the glass elevator at the end of hall C, with the cherry in its round planter
- # beside it and the end of hall B to the right. The stage and the pool are to the left and behind,
- # and the simulators stand close on the right. It is the step after the Tool wall and stands in
- # the same courtyard, so it takes the same settings as the Food truck stop. The visitor stands
- # on the square slabs, further from the dome than at any other stop, so `plaza` fills the lower
- # half, and the floor under the dome and the lounge are behind, past the pool. 13 samples: the
- # `2048 6` test took 71 seconds.
- 'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Driver's seat, the stop after the Training garage: in the driver's seat of the fastback in
- # Bay 01, facing out through the windscreen and the open bay door to the Commons. The shop takes
- # the settings of the Training garage stop. The cabin takes `cabin`: clear glass, deeper leather,
- # a dome lamp under the roof and a headliner, with the exposure half a stop up, so the seats, the
- # dash and the gauges read while the shop and the Commons keep their colour. 10 samples. Both
- # eyes are in pano/, and the stop is not listed in around.js yet (see render/README.md).
- 'cockpit':dict(eye=(-20.662,1.157,-40.841),ahead=(-21.7399,1.157,-30.8993),sun_height=20,exposure=2.3,block=(.046,.125,.30),concrete=(1.15,.55),lamp=17.,deck=1,cabin=dict(glass=.12,trim=(.72,.56,.54),lamp=5.,seat=.338,liner=(.045,.042,.04))),
- # Classic car gallery, the stop after the Driver's seat: outdoors in the Commons under the walk's
- # own sun, on the east side under the dome, about five metres from the teal coupe on its round
- # plinth. The stage screen, the pool and hall C stand behind the car, the food truck and hall D
- # are to the left, and the lounge with the turntable car is to the right. It stands in the same
- # courtyard as The Commons stop, so it takes the same settings, with `lounge`, `paving` and
- # `plaza` as at the Food truck stop: the visitor stands on the paving under the dome, the lounge
- # lies a few steps to the right and the square slabs begin past the dome's edge. 16 samples: the
- # `2048 6` test took 60 seconds, and a sample at 4096 wide then cost 40 to 42, so each eye took
- # about eleven minutes.
- 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24)),paving=(.06,.22,.14),plaza=(.06,.22,.14)),
- # Turntable close-up, the stop after the Classic car gallery: outdoors in the Commons under the
- # walk's own sun, down in the sunken lounge under the dome, about three metres from the nose of
- # the fastback on its turntable, with the sofas all round and the four halls above the steps. It
- # takes the settings of The Commons stop, and `lounge` for the cushions and the stone floor, which
- # fill the lower half of the picture from down here. 10 samples: the `2048 6` test took 112
- # seconds here, more than at any other Commons stop.
- 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
- # Pit Lane Coffee, the stop after the Turntable close-up: outdoors in the Commons under the walk's
- # own sun, on the paving on the west side of the lounge, a few steps from the coffee bar. Ahead
- # is the bar with its pendants, its counter and its stools in the shade of its own roof, with
- # hall B behind it. A gallery car stands on its plinth on each side, and the lounge with the
- # turntable car is behind the visitor under the dome. It takes the settings of The Commons stop,
- # and `lounge`, so the sofas and the stone floor look as they do at the Turntable close-up one
- # step before. 12 samples.
- 'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
- # Billiards, the stop after Pit Lane Coffee and the last one in the Commons: outdoors under the
- # walk's own sun, on the paving on the east side of the lounge, about two and a half metres from
- # the near rail of the table. Ahead is the table under its rail of three pendants, with a canopy
- # column right behind it, hall D behind that and the food truck a little to the right. An orange
- # gallery car stands on its plinth a step to the left, and the lounge with the turntable car is
- # behind on the right. It takes the settings of The Commons stop, and `lounge`, so the sofas and
- # the stone floor look as they do at the two stops before. 18 samples, which took eleven and a
- # half minutes for the left eye and a little over twelve for the right: take 16 next time.
- 'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),exposure=.4,block=(.046,.125,.30),concrete=(1.15,.55),lamp=32.,lines=4.,deck=1,water=(.12,7.),lounge=dict(cushion=(.48,.39,.39),floor=1.8,shine=(.09,.24))),
- # Places with no picture in pano/ yet (see log/views.md). The main entrance and the bridge view
- # were tried at 2048 wide with 6 samples: the entrance waits for hills that hold up when the
- # visitor turns round, and the bridge waits for the grass and the boulevard buildings.
- 'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),exposure=.4),
- 'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),exposure=.4),
+ 'campus':dict(eye=(66,66,146),ahead=(26,66,40),like=SHOP,exposure=.5,lamp=32.,lines=1.5,far_forest=(1100.,46.)),
+ 'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),like=GROUNDS),
+ 'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),like=GROUNDS),
+ 'strip':dict(eye=(-136.575,1.64,381.4),ahead=(-137.474,1.64,371.44),exposure=.35,grass=(30.,.28)),
+ 'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
+ 'track':dict(eye=(-31,1.64,96.4),ahead=(-21,1.64,95.6),like=GROUNDS),
+ 'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),like=COURT,exposure=.85),
+ 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,pendant=40.),
+ 'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),like=ROOM,exposure=2.55,pendant=45.),
+ 'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),like=OFFICE,exposure=2.55,strips=12.),
+ 'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),like=ROOM,sun_height=16,exposure=2.15,pendant=18.),
+ 'pool':dict(eye=(.45,1.64,14.3),ahead=(.0442,1.64,24.2918),like=COURT),
+ 'roof':dict(eye=(2.55,19.27,-32.55),ahead=(-3.4220,19.27,-40.5710),like=SHOP,exposure=.4,lamp=32.,lines=1.5,navy=(3.8,3.8,5.2),roofing=(2.9,3.19)),
+ 'office':dict(eye=(-12.1,14.58,-42.32),ahead=(-18.2831,14.58,-34.4607),like=OFFICE,exposure=2.,strips=24.),
+ 'commons':dict(eye=(0,1.64,9.68),ahead=(0,1.64,-.32),like=COURT),
+ 'foodtruck':dict(eye=(15.7281,1.64,7.8985),ahead=(17.5720,1.64,17.7270),like=COURT),
+ 'simulators':dict(eye=(-15.7281,1.64,7.8985),ahead=(-17.5720,1.64,17.7270),like=COURT),
+ 'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),like=COURT),
+ 'toolwall':dict(eye=(-16.7938,1.64,-16.7938),ahead=(-23.8649,1.64,-23.8649),like=COURT),
+ 'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),like=COURT),
+ 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),like=SHOP,sun_height=20,exposure=1.85,lamp=17.),
+ 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
+ 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85,lounge=(3.4,.09,.24)),
+ 'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT),
+ 'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),like=COURT),
 }
-stop=dict(STOPS[name])
-# Two helpers for trying a setting. WITHOUT=water,lamp renders the stop without those settings, to
-# compare. PIECE=left,right,bottom,top (shares of the picture, 0 to 1, top is 1) renders only that
-# piece at full size, in seconds, and saves it as render/<stop>-pano-piece.jpg.
+stop=dict(STOPS[name]);stop={**stop.pop('like',{}),**stop}
+# To try a setting: WITHOUT=plaza,lamp leaves settings out, to compare. PIECE=left,right,bottom,top (shares of
+# the picture, 0 to 1, top is 1) renders only that piece at full size and saves render/<stop>-pano-piece.jpg.
 for k in os.getenv('WITHOUT','').split(','):stop.pop(k,None)
 piece=[float(v) for v in os.getenv('PIECE').split(',')] if os.getenv('PIECE') else None
 
@@ -379,11 +167,12 @@ s=b.context.scene
 s.render.engine='CYCLES'
 c=s.cycles
 c.device='CPU';c.samples=spp;c.use_adaptive_sampling=False
-c.use_denoising=True;c.denoiser='OPENIMAGEDENOISE';c.denoising_input_passes='RGB_ALBEDO_NORMAL'
-c.max_bounces=6;c.diffuse_bounces=2;c.glossy_bounces=2;c.transmission_bounces=2;c.transparent_max_bounces=10
+c.use_auto_tile=True;c.tile_size=1024   # Piece by piece, or a 4096 picture with a wood round it does not fit in 8 GB.
+c.use_denoising=False
+c.max_bounces=6;c.diffuse_bounces=2;c.glossy_bounces=2;c.transmission_bounces=2;c.transparent_max_bounces=14
 c.sample_clamp_indirect=6.;c.sample_clamp_direct=0.;c.blur_glossy=.6
 c.caustics_reflective=False;c.caustics_refractive=False
-c.use_light_tree=True
+c.use_light_tree='strips' in stop or 'pendant' in stop   # Rooms with their own lamps need it. Outdoors it only costs time.
 s.render.threads_mode='AUTO'
 s.render.resolution_x=W;s.render.resolution_y=W//2;s.render.resolution_percentage=100
 s.render.use_persistent_data=True
@@ -399,51 +188,443 @@ sun=b.data.lights.new('Sun','SUN');sun.energy=env('SUN',4.6);sun.color=(1.,.93,.
 so=b.data.objects.new('Sun',sun);s.collection.objects.link(so)
 so.rotation_euler=(-sun_dir).to_track_quat('-Z','Y').to_euler()
 
-# Sky: the clear spring blue of the walk, brighter toward the horizon and around the sun,
-# with fair-weather cumulus. The camera sees it at full value, the scene is lit by a share.
-w=b.data.worlds.new('Spring day');s.world=w;w.use_nodes=True;nt=w.node_tree;N=nt.nodes;L=nt.links
-bg=N['Background'];co=N.new('ShaderNodeTexCoord');xyz=N.new('ShaderNodeSeparateXYZ');L.new(co.outputs['Generated'],xyz.inputs[0])
-def mix(kind,fac,one,two):
- n=N.new('ShaderNodeMix');n.data_type='RGBA';n.blend_type=kind
- for k,v in ((0,fac),(6,one),(7,two)):
-  if isinstance(v,b.types.NodeSocket):L.new(v,n.inputs[k])
-  else:n.inputs[k].default_value=v
- return n.outputs[2]
-def maths(kind,one,two):
- n=N.new('ShaderNodeMath');n.operation=kind
- for k,v in ((0,one),(1,two)):
-  if isinstance(v,b.types.NodeSocket):L.new(v,n.inputs[k])
-  else:n.inputs[k].default_value=v
- return n.outputs[0]
-def ramp(value,*stops):
- n=N.new('ShaderNodeValToRGB');e=n.color_ramp.elements;L.new(value,n.inputs[0])
- e[0].position,e[0].color=stops[0];e[1].position,e[1].color=stops[-1]
- for at,colour in stops[1:-1]:e.new(at).color=colour
- return n.outputs['Color']
-blue=ramp(xyz.outputs['Z'],(0.,(.74,.86,.97,1)),(.34,(.30,.56,.93,1)),(1.,(.10,.31,.76,1)))
-dot=N.new('ShaderNodeVectorMath');dot.operation='DOT_PRODUCT';L.new(co.outputs['Generated'],dot.inputs[0]);dot.inputs[1].default_value=sun_dir
-glow=maths('POWER',maths('MAXIMUM',dot.outputs['Value'],0.),9.)
-warm=mix('ADD',glow,blue,(.5,.46,.38,1))
-# Cumulus: stretch the view vector toward the horizon so clouds flatten with distance.
-flatv=N.new('ShaderNodeVectorMath');flatv.operation='MULTIPLY';L.new(co.outputs['Generated'],flatv.inputs[0]);flatv.inputs[1].default_value=(1.5,2.3,0.)
-dome=N.new('ShaderNodeVectorMath');dome.operation='DIVIDE';L.new(flatv.outputs[0],dome.inputs[0])
-spread=N.new('ShaderNodeCombineXYZ');lift=maths('ADD',maths('MAXIMUM',xyz.outputs['Z'],0.),.2)
-for k in range(3):L.new(lift,spread.inputs[k])
-L.new(spread.outputs[0],dome.inputs[1])
-puff=N.new('ShaderNodeTexNoise');puff.inputs['Scale'].default_value=1.15;puff.inputs['Detail'].default_value=5.;puff.inputs['Roughness'].default_value=.56
-L.new(dome.outputs[0],puff.inputs['Vector'])
-cover=ramp(puff.outputs[0],(.56,(0,0,0,1)),(.70,(1,1,1,1)))
-body=ramp(puff.outputs[0],(.57,(.70,.76,.86,1)),(.84,(1.25,1.25,1.25,1)))
-low=N.new('ShaderNodeMapRange');low.inputs['From Min'].default_value=.03;low.inputs['From Max'].default_value=.22;L.new(xyz.outputs['Z'],low.inputs['Value'])
-thin=maths('MULTIPLY',maths('MULTIPLY',cover,low.outputs[0]),.92 if os.getenv('CLOUDS','1')=='1' else 0.)
-clouds=mix('MIX',thin,warm,body)
-path=N.new('ShaderNodeLightPath');share=N.new('ShaderNodeMapRange')
-share.inputs['To Min'].default_value=env('SKY_LIGHT',.42);share.inputs['To Max'].default_value=env('SKY_SEEN',1.)
-L.new(path.outputs['Is Camera Ray'],share.inputs['Value'])
-L.new(clouds,bg.inputs['Color']);L.new(share.outputs[0],bg.inputs['Strength'])
+s.world=b.data.worlds.new('Spring day');s.world.use_nodes=True
 
+# ---- The real things. Every stop takes these: a photographed sky, the finished furniture, plants and trees
+# (exhibits/props), a wood on the hills, blades of grass near the visitor, scanned asphalt and stone, and
+# water with a tiled basin under it.
+def picture(path,linear=False):
+ im=b.data.images.load(path,check_existing=True)
+ if linear:im.colorspace_settings.name='Non-Color'
+ return im
+class Nodes:
+ # A few short words for building a material.
+ def __init__(self,m):
+  m.use_nodes=True;self.m,self.nt=m,m.node_tree;self.N,self.L=self.nt.nodes,self.nt.links
+  self.bs=next((n for n in self.N if n.type=='BSDF_PRINCIPLED'),None);self.end=next((n for n in self.N if n.type=='OUTPUT_MATERIAL'),None)
+  self._where=None
+ def put(self,n,k,v):
+  if isinstance(v,b.types.NodeSocket):self.L.new(v,n.inputs[k])
+  else:n.inputs[k].default_value=v
+ def node(self,kind,**set):
+  n=self.N.new('ShaderNode'+kind)
+  for k,v in set.items():setattr(n,k,v)
+  return n
+ @property
+ def where(self):
+  if self._where is None:self._where=self.node('NewGeometry')
+  return self._where
+ @property
+ def spot(self):return self.where.outputs['Position']
+ def math(self,op,a,c=0.,d=None):
+  n=self.node('Math',operation=op);self.put(n,0,a);self.put(n,1,c)
+  if d is not None:self.put(n,2,d)
+  return n.outputs[0]
+ def vec(self,op,a,c=None,scale=None):
+  n=self.node('VectorMath',operation=op);self.put(n,0,a)
+  if c is not None:self.put(n,1,c)
+  if scale is not None:self.put(n,'Scale',scale)
+  return n.outputs[0]
+ def span(self,v,a,c,lo,hi,smooth=False):
+  n=self.node('MapRange')
+  if smooth:n.interpolation_type='SMOOTHSTEP'
+  for k,x in (('Value',v),('From Min',a),('From Max',c),('To Min',lo),('To Max',hi)):self.put(n,k,x)
+  return n.outputs[0]
+ def noise(self,scale,detail=3.,rough=.55,shift=(0,0,0),at=None):
+  n=self.node('TexNoise');self.put(n,'Scale',scale);self.put(n,'Detail',detail);self.put(n,'Roughness',rough)
+  self.L.new(self.vec('ADD',at or self.spot,shift),n.inputs['Vector']);return n.outputs[0]
+ def mix(self,f,a,c,kind='MIX'):
+  n=self.node('Mix',data_type='RGBA',blend_type=kind,clamp_factor=True)
+  for k,v in ((0,f),(6,a),(7,c)):self.put(n,k,v)
+  return n.outputs[2]
+ def scan(self,path,size,linear=False,at=None,turn=0.):
+  # A scanned picture laid flat over the ground, `size` metres to a tile.
+  c=self.node('Mapping',vector_type='POINT');self.put(c,'Vector',at or self.spot);c.inputs['Scale'].default_value=(1/size,1/size,1/size);c.inputs['Rotation'].default_value=(0,0,turn)
+  t=self.node('TexImage');t.image=picture(path,linear);self.L.new(c.outputs[0],t.inputs[0]);return t.outputs[0]
+ def scan3(self,path,size,linear=False):
+  # The same, laid from three sides and blended, for slopes and walls.
+  c=self.vec('SCALE',self.spot,scale=1/size);t=self.node('TexImage',projection='BOX',projection_blend=.3);t.image=picture(path,linear);self.L.new(c,t.inputs[0]);return t.outputs[0]
+ def normal(self,colour,strength=1.):
+  n=self.node('NormalMap');self.put(n,'Color',colour);self.put(n,'Strength',strength);return n.outputs[0]
+ def bump(self,height,strength=.5,distance=.01,under=None):
+  n=self.node('Bump');self.put(n,'Height',height);self.put(n,'Strength',strength);self.put(n,'Distance',distance)
+  if under is not None:self.L.new(under,n.inputs['Normal'])
+  return n.outputs[0]
+ def colour(self):
+  s=self.bs.inputs['Base Color'];return s.links[0].from_socket if s.is_linked else tuple(s.default_value)
+ def turf(self):
+  # Grass from above: soft patches at three sizes.
+  far=self.noise(.035,3.);mid=self.noise(.32,4.,.6,(9,4,0));fine=self.noise(9.,3.,.65,(2,7,0))
+  col=self.mix(self.span(far,.36,.64,0,1,True),(.050,.082,.020,1),(.075,.098,.028,1));col=self.mix(self.span(mid,.46,.7,0,.65,True),col,(.108,.106,.042,1));col=self.mix(self.span(mid,.25,.42,.6,0,True),col,(.034,.066,.015,1))
+  return self.vec('SCALE',col,scale=self.span(fine,.25,.75,.62,1.38))
+ def set(self,**k):
+  for name,v in k.items():self.put(self.bs,name.replace('_',' '),v)
+
+def mesh_of(name,V,F,uv=None,normals=None):
+ me=b.data.meshes.new(name);n,t=len(V),len(F);k=F.shape[1]
+ me.vertices.add(n);me.vertices.foreach_set('co',np.asarray(V,np.float32).ravel());me.loops.add(t*k);me.loops.foreach_set('vertex_index',np.asarray(F,np.int32).ravel())
+ me.polygons.add(t);me.polygons.foreach_set('loop_start',np.arange(0,t*k,k,dtype=np.int32))
+ if uv is not None:
+  me.uv_layers.new(name='UV').data.foreach_set('uv',np.asarray(uv,np.float32)[F.ravel()].ravel())
+ me.update()
+ if normals is not None:me.normals_split_custom_set_from_vertices(np.asarray(normals,np.float32).tolist())
+ return me
+def stand(me,mat,where=None,name=None):
+ o=b.data.objects.new(name or me.name,me);s.collection.objects.link(o)
+ if mat and not me.materials:me.materials.append(mat)
+ if where is not None:o.matrix_world=where
+ return o
+
+def real_sky():
+ # A photographed sky (Poly Haven, CC0), turned so its sun stands where the campus sun stands. The disc
+ # of the sun is taken out of the picture and its light is given to one sun lamp of the true width.
+ global sun
+ im=b.data.images.load(os.getenv('SKY',SCAN+'/sky.exr'));w_,h_=im.size;px=np.empty(w_*h_*4,np.float32);im.pixels.foreach_get(px);px=px.reshape(h_,w_,4)
+ rgb=px[...,:3];lum=rgb@np.array([.2126,.7152,.0722],np.float32)
+ el=(np.arange(h_)+.5)/h_*math.pi-math.pi/2;az=-((np.arange(w_)+.5)/w_-.5)*2*math.pi
+ d=np.stack([np.cos(el)[:,None]*np.cos(az)[None],np.cos(el)[:,None]*np.sin(az)[None],np.repeat(np.sin(el)[:,None],w_,1)],-1)
+ j,i=np.unravel_index(np.argmax(lum),lum.shape);disc=d[j,i];near=np.degrees(np.arccos(np.clip(d@disc,-1,1)))
+ solid=(math.pi/h_)*(2*math.pi/w_)*np.cos(el)[:,None]*np.ones((1,w_));cut=near<4.;ring=(near>=4.)&(near<5.5);keep=np.median(rgb[ring],0)
+ beam=((rgb[cut]-keep).clip(0)*solid[cut][:,None]).sum(0);skylight=(rgb*np.where(cut,0,1)[...,None]*solid[...,None]*d[...,2:3].clip(0)).sum((0,1))
+ soft=np.clip((near-2.5)/3.,0,1)[...,None];rgb[:]=np.where(near[...,None]<5.5,np.minimum(rgb,keep*(1.6-.6*soft)),rgb)
+ rgb[:h_//2-6]=rgb[h_//2-6:h_//2-4].mean((0,1))*.35
+ px[...,:3]=rgb;im.pixels.foreach_set(px.ravel());im.update()
+ lift=env('SUN',4.6)/float(beam@[.2126,.7152,.0722]);tone=beam/float(beam@[.2126,.7152,.0722])
+ sun.energy=env('SUN',4.6);sun.color=tuple(tone/tone.max());sun.energy*=float(tone.max());sun.angle=math.radians(env('SUN_SOFT',.6))
+ turn=math.atan2(disc[1],disc[0])-math.atan2(sun_dir.y,sun_dir.x)
+ wt=s.world.node_tree;wt.nodes.clear();N,L=wt.nodes,wt.links
+ co=N.new('ShaderNodeTexCoord');ro=N.new('ShaderNodeVectorRotate');ro.rotation_type='Z_AXIS';ro.inputs['Angle'].default_value=turn;L.new(co.outputs['Generated'],ro.inputs['Vector'])
+ te=N.new('ShaderNodeTexEnvironment');te.image=im;te.interpolation='Cubic';L.new(ro.outputs[0],te.inputs[0]);bg=N.new('ShaderNodeBackground');L.new(te.outputs[0],bg.inputs[0]);bg.inputs[1].default_value=lift
+ out=N.new('ShaderNodeOutputWorld');L.new(bg.outputs[0],out.inputs[0]);s.world.cycles.sampling_method='MANUAL';s.world.cycles.sample_map_resolution=1024
+ print('SKY sun',[round(float(v),2) for v in beam*lift],'sky',[round(float(v),2) for v in skylight*lift],'turned',round(math.degrees(turn)),flush=True)
+
+LEAF={'oak':(1.75,1.72,1.15),'oak-2':(1.75,1.72,1.15),'ash':(1.65,1.6,1.1),'pine':(1.35,1.42,1.2),'pine-2':(1.35,1.42,1.2)}
+made={}
+def finished(name,tone=None):
+ # One finished piece as Blender meshes, one for each of its parts.
+ key=(name,tone)
+ if key in made:return made[key]
+ sp=pieces_list[name];raw=open(base+'/exhibits/props/'+name+'.bin','rb').read();out=[]
+ tree=name in ('oak','oak-2','ash','pine','pine-2','cherry','bush','bush-rich')
+ for k,p in enumerate(sp['parts']):
+  n=p['v'];P=np.frombuffer(raw,np.int16,n*4,p['position']).reshape(-1,4)[:,:3]/32767.*sp['half']+np.array(sp['mid'])
+  Q=np.frombuffer(raw,np.int8,n*4,p['normal']).reshape(-1,4)[:,:3]/127.;U=np.frombuffer(raw,np.float32,n*2,p['uv']).reshape(-1,2)
+  I=np.frombuffer(raw,np.uint32 if p['wide'] else np.uint16,p['i'],p['index']).reshape(-1,3)
+  flip=lambda a:np.stack([a[:,0],-a[:,2],a[:,1]],1)
+  leaves=tree and p.get('cut')
+  me=mesh_of(name+' '+str(k),flip(P),I,np.stack([U[:,0],1-U[:,1]],1),None if leaves else flip(Q))
+  if not leaves:me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool))
+  m=b.data.materials.new('Real '+name+' '+str(k)+(' '+tone if tone else ''));g=Nodes(m);m.cycles.emission_sampling='NONE'
+  folder=base+'/exhibits/props/';uv=g.node('UVMap').outputs[0]
+  def tex(f,linear=False):
+   t=g.node('TexImage');t.image=picture(folder+f,linear);g.L.new(uv,t.inputs[0]);return t
+  c=tex(p['color']);col=c.outputs[0]
+  if leaves:
+   # A leaf lets a third of the light through. Each tree and each clump differs a little in tone.
+   who=g.node('ObjectInfo').outputs['Random'];clump=g.noise(1.3,2.,.5)
+   if name=='cherry':
+    tint={'white':(1.,1.,.97),'pink':(1.,.80,.86)}.get(tone,(1.,.93,.95))
+    grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
+    col=g.vec('SCALE',col,scale=g.span(clump,.3,.7,.9,1.08))
+   else:
+    hue=g.node('HueSaturation');g.put(hue,'Color',col);g.put(hue,'Hue',g.math('ADD',.495,g.math('MULTIPLY',g.math('SUBTRACT',who,.5),.05)))
+    g.put(hue,'Saturation',g.span(g.math('FRACT',g.math('MULTIPLY',who,3.77)),0.,1.,.55,.84));g.put(hue,'Value',g.math('MULTIPLY',g.span(g.math('FRACT',g.math('MULTIPLY',who,7.31)),0.,1.,.74,1.22),g.span(clump,.3,.7,.82,1.16)))
+    col=g.mix(1.,hue.outputs[0],(*LEAF.get(name,(1.5,1.5,1.1)),1),'MULTIPLY')
+   g.set(Base_Color=col,Roughness=.55);g.bs.inputs['Specular IOR Level'].default_value=.35
+   tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if name!='cherry' else (1.,.95,.92,1),'MULTIPLY'))
+   both=g.node('MixShader');both.inputs[0].default_value=.36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
+  else:
+   g.set(Base_Color=col,Roughness=float(p.get('rough',1.)),Metallic=float(p.get('metal') if p.get('metal') is not None else (1. if p.get('orm') else 0.)))
+   if p.get('orm'):
+    sep=g.node('SeparateColor');g.L.new(tex(p['orm'],True).outputs[0],sep.inputs[0]);g.set(Roughness=g.math('MULTIPLY',sep.outputs[1],float(p.get('rough',1.))),Metallic=g.math('MULTIPLY',sep.outputs[2],float(p.get('metal',1.))))
+   if p.get('bumps'):g.set(Normal=g.normal(tex(p['bumps'],True).outputs[0]))
+   top=g.bs.outputs[0]
+  if p.get('cut'):
+   gate=g.node('MixShader');g.L.new(g.math('GREATER_THAN',c.outputs[1],float(p['cut'])*(.8 if tree else 1.)),gate.inputs[0]);g.L.new(g.node('BsdfTransparent').outputs[0],gate.inputs[1]);g.L.new(top,gate.inputs[2]);top=gate.outputs[0]
+  g.L.new(top,g.end.inputs[0]);me.materials.append(m);out.append(me)
+ made[key]=out;return out
+def from_walk(at):
+ # A place in the walk (x right, y up, z toward the visitor) as a place in Blender (z up).
+ M=Matrix(np.array(at).reshape(4,4).T.tolist());C=Matrix(((1,0,0,0),(0,0,-1,0),(0,1,0,0),(0,0,0,1)));return C@M@C.inverted()
+def real_pieces():
+ global pieces_list
+ pieces_list=json.load(open(base+'/exhibits/props/props.json'));places=json.load(open(base+'/render/exported/props.json'));n=0
+ for p in places['props']:
+  name={'bush':'bush-rich'}.get(p['name'],p['name'])
+  for me in finished(name):stand(me,None,from_walk(p['at']),'Piece '+name);n+=1
+ # The trees of the grounds, each where the walk has one.
+ old=('Tree bark','Tree leaves','Tree blossom','Tree line','Tree crowns')
+ for o in list(b.data.objects):
+  if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith(old):b.data.objects.remove(o)
+ pick=random.Random(11)
+ for x,y,z,k,flower,r in places['trees']:
+  if flower:name,tone,size=('cherry',flower,k*1.28)
+  else:name,tone,size=(*pick.choice((('oak',None),('oak-2',None),('ash',None))),k*pick.uniform(.85,1.05))
+  M=Matrix.Translation(pos(x,y-.04,z))@Matrix.Rotation(r+pick.random()*6.28,4,'Z')@Matrix.Scale(size,4)
+  for me in finished(name,tone):stand(me,None,M,'Tree '+name);n+=1
+ print('PIECES',len(places['props']),'and',len(places['trees']),'trees:',n,'objects',flush=True)
+
+def scatter(name,spots,kinds,seed=5):
+ # Thousands of copies: one small square for each copy, and Blender stands a tree on every square.
+ rnd=np.random.default_rng(seed);which=rnd.integers(0,len(kinds),len(spots))
+ weights=np.array([k[3] for k in kinds],float);which=rnd.choice(len(kinds),len(spots),p=weights/weights.sum())
+ for k,(kind,lo,hi,_) in enumerate(kinds):
+  at=spots[which==k]
+  if not len(at):continue
+  size=rnd.uniform(lo,hi,len(at));a=rnd.uniform(0,2*math.pi,len(at));c,q=np.cos(a)*size/2,np.sin(a)*size/2
+  V=np.stack([np.stack([at[:,0]+sx*c-sy*q,at[:,1]+sx*q+sy*c,at[:,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
+  base_=stand(mesh_of(name+' '+kind,V,np.arange(len(V)).reshape(-1,4)),None);base_.instance_type='FACES';base_.use_instance_faces_scale=True;base_.show_instancer_for_render=False;base_.show_instancer_for_viewport=False
+  for me in (finished(kind) if isinstance(kind,str) else kind):
+   o=stand(me,None,None,name+' '+kind+' part');o.parent=base_
+ print('SCATTER',name,len(spots),flush=True)
+def surface_points(o,each,seed,test=None):
+ # Points spread evenly over a surface, one for every `each` square metres.
+ me=o.data;me.calc_loop_triangles();t=len(me.loop_triangles);ix=np.empty(t*3,np.int32);me.loop_triangles.foreach_get('vertices',ix)
+ v=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',v);M=np.array(o.matrix_world);v=v.reshape(-1,3)@M[:3,:3].T+M[:3,3];T=v[ix.reshape(-1,3)]
+ area=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)/2;rnd=np.random.default_rng(seed);n=int(area.sum()/each)
+ k=rnd.choice(t,n,p=area/area.sum());r1,r2=np.sqrt(rnd.random(n)),rnd.random(n);p=T[k,0]*(1-r1)[:,None]+T[k,1]*(r1*(1-r2))[:,None]+T[k,2]*(r1*r2)[:,None]
+ return p[test(p)] if test else p
+def thin(p,gap):
+ # Drops points that stand closer than `gap` to one that is already there.
+ cell=np.floor(p[:,:2]/gap).astype(np.int64);keep=np.unique(cell,axis=0,return_index=True)[1];return p[np.sort(keep)]
+def real_forest():
+ hills=next(o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Wooded hills'))
+ eye=pos(*stop['eye'])
+ def off_road(a):
+  t=np.clip((np.abs(a[:,0]-46)-18)/34,0,1);return (-a[:,1]<130)|(t*t*(3-2*t)>.35)
+ p=surface_points(hills,env('FOREST',26.),7,off_road);p=thin(p,3.6);dist=np.hypot(p[:,0]-eye.x,p[:,1]-eye.y)
+ kinds=[('oak',1.35,2.1,3.),('oak-2',1.15,1.75,3.),('ash',1.25,1.8,3.),('pine',.95,1.35,2.2),('pine-2',.85,1.15,2.2),('cherry',1.2,1.7,.35)]
+ p[:,2]-=.25;scatter('Forest',p,kinds)
+ m=hills.data.materials[0];g=Nodes(m)
+ g.set(Base_Color=g.mix(g.span(g.noise(1.1,5.,.62),.40,.62,0,.8,True),g.vec('MULTIPLY',g.scan3(SCAN+'/forest_floor.jpg',4.),(.5,.52,.42)),(.035,.05,.016,1)),Roughness=1.)
+ # Beyond the hills the same wooded land runs on to the horizon and fades into the haze.
+ ang=np.linspace(0,2*math.pi,241)[:-1];rad=np.geomspace(330,9000,46);rnd=np.random.default_rng(3);ph=rnd.uniform(0,6.28,(7,2))
+ A,R=np.meshgrid(ang,rad,indexing='ij');X=R*np.cos(A);Y=R*np.sin(A)-130.
+ H=sum(a*np.sin(X/l*np.cos(t)+Y/l*np.sin(t)+u) for (a,l),(t,u) in zip(((34,900.),(26,520.),(17,300.),(9,170.),(5,95.),(40,1700.),(14,230.)),ph))
+ H=(H-H.min())/(H.max()-H.min());H=H**1.3*np.interp(R,(330,700,2500,9000),(0,26,120,300))-np.interp(R,(330,560),(9.,0.))
+ n,k=len(ang),len(rad);idx=np.arange(n*k).reshape(n,k);nx=np.roll(idx,-1,0)
+ F=np.stack([idx[:,:-1],idx[:,1:],nx[:,1:],nx[:,:-1]],-1).reshape(-1,4);land=stand(mesh_of('Far land',np.stack([X,Y,H],-1).reshape(-1,3),F),None);land.data.polygons.foreach_set('use_smooth',np.ones(len(F),bool))
+ m=b.data.materials.new('Far land');g=Nodes(m);cell=g.node('TexVoronoi');g.put(cell,'Scale',.13);g.L.new(g.spot,cell.inputs['Vector']);sep=g.node('SeparateColor');g.L.new(cell.outputs['Color'],sep.inputs[0])
+ leaf=g.mix(sep.outputs[0],(.028,.052,.014,1),(.070,.098,.030,1));leaf=g.mix(g.span(g.noise(.006,4.),.42,.6,0,.55,True),leaf,(.020,.036,.014,1));shade=g.span(cell.outputs['Distance'],0.,5.,1.1,.35)
+ g.set(Base_Color=g.vec('SCALE',leaf,scale=shade),Roughness=1.,Normal=g.bump(g.math('SUBTRACT',1.,g.math('DIVIDE',cell.outputs['Distance'],6.)),1.,5.))
+ air=g.node('Emission');air.inputs[0].default_value=(.52,.68,.92,1);air.inputs[1].default_value=env('HAZE',.85);far=g.node('CameraData').outputs['View Distance'];both=g.node('MixShader')
+ g.L.new(g.math('SUBTRACT',1.,g.math('EXPONENT',g.math('DIVIDE',far,-env('AIR',5200.)))),both.inputs[0]);g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(air.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0]);m.cycles.emission_sampling='NONE';land.data.materials.append(m)
+ if stop.get('far_forest'):
+  # From the air the wood beyond the ridge has to be trees too.
+  q=surface_points(land,stop['far_forest'][1],9,lambda a:(np.hypot(a[:,0]-eye.x,a[:,1]-eye.y)<stop['far_forest'][0]));q=q[~inside(hills,q)&off_road(q)];q[:,2]-=.4;scatter('Far forest',thin(q,4.4),kinds,6)
+def inside(o,p):
+ # Which points lie within the outer edge of the hills.
+ from mathutils import geometry
+ me=o.data;v=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',v);M=np.array(o.matrix_world);v=v.reshape(-1,3)@M[:3,:3].T+M[:3,3];c=v[:,:2].mean(0);a=np.arctan2(v[:,1]-c[1],v[:,0]-c[0]);r=np.hypot(v[:,1]-c[1],v[:,0]-c[0])
+ bins=np.zeros(180);k=((a+math.pi)/(2*math.pi)*180).astype(int)%180;np.maximum.at(bins,k,r);A=np.arctan2(p[:,1]-c[1],p[:,0]-c[0]);return np.hypot(p[:,1]-c[1],p[:,0]-c[0])<bins[((A+math.pi)/(2*math.pi)*180).astype(int)%180]-4.
+
+def real_grass():
+ # Turf as one real lawn: tone from soft patches at three sizes, never one flat green. Near the
+ # visitor it grows real blades.
+ def lawn(m,stripes):
+  g=Nodes(m);old=g.colour();col=g.turf()
+  if stripes and isinstance(old,b.types.NodeSocket):
+   band=g.node('RGBToBW');g.L.new(old,band.inputs[0]);col=g.vec('SCALE',col,scale=g.span(band.outputs[0],.05,.35,.84,1.16))
+  g.set(Base_Color=col,Roughness=.92,Normal=g.bump(g.noise(38.,3.,.7),.9,.03));g.bs.inputs['Specular IOR Level'].default_value=0.
+ names=('Spring turf','Mown lawn','Finish 66733f','4x4 earth')
+ for m in list(b.data.materials):
+  if m.name.startswith(names[:3]):lawn(m,m.name.startswith('Mown'))
+ for o in list(b.data.objects):
+  if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Meadow drifts'):b.data.objects.remove(o)
+ if not stop.get('grass'):return
+ reach,gap=stop['grass'];rnd=np.random.default_rng(17)
+ def tuft(name,blades,wide,tall):
+  V,F=[],[]
+  for k in range(blades):
+   x,y=rnd.uniform(-.5,.5,2)*wide;a=rnd.uniform(0,6.28);h=tall*rnd.uniform(.55,1.15);lean=rnd.uniform(.1,.75)*h;t=rnd.uniform(.0014,.0028);n=len(V)
+   dx,dy=math.cos(a),math.sin(a)
+   for f,u,q in ((0.,0.,1.),(.55,.25,.85),(.85,.6,.55)):V+= [(x+dx*lean*u-dy*t*q,y+dy*lean*u+dx*t*q,h*f),(x+dx*lean*u+dy*t*q,y+dy*lean*u-dx*t*q,h*f)]
+   V.append((x+dx*lean,y+dy*lean,h));F+=[(n,n+1,n+3),(n,n+3,n+2),(n+2,n+3,n+5),(n+2,n+5,n+4),(n+4,n+5,n+6)]
+  return mesh_of(name,np.array(V),np.array(F))
+ blade=b.data.materials.new('Grass blades');g=Nodes(blade);who=g.node('ObjectInfo').outputs['Random'];isle=g.where.outputs['Random Per Island']
+ col=g.mix(g.span(isle,0,1,0,1),(.042,.085,.014,1),(.115,.150,.036,1));col=g.mix(g.span(isle,.86,.9,0,.85),col,(.24,.20,.09,1));mid=g.noise(.32,4.,.6,(9,4,0));col=g.mix(g.span(mid,.46,.7,0,.5,True),col,(.15,.14,.05,1))
+ g.set(Base_Color=col,Roughness=.5);tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.vec('SCALE',col,scale=1.3));both=g.node('MixShader');both.inputs[0].default_value=.35;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0])
+ eye=pos(*stop['eye']);dep=b.context.evaluated_depsgraph_get();im=picture(base+'/render/exported/trail-where.png',True);w_,h_=im.size;bare=np.empty(w_*h_*4,np.float32);im.pixels.foreach_get(bare);bare=bare.reshape(h_,w_,4)[...,:3].max(2)
+ def tread(p):
+  return bare[min(h_-1,max(0,int((p.y+379)/172*h_))),min(w_-1,max(0,int((p.x-213)/74*w_)))]>.12
+ clumps=[o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Trail grass')]
+ for o in clumps:
+  q=np.empty(len(o.data.vertices)*3,np.float32);o.data.vertices.foreach_get('co',q);M=np.array(o.matrix_world);q=q.reshape(-1,4,3)@M[:3,:3].T+M[:3,3];q=np.concatenate([q.mean(1)[:,:2],q[...,2].min(1)[:,None]],1)
+  b.data.objects.remove(o);q=q[np.unique(np.round(q[:,:2]/.25),axis=0,return_index=True)[1]]
+  q=np.concatenate([q+np.concatenate([rnd.normal(0,.22,(len(q),2)),np.zeros((len(q),1))],1) for _ in range(3)]);q[:,2]+=.02;tall_=tuft('Tall grass',130,.34,.34);tall_.materials.append(blade);a=rnd.uniform(0,6.28,len(q));size=rnd.uniform(.7,1.35,len(q));c,z=np.cos(a)*size/2,np.sin(a)*size/2
+  V=np.stack([np.stack([q[:,0]+sx*c-sy*z,q[:,1]+sx*z+sy*c,q[:,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
+  o=stand(mesh_of('Tall grass places',V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False;stand(tall_,None).parent=o
+ for ring,(r0,r1,step,blades,tall) in enumerate(((0.,reach*.4,gap,170,.055),(reach*.4,reach,gap*2.2,420,.065))):
+  k=int(r1/step);X,Y=np.meshgrid(np.arange(-k,k+1)*step,np.arange(-k,k+1)*step);X=X.ravel()+rnd.uniform(-.45,.45,X.size)*step+eye.x;Y=Y.ravel()+rnd.uniform(-.45,.45,Y.size)*step+eye.y;d=np.hypot(X-eye.x,Y-eye.y);ok=(d<r1)&(d>=r0);spots=[]
+  for x,y in zip(X[ok],Y[ok]):
+   hit,loc,nor,ix,ob,_=s.ray_cast(dep,Vector((x,y,eye.z+.4)),Vector((0,0,-1)))
+   if hit and ob.data.materials and ob.data.materials[0].name.startswith('4x4 earth') and tread(loc):continue
+   if hit and ob.type=='MESH' and ob.data.materials and ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0].name.startswith(names):spots.append(tuple(loc))
+  if not spots:continue
+  at=np.array(spots);half=step*1.25;a=rnd.uniform(0,6.28,len(at));size=rnd.uniform(.8,1.2,len(at));c,q=np.cos(a)*size/2,np.sin(a)*size/2
+  V=np.stack([np.stack([at[:,0]+sx*c-sy*q,at[:,1]+sx*q+sy*c,at[:,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
+  o=stand(mesh_of('Grass places %d'%ring,V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
+  t=stand(tuft('Tuft %d'%ring,blades,half,tall),blade);t.parent=o;print('GRASS',len(at),'tufts to',r1,'m',flush=True)
+
+def real_ground():
+ # Asphalt with stone in it, under the painted lines the walk already has.
+ for m in b.data.materials:
+  if not m.name.startswith(('Road two','Road deck','Road lanes','Road plain','Parking surface','Road edge','Strip asphalt')) or not m.use_nodes:continue
+  g=Nodes(m);old=g.colour();grit=g.scan(SCAN+'/asphalt.jpg',2.4);big=g.noise(.09,4.,.6);tone=g.math('MULTIPLY',g.span(big,.3,.7,.86,1.16),g.span(g.noise(1.4,3.,.6,(5,1,0)),.3,.7,.94,1.06))
+  bw=g.node('RGBToBW');g.L.new(grit,bw.inputs[0]);tone=g.math('MULTIPLY',tone,g.span(bw.outputs[0],.03,.09,.72,1.28))
+  crack=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(crack,'Scale',.16);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=1.6)),crack.inputs['Vector']);seam=g.math('MULTIPLY',g.span(crack.outputs[0],.0012,.004,1.,0.,True),g.span(big,.5,.62,0.,1.,True))
+  tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',seam,.55)))
+  g.set(Base_Color=g.vec('SCALE',old,scale=tone),Roughness=g.span(big,.3,.7,.78,.94),Normal=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.7))
+
+def real_pool():
+ # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
+ # floor straight through it, and the net of light that ripples throw is laid on the tiles.
+ water=[o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Pool water')]
+ if not water:return
+ box=[water[0].matrix_world@Vector(c) for c in water[0].bound_box];x0,x1=min(c.x for c in box),max(c.x for c in box);y0,y1=min(c.y for c in box),max(c.y for c in box);top=sum(c.z for c in box)/8;deep=top-1.35;tile=SCAN+'/pool-tile'
+ for o in water:b.data.objects.remove(o)
+ # Whatever lies flat under the water in the walk is cut away inside the basin.
+ cutters=[((x0,0,0),(1,0,0)),((x1,0,0),(1,0,0)),((0,y0,0),(0,1,0)),((0,y1,0),(0,1,0))];opened=0
+ for o in b.data.objects:
+  if o.type!='MESH' or o.instance_type!='NONE' or o.name.startswith(('Forest','Far','Piece','Tree')):continue
+  M=np.array(o.matrix_world);me=o.data;v=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',v);v=v.reshape(-1,3)@M[:3,:3].T+M[:3,3]
+  if not len(v) or v[:,0].min()>x1 or v[:,0].max()<x0 or v[:,1].min()>y1 or v[:,1].max()<y0 or v[:,2].min()>top+.03:continue
+  bm=bmesh.new();bm.from_mesh(me);bm.verts.ensure_lookup_table()
+  def low(f):
+   q=v[[k.index for k in f.verts]];lo,hi=q.min(0),q.max(0);return hi[2]<top+.03 and lo[2]>deep-1. and lo[0]<x1-1e-4 and hi[0]>x0+1e-4 and lo[1]<y1-1e-4 and hi[1]>y0+1e-4
+  faces=[f for f in bm.faces if low(f)]
+  if not faces:bm.free();continue
+  if not np.allclose(M,np.eye(4),atol=1e-5):bm.transform(o.matrix_world)
+  geom=list({e for f in faces for e in (*f.verts,*f.edges)})+faces
+  for co,no in cutters:geom=[e for e in bmesh.ops.bisect_plane(bm,geom=geom,dist=1e-5,plane_co=co,plane_no=no)['geom'] if e.is_valid]
+  gone=[]
+  for f in [f for f in geom if isinstance(f,bmesh.types.BMFace)]:
+   c=f.calc_center_median()
+   if x0<c.x<x1 and y0<c.y<y1 and c.z<top+.03:gone.append(f)
+  bmesh.ops.delete(bm,geom=gone,context='FACES')
+  if not np.allclose(M,np.eye(4),atol=1e-5):bm.transform(o.matrix_world.inverted())
+  bm.to_mesh(me);bm.free();opened+=1
+ m=b.data.materials.new('Pool tiles');g=Nodes(m);c=g.node('TexCoord');V=[];F=[];U=[]
+ def wall(a,c_,d,e,w_,h_):
+  n=len(V);V.extend([a,c_,d,e]);F.append((n,n+1,n+2,n+3));U.extend([(0,0),(w_,0),(w_,h_),(0,h_)])
+ W_,H_=x1-x0,y1-y0;lip=top+.012
+ wall((x0,y0,deep),(x1,y0,deep),(x1,y1,deep),(x0,y1,deep),W_,H_)
+ wall((x0,y1,deep),(x1,y1,deep),(x1,y1,lip),(x0,y1,lip),W_,1.36);wall((x1,y0,deep),(x0,y0,deep),(x0,y0,lip),(x1,y0,lip),W_,1.36)
+ wall((x0,y0,deep),(x0,y1,deep),(x0,y1,lip),(x0,y0,lip),H_,1.36);wall((x1,y1,deep),(x1,y0,deep),(x1,y0,lip),(x1,y1,lip),H_,1.36)
+ basin=stand(mesh_of('Pool basin',np.array(V),np.array(F),np.array(U)),m)
+ uv=g.vec('SCALE',g.node('UVMap').outputs[0],scale=1/1.2)
+ def tex(f,linear=False):
+  t=g.node('TexImage');t.image=picture(f,linear);g.L.new(uv,t.inputs[0]);return t.outputs[0]
+ col=g.mix(1.,tex(tile+'.jpg'),(1.15,1.02,.92,1),'MULTIPLY');hs=g.node('HueSaturation');g.put(hs,'Saturation',.62);g.put(hs,'Value',1.12);g.put(hs,'Color',col);col=hs.outputs[0]
+ wob=g.vec('SCALE',g.node('TexNoise').outputs[1],scale=.0);net=None
+ for scale,shift in ((2.1,(3.,1.,0.)),(2.9,(11.,7.,0.))):
+  bend=g.node('TexNoise');g.put(bend,'Scale',1.7);g.L.new(g.vec('ADD',g.spot,shift),bend.inputs['Vector']);v=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(v,'Scale',scale);g.L.new(g.vec('ADD',g.vec('ADD',g.spot,shift),g.vec('SCALE',bend.outputs[1],scale=.55)),v.inputs['Vector'])
+  line=g.math('POWER',g.span(v.outputs[0],0.,.20,1.,0.,True),2.6);net=line if net is None else g.math('MAXIMUM',net,line)
+ g.set(Base_Color=g.vec('SCALE',col,scale=g.math('ADD',.74,g.math('MULTIPLY',net,1.15))),Roughness=.35,Normal=g.normal(tex(tile+'-bumps.jpg',True),.5))
+ # The body of the water reaches a little into the tiles: with a gap of air there, light bounces off the foot of the water and the tiles go black.
+ e=.05;box=[(x0,y0),(x1,y0),(x1,y1),(x0,y1)];foot=[(x0-e,y0-e),(x1+e,y0-e),(x1+e,y1+e),(x0-e,y1+e)];V=np.array([(x,y,deep-e) for x,y in foot]+[(x,y,top) for x,y in box]);F=np.array([(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
+ m=b.data.materials.new('Clear water');g=Nodes(m);g.set(Base_Color=(1,1,1,1),Roughness=0.,IOR=1.333);g.bs.inputs['Transmission Weight'].default_value=1.
+ rip=g.math('ADD',g.noise(1.9,3.,.5,(1,5,0)),g.math('MULTIPLY',g.noise(7.5,3.,.5,(4,2,0)),.28));g.set(Normal=g.bump(rip,env('RIPPLES',.13),.10))
+ drink=g.node('VolumeAbsorption');drink.inputs['Color'].default_value=(.42,.80,.88,1);drink.inputs['Density'].default_value=.55;g.L.new(drink.outputs[0],g.end.inputs[1])
+ o=stand(mesh_of('Water',V,F),m);o.visible_shadow=False;o.visible_diffuse=False
+ print('POOL',round(x1-x0,2),'x',round(y1-y0,2),'cut out of',opened,'surfaces',flush=True)
+
+def real_paving():
+ # Cast stone at its true size: chips of 6 to 14 mm in a grey binder that a scan of real concrete
+ # stains a little. The walk's own picture of the round floor has flecks as wide as a hand.
+ court=[o for o in b.data.objects if o.type=='MESH' and o.name.startswith('Surface') and 100.<o.dimensions.x<120. and 100.<o.dimensions.y<120. and o.dimensions.z<.01 and abs(o.bound_box[0][2])<.01]
+ flat={sl.material for o in court for sl in o.material_slots if sl.material}
+ for m in list(b.data.materials):
+  round_=m.name.startswith('Terrazzo')
+  if not (round_ or m in flat) or not m.use_nodes:continue
+  g=Nodes(m);far=g.node('CameraData').outputs['View Distance'];near=g.span(far,2.,7.,1.,0.,True)
+  chip=g.node('TexVoronoi');g.put(chip,'Scale',150.);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=.004)),chip.inputs['Vector'])
+  sep=g.node('SeparateColor');g.L.new(chip.outputs['Color'],sep.inputs[0]);pick,tone=sep.outputs[0],sep.outputs[1]
+  grain=g.math('ADD',g.span(tone,0.,1.,.90,1.08),g.math('ADD',g.math('MULTIPLY',g.math('LESS_THAN',pick,.10),-.26),g.math('MULTIPLY',g.math('GREATER_THAN',pick,.92),.16)))
+  grain=g.math('ADD',1.,g.math('MULTIPLY',g.math('SUBTRACT',grain,.977),near))
+  bw=g.node('RGBToBW');g.L.new(g.scan(SCAN+'/concrete.jpg',3.3),bw.inputs[0]);bw2=g.node('RGBToBW');g.L.new(g.scan(SCAN+'/concrete.jpg',1.27,turn=1.1),bw2.inputs[0])
+  stain=g.math('MULTIPLY',g.span(bw.outputs[0],.36,.62,.86,1.12),g.span(bw2.outputs[0],.36,.62,.94,1.06));k=g.math('MULTIPLY',grain,stain)
+  warm=g.mix(g.math('MULTIPLY',g.span(sep.outputs[2],0.,1.,0.,.10),near),(1,1,1,1),(1.,.86,.72,1))
+  if round_:
+   new=g.vec('SCALE',g.mix(1.,(.345,.332,.312,1),warm,'MULTIPLY'),scale=k)
+   for t in [n for n in g.N if n.type=='TEX_IMAGE' and n.image and 'concrete' not in n.image.name]:
+    for l in list(t.outputs[0].links):
+     to=l.to_socket;g.L.remove(l);g.L.new(stain if to.node.type=='BUMP' else new,to)
+  else:g.set(Base_Color=g.vec('SCALE',g.mix(1.,g.colour(),warm,'MULTIPLY'),scale=g.math('MULTIPLY',k,.80)))
+
+def real_trail():
+ # The 4x4 ground. render/export.cjs writes down what lies where (red clay, green sand, blue wet) and the
+ # two earth pictures of the walk. Between the tread the ground is turf like the lawns.
+ folder=base+'/render/exported/trail-'
+ for m in b.data.materials:
+  if not m.name.startswith('4x4 earth') or not m.use_nodes:continue
+  g=Nodes(m);sep=g.node('SeparateXYZ');g.L.new(g.spot,sep.inputs[0])
+  at=g.node('CombineXYZ');wob=g.math('MULTIPLY',g.math('SUBTRACT',g.noise(1.6,4.,.6),.5),.7)
+  g.put(at,0,g.math('DIVIDE',g.math('ADD',g.math('SUBTRACT',sep.outputs[0],213.),wob),74.));g.put(at,1,g.math('DIVIDE',g.math('ADD',g.math('ADD',sep.outputs[1],379.),wob),172.))
+  t=g.node('TexImage',extension='EXTEND',interpolation='Cubic');t.image=picture(folder+'where.png',True);g.L.new(at.outputs[0],t.inputs[0]);rgb=g.node('SeparateColor');g.L.new(t.outputs[0],rgb.inputs[0]);clay,sand,wet=rgb.outputs
+  rough=g.noise(3.2,4.,.62,(6,2,1));clay_=g.scan(folder+'clay.png',3.4);clay2=g.scan(folder+'clay.png',5.9,turn=.9)
+  earth=g.mix(g.span(g.noise(.5,3.),.4,.6,.2,.8),clay_,clay2);earth=g.vec('SCALE',g.vec('MULTIPLY',earth,(.80,.76,.72)),scale=g.math('MULTIPLY',g.span(g.noise(.22,4.,.6,(1,9,0)),.3,.7,.70,1.12),g.span(rough,.3,.7,.82,1.14)))
+  turf=g.turf();edge=g.span(g.math('ADD',clay,g.math('MULTIPLY',g.math('SUBTRACT',rough,.5),.9)),.30,.52,0.,1.,True)
+  col=g.mix(edge,turf,earth);col=g.mix(g.span(g.math('ADD',sand,g.math('MULTIPLY',g.math('SUBTRACT',rough,.5),.6)),.3,.55,0.,1.,True),col,g.vec('SCALE',g.scan(folder+'sand.png',3.),scale=.86))
+  damp=g.span(wet,.12,.7,0.,1.,True);col=g.vec('SCALE',col,scale=g.math('SUBTRACT',1.,g.math('MULTIPLY',damp,.52)))
+  grit=g.math('ADD',g.math('MULTIPLY',g.noise(26.,4.,.65),.5),rough)
+  g.set(Base_Color=col,Roughness=g.math('SUBTRACT',.95,g.math('MULTIPLY',damp,.55)),Normal=g.bump(grit,.75,.05));g.put(g.bs,'Specular IOR Level',g.math('MULTIPLY',damp,.5))
+ for m in b.data.materials:
+  if m.name.startswith('Sign timber') and m.use_nodes:g=Nodes(m);g.set(Base_Color=g.vec('SCALE',g.colour(),scale=.55),Roughness=.85)
+  if m.name.startswith('Field stone') and m.use_nodes:
+   g=Nodes(m);own=g.where.outputs['Random Per Island'];stone=g.vec('MULTIPLY',g.scan3(SCAN+'/rock.jpg',1.5),(1.75,1.6,1.38));stone=g.vec('SCALE',stone,scale=g.span(own,0.,1.,.72,1.3))
+   up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0]);moss=g.math('MULTIPLY',g.span(up.outputs[2],.35,.9,0.,.55,True),g.span(g.noise(2.6,4.,.6),.5,.66,0.,1.,True))
+   g.set(Base_Color=g.mix(moss,stone,(.055,.075,.022,1)),Roughness=.9,Normal=g.bump(g.noise(9.,5.,.62),.9,.035))
+def real_lakes():
+ # Open water: dark, clear at the feet, and mostly a mirror of the sky and the trees.
+ for m in b.data.materials:
+  if not m.name.startswith(('Lake water','Brook water')):continue
+  g=Nodes(m);rip=g.math('ADD',g.noise(.9,3.,.55,(3,1,0)),g.math('MULTIPLY',g.noise(5.,2.,.5,(8,2,0)),.3))
+  g.set(Base_Color=(.012,.024,.020,1),Roughness=.03,Metallic=0.,IOR=1.333,Normal=g.bump(rip,.10,.12));g.bs.inputs['Specular IOR Level'].default_value=.5
+def real_windows():
+ # By day an office window is dark, coated glass with the sky in it. The walk paints some of them lit.
+ for m in b.data.materials:
+  if not m.name.startswith('Curtain wall') or not m.use_nodes:continue
+  g=Nodes(m);old=g.colour();bw=g.node('RGBToBW');g.L.new(old,bw.inputs[0]);lit=g.span(bw.outputs[0],.18,.42,0.,1.,True)
+  dim=g.vec('SCALE',old,scale=.55);room=g.mix(.9,g.vec('SCALE',old,scale=.16),(.075,.080,.084,1));glass=g.math('SUBTRACT',1.,g.span(bw.outputs[0],.03,.05,0.,1.,True))
+  g.set(Base_Color=g.mix(lit,dim,room),Metallic=0.,Roughness=.06,IOR=2.3);g.bs.inputs['Specular IOR Level'].default_value=.5;g.bs.inputs['Coat Weight'].default_value=.6;g.bs.inputs['Coat Roughness'].default_value=.02;g.bs.inputs['Emission Strength'].default_value=0.
+def real_block():
+ # Painted block walls: navy paint over block, a little lighter where sun and rain have worked on it.
+ for m in b.data.materials:
+  if not m.name.startswith('Block wall approach') or not m.use_nodes:continue
+  g=Nodes(m);g.set(Base_Color=g.vec('SCALE',g.vec('MULTIPLY',g.colour(),(2.3,2.05,1.8)),scale=g.math('MULTIPLY',g.span(g.noise(.35,4.,.6),.3,.7,.82,1.2),g.span(g.noise(6.,3.,.6,(4,4,1)),.3,.7,.95,1.06))),Roughness=.72)
+def no_painted_skyline():
+ # The walk hangs a picture of a far city on the horizon. The photographed sky and the haze take its place.
+ for o in list(b.data.objects):
+  if o.type=='MESH' and o.dimensions.z>120 and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Sign'):b.data.objects.remove(o)
+
+def real_finish():
+ # Nothing in a real building is one flat colour. Paint, steel and stone vary a little in tone and shine,
+ # hold dust where they meet the ground, and catch light on edges that are never knife sharp.
+ for m in b.data.materials:
+  if not m.name.startswith('Finish') or not m.use_nodes:continue
+  g=Nodes(m)
+  if g.bs is None or g.bs.inputs['Emission Strength'].default_value>0 and max(g.bs.inputs['Emission Color'].default_value[:3])>0:continue
+  col=g.colour()
+  if not isinstance(col,b.types.NodeSocket) and max(col[:3])<.045:
+   # Navy and charcoal are drawn close to black for the walk's simple lights. Real paint returns a little more.
+   k=1.+(.045/max(max(col[:3]),.004)-1.)*.7;col=tuple(v*min(k,3.)+.001 for v in col[:3])
+  rough=g.bs.inputs['Roughness'].default_value if not g.bs.inputs['Roughness'].is_linked else None
+  a=g.noise(.7,4.,.6,(3,8,1));f=g.noise(11.,3.,.65,(7,2,5))
+  g.set(Base_Color=g.vec('SCALE',col if isinstance(col,b.types.NodeSocket) else tuple(col[:3]),scale=g.math('MULTIPLY',g.span(a,.3,.7,.88,1.12),g.span(f,.3,.7,.96,1.04))))
+  if rough is not None:g.set(Roughness=g.math('MULTIPLY',rough,g.math('MULTIPLY',g.span(a,.3,.7,.8,1.25),g.span(f,.3,.7,.93,1.07))))
+  if env('BEVEL',1)>0 and not g.bs.inputs['Normal'].is_linked:
+   e=g.node('Bevel',samples=int(env('BEVEL_SAMPLES',2)));e.inputs[0].default_value=env('BEVEL_WIDE',.006);g.set(Normal=e.outputs[0])
+
+def real_scene():
+ no_painted_skyline();real_sky();real_pieces();real_forest()
+def real_materials():
+ real_paving();real_ground();real_trail();real_grass();real_pool();real_lakes();real_windows();real_block();real_finish()
+
+# ---- The campus as exported, material by material.
 def load(file):
  return b.data.images.load(os.path.join(base,'mats',file),check_existing=True)
+real_scene()
 hidden=('Painted light pool',)
 for o in b.data.objects:
  if o.name.startswith(hidden):o.hide_render=True
@@ -469,20 +650,11 @@ for m in b.data.materials:
   # Headquarters' own navy is near black for the walk's simple lights. Under real lamps a stop can
   # lift it, each colour by its own factor, so the core wall and the glass frames read navy.
   bs.inputs['Base Color'].default_value=(col[0]*stop['navy'][0],col[1]*stop['navy'][1],col[2]*stop['navy'][2],1.)
- if m.name.startswith('Finish 9a4827') and stop.get('leather'):
-  # The lounge sofas are a cognac leather that the walk draws bright for its simple lights. Right
-  # under sampled lamps it turns a flat orange, so a stop can tint it down, each colour by its own
-  # factor, and give it the soft sheen of leather.
-  bs.inputs['Base Color'].default_value=(col[0]*stop['leather'][0],col[1]*stop['leather'][1],col[2]*stop['leather'][2],1.)
-  val('Roughness',.46);val('Coat Weight',.25);val('Coat Roughness',.35)
-  print('LEATHER',m.name,'tinted',stop['leather'],flush=True)
  if m.name.startswith('Lounge floor') and stop.get('lounge'):
-  # The sunken lounge of the Commons has a dark stone floor that the walk draws for its simple
-  # lights. Down in the lounge under traced light it fills the lower half of the picture close to
-  # black and dead flat. `floor` lifts it to a honed dark slate, with soft clouds in its tone and a
-  # shine that varies a little from place to place, so the turntable's light line, the sofas and
-  # the sky through the dome mirror in it softly, as they would in stone that is walked on.
-  k=env('LOUNGE_FLOOR',stop['lounge']['floor']);where=nt.nodes.new('ShaderNodeNewGeometry')
+  # The sunken lounge of The Commons has a dark stone floor that the walk draws for its simple
+  # lights. Under traced light it came out close to black. The first number of `lounge` lifts it to a
+  # honed slate with soft clouds in its tone, the other two say how rough it is where it shines most and least.
+  k=env('LOUNGE_FLOOR',stop['lounge'][0]);where=nt.nodes.new('ShaderNodeNewGeometry')
   def stone(scale,detail,shift,lo,hi):
    n=nt.nodes.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=scale;n.inputs['Detail'].default_value=detail;n.inputs['Roughness'].default_value=.55
    move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';move.inputs[1].default_value=shift;nt.links.new(where.outputs['Position'],move.inputs[0]);nt.links.new(move.outputs[0],n.inputs['Vector'])
@@ -490,31 +662,14 @@ for m in b.data.materials:
    nt.links.new(n.outputs[0],r.inputs['Value']);return r.outputs[0]
   tone=nt.nodes.new('ShaderNodeMath');tone.operation='MULTIPLY';nt.links.new(stone(.55,4.,(13.,5.,0.),.86,1.14),tone.inputs[0]);nt.links.new(stone(6.,3.,(3.,29.,0.),.95,1.05),tone.inputs[1])
   paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';paint.inputs[0].default_value=(col[0]*k,col[1]*k,col[2]*k);nt.links.new(tone.outputs[0],paint.inputs['Scale'])
-  nt.links.new(paint.outputs[0],bs.inputs['Base Color']);shine=[float(v) for v in os.getenv('LOUNGE_SHINE').split(',')] if os.getenv('LOUNGE_SHINE') else stop['lounge'].get('shine',(.26,.40))
+  nt.links.new(paint.outputs[0],bs.inputs['Base Color']);shine=stop['lounge'][1:]
   nt.links.new(stone(.8,3.,(41.,17.,0.),*shine),bs.inputs['Roughness'])
   print('LOUNGE',m.name,'lifted',k,'with clouds in tone and shine',flush=True)
- if m.name.startswith('Car paint'):
-  val('Coat Weight',.84);val('Coat Roughness',.082);val('Roughness',.205)
- if m.name.startswith('Car glass'):
-  val('Alpha',.57);val('Metallic',.28);val('Roughness',.07);val('Coat Weight',.97);val('Coat Roughness',.022)
- if m.name.startswith('Pool water') and stop.get('water'):
-  # The pool is painted water for the walk. Under traced light a stop can lay a clear surface over
-  # that painted floor: it mirrors the sky, the stage and its screen, faintly from above and
-  # strongly at a flat angle, as water does, and small ripples break the mirror into streaks.
-  # `water` gives the strength of those ripples and how many lie in a metre.
-  val('Metallic',0.);val('Roughness',.6);val('Specular IOR Level',0.)
-  val('Coat Weight',1.);val('Coat IOR',1.33);val('Coat Roughness',.02)
-  where=nt.nodes.new('ShaderNodeNewGeometry');wave=nt.nodes.new('ShaderNodeTexNoise')
-  wave.inputs['Scale'].default_value=stop['water'][1];wave.inputs['Detail'].default_value=2.;wave.inputs['Roughness'].default_value=.5
-  nt.links.new(where.outputs['Position'],wave.inputs['Vector'])
-  ripple=nt.nodes.new('ShaderNodeBump');ripple.inputs['Strength'].default_value=env('RIPPLE',stop['water'][0]);ripple.inputs['Distance'].default_value=.02
-  nt.links.new(wave.outputs[0],ripple.inputs['Height']);nt.links.new(ripple.outputs[0],bs.inputs['Coat Normal'])
-  print('WATER',m.name,'mirrors with ripples',stop['water'],flush=True)
  # Window glass is blue-grey. The fallen petals share the see-through kind and stay as they are.
  if m.name.startswith('Glass') and col[2]>col[0]:
   val('Alpha',.16);val('Metallic',.5);val('Roughness',.04)
  if m.name.startswith('LED'):
-  val('Emission Strength',4.)
+  val('Emission Strength',env('LED',1.5 if 'strips' not in stop and 'pendant' not in stop else 4.))
  if m.name.startswith('LED warm street'):
   val('Emission Strength',1.)
  if m.name.startswith('LED warm pendant'):
@@ -525,10 +680,6 @@ for m in b.data.materials:
   # The shop's own dome pendants: their lamp discs light the bays.
   val('Emission Strength',env('LAMP',stop['lamp']));m.cycles.emission_sampling='FRONT'
  if m.name.startswith('Sign'):val('Emission Strength',1.)
- if m.name.startswith('Curtain wall'):
-  # The boulevard buildings glow only at their lit windows in the walk. The exported scene has no
-  # glow picture, so the whole wall would shine white. Here it is dark glass that mirrors the sky.
-  val('Emission Strength',0.)
  if m.name.startswith('Finish 475661') and env('DECK',stop.get('deck',0)):
   # The shop's steel roof deck and brackets read as painted steel, not as a dark mirror.
   val('Metallic',.15);val('Roughness',.72)
@@ -551,32 +702,6 @@ for m in b.data.materials:
    rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=polish
    nt.links.new(mapto('floor-rough',True),rough.inputs[0]);nt.links.new(rough.outputs[0],bs.inputs['Roughness'])
  t=next((n for n in nt.nodes if n.type=='TEX_IMAGE'),None)
- if t and stop.get('wood') and m.name.startswith('Surface') and tuple(t.image.size)==(128,512):
-  # The walnut of the classroom tables is drawn bright for the walk's simple lights. Right under a
-  # sampled lamp it turns orange, so a stop can tint it down to a deeper wood. The walnut is found
-  # by its own picture: 128 x 512 and red-brown.
-  import numpy as np
-  px=np.empty(128*512*4,np.float32);t.image.pixels.foreach_get(px);r,g,bl=px.reshape(-1,4)[:,:3].mean(0)
-  if r>1.4*g and g>1.2*bl:
-   tint=nt.nodes.new('ShaderNodeVectorMath');tint.operation='MULTIPLY';tint.inputs[1].default_value=stop['wood']
-   nt.links.new(bs.inputs['Base Color'].links[0].from_socket,tint.inputs[0]);nt.links.new(tint.outputs[0],bs.inputs['Base Color'])
-   print('WOOD',m.name,'tinted',stop['wood'],flush=True)
- if t and stop.get('lounge') and m.name.startswith('Surface') and tuple(t.image.size)==(512,256):
-  # The ribbed cushions of the lounge sofas in the Commons are a picture of stitched cognac leather
-  # (512 x 256 and red-brown: found by that, because its number in the export can change). The
-  # walk draws it bright for its simple lights, and under the open dome it came out a flat bright
-  # orange. `cushion` tints it down, each colour by its own factor, gives it the soft sheen of
-  # leather, and lets the stitched channels of the picture sink in a little, so the ribs catch light.
-  import numpy as np
-  px=np.empty(512*256*4,np.float32);t.image.pixels.foreach_get(px);r,g,bl=px.reshape(-1,4)[:,:3].mean(0)
-  if r>1.4*g and g>1.2*bl:
-   hide=[float(v) for v in os.getenv('LOUNGE_CUSHION').split(',')] if os.getenv('LOUNGE_CUSHION') else stop['lounge']['cushion']
-   tint=nt.nodes.new('ShaderNodeVectorMath');tint.operation='MULTIPLY';tint.inputs[1].default_value=hide
-   nt.links.new(bs.inputs['Base Color'].links[0].from_socket,tint.inputs[0]);nt.links.new(tint.outputs[0],bs.inputs['Base Color'])
-   val('Roughness',.46);val('Coat Weight',.25);val('Coat Roughness',.35)
-   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=env('LOUNGE_RIBS',.35);bump.inputs['Distance'].default_value=.006
-   nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
-   print('LOUNGE',m.name,'cushions tinted',hide,flush=True)
  if t and m.name.startswith(('Terrazzo','Block wall')):
   school=m.name.startswith('Block wall academy')
   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.5 if school else .42
@@ -605,86 +730,6 @@ if stop.get('lamp') and stop.get('lines'):
    else:p.material_index=1
   print('LAMPS',o.name,lamps,'faces stay lamps of',len(o.data.polygons),flush=True)
 
-if stop.get('cabin'):
- # Driver's seat: the visitor sits inside a car. Its glass is drawn dark for the look from outside
- # (it blocks more than half the light), its trim is coloured for the walk's simple lights and the
- # inside of its roof is bare body paint, so under traced light the cabin came out close to black
- # and red all over against the sunlit shop. For the car the eye sits in, and only that car,
- # `cabin` gives: glass (how much of the glass is seen, the rest is clear), trim (a tint for the
- # seats, the dash and the carpet, by colour), lamp and seat (a dome lamp under the roof on the
- # car's centre line, in watts, and how far the seat is from that line in metres) and liner (the
- # colour of a headliner with stitched seams on the inside of the roof; the outside stays paint).
- cab=stop['cabin'];eye=pos(*stop['eye']);b.context.view_layer.update()
- ahead=pos(*stop['ahead'])-eye;ahead.z=0;ahead.normalize();right=Vector((ahead.y,-ahead.x,0))
- for o in b.data.objects:
-  if o.type!='MESH' or not any(m and m.name.startswith('Car interior') for m in o.data.materials):continue
-  box=[o.matrix_world@Vector(c) for c in o.bound_box]
-  if not all(min(v[i] for v in box)<=eye[i]<=max(v[i] for v in box) for i in range(3)):continue
-  for k,m in enumerate(o.data.materials):
-   if not m or not m.name.startswith(('Car glass','Car interior')):continue
-   own=m.copy();own.name='Cabin '+m.name;o.data.materials[k]=own;nt=own.node_tree
-   bs=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED')
-   if m.name.startswith('Car glass'):
-    bs.inputs['Alpha'].default_value=env('CABIN_GLASS',cab['glass']);bs.inputs['Metallic'].default_value=0.
-   else:
-    # Leather and vinyl: a deeper colour and a soft sheen, as at the Executive offices stop.
-    bs.inputs['Roughness'].default_value=.5;bs.inputs['Coat Weight'].default_value=.2;bs.inputs['Coat Roughness'].default_value=.35
-    if bs.inputs['Base Color'].is_linked:
-     up=nt.nodes.new('ShaderNodeVectorMath');up.operation='MULTIPLY';up.inputs[1].default_value=cab['trim']
-     nt.links.new(bs.inputs['Base Color'].links[0].from_socket,up.inputs[0]);nt.links.new(up.outputs[0],bs.inputs['Base Color'])
-    else:
-     col=bs.inputs['Base Color'].default_value;bs.inputs['Base Color'].default_value=(col[0]*cab['trim'][0],col[1]*cab['trim'][1],col[2]*cab['trim'][2],1.)
-  print('CABIN',o.name,'glass seen',env('CABIN_GLASS',cab['glass']),'trim tinted',cab['trim'],flush=True)
-  if cab.get('liner') and os.getenv('CABIN_LINER','1')=='1':
-   # The roof is one skin of body paint that faces into the cabin. Those faces get a headliner on
-   # the side the visitor sees, with a stitched seam every 34 cm across the car, and stay paint on
-   # the side that faces the shop.
-   paint=next(k for k,m in enumerate(o.data.materials) if m and m.name.startswith('Car paint'));turn=o.matrix_world.to_3x3()
-   faces=[f for f in o.data.polygons if f.material_index==paint and (turn@f.normal).normalized().z<-.3 and (o.matrix_world@f.center).z>eye.z+.08]
-   liner=o.data.materials[paint].copy();liner.name='Cabin headliner';nt=liner.node_tree
-   bs=next(n for n in nt.nodes if n.type=='BSDF_PRINCIPLED');end=next(n for n in nt.nodes if n.type=='OUTPUT_MATERIAL')
-   def calc(kind,one,two=0.):
-    n=nt.nodes.new('ShaderNodeMath');n.operation=kind
-    for k,v in ((0,one),(1,two)):
-     if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
-     else:n.inputs[k].default_value=v
-    return n.outputs[0]
-   cloth=nt.nodes.new('ShaderNodeBsdfPrincipled');cloth.inputs['Base Color'].default_value=(*cab['liner'],1.);cloth.inputs['Roughness'].default_value=.78
-   where=nt.nodes.new('ShaderNodeNewGeometry');along=nt.nodes.new('ShaderNodeVectorMath');along.operation='DOT_PRODUCT'
-   nt.links.new(where.outputs['Position'],along.inputs[0]);along.inputs[1].default_value=ahead
-   u=calc('DIVIDE',calc('SUBTRACT',along.outputs['Value'],eye.dot(ahead)+.05),.34)
-   near=calc('MULTIPLY',calc('ABSOLUTE',calc('SUBTRACT',u,calc('ROUND',u))),.34)
-   seam=nt.nodes.new('ShaderNodeMapRange');seam.interpolation_type='SMOOTHSTEP'
-   for k,v in (('From Min',.003),('From Max',.012),('To Min',1.),('To Max',0.)):seam.inputs[k].default_value=v
-   nt.links.new(near,seam.inputs['Value'])
-   grain=nt.nodes.new('ShaderNodeTexNoise');grain.inputs['Scale'].default_value=260.;grain.inputs['Detail'].default_value=2.;nt.links.new(where.outputs['Position'],grain.inputs['Vector'])
-   bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.6;bump.inputs['Distance'].default_value=.004
-   nt.links.new(calc('SUBTRACT',calc('MULTIPLY',grain.outputs[0],.12),seam.outputs[0]),bump.inputs['Height']);nt.links.new(bump.outputs[0],cloth.inputs['Normal'])
-   both=nt.nodes.new('ShaderNodeMixShader');nt.links.new(where.outputs['Backfacing'],both.inputs[0])
-   nt.links.new(cloth.outputs[0],both.inputs[1]);nt.links.new(bs.outputs[0],both.inputs[2]);nt.links.new(both.outputs[0],end.inputs['Surface'])
-   o.data.materials.append(liner)
-   for f in faces:f.material_index=len(o.data.materials)-1
-   print('CABIN headliner on',len(faces),'faces of the roof skin',flush=True)
-  if env('CABIN_LAMP',cab.get('lamp',0))>0:
-   # The dome lamp: a warm disc under the roof on the car's centre line, a hand behind the
-   # visitor's head. The light itself is a lamp the camera does not see, so a milky lens in a
-   # chrome ring sits right above it and glows.
-   import bmesh
-   mid=eye+right*cab['seat']-ahead*env('CABIN_BACK',.12)
-   hit,where,_,_,_,_=s.ray_cast(b.context.evaluated_depsgraph_get(),mid,Vector((0,0,1)))
-   roof=where.z if hit and where.z-eye.z<.6 else eye.z+.3;wide=env('CABIN_DISC',.09)
-   def puck(name,radius,depth,z,**look):
-    bm=bmesh.new();bmesh.ops.create_cone(bm,cap_ends=True,segments=40,radius1=radius,radius2=radius,depth=depth)
-    me=b.data.meshes.new(name);bm.to_mesh(me);bm.free();ob=b.data.objects.new(name,me);s.collection.objects.link(ob);ob.location=(mid.x,mid.y,z)
-    mat=b.data.materials.new(name);mat.use_nodes=True;mat.cycles.emission_sampling='NONE';put=next(n for n in mat.node_tree.nodes if n.type=='BSDF_PRINCIPLED').inputs
-    for k,v in look.items():put[k.replace('_',' ')].default_value=v
-    me.materials.append(mat)
-   puck('Dome lamp ring',wide/2+.011,.005,roof-.0025,Base_Color=(.62,.62,.62,1.),Metallic=1.,Roughness=.28)
-   puck('Dome lamp lens',wide/2,.007,roof-.0065,Base_Color=(.86,.82,.72,1.),Roughness=.4,Emission_Color=(1.,.84,.66,1.),Emission_Strength=env('CABIN_LENS',6.))
-   lamp=b.data.lights.new('Dome lamp','AREA');lamp.shape='DISK';lamp.size=wide;lamp.energy=env('CABIN_LAMP',cab['lamp']);lamp.color=(1.,.84,.66)
-   lo=b.data.objects.new('Dome lamp',lamp);s.collection.objects.link(lo);lo.location=(mid.x,mid.y,roof-.012)
-   print('CABIN dome lamp',lamp.energy,'W at',[round(v,3) for v in lo.location],'roof',round(roof-eye.z,3),'m above the eye',flush=True)
-
 if stop.get('ceiling'):
  # The classroom ceilings share their charcoal with the bench bodies. A stop can lift the ceiling
  # alone, so the deck and its beams show above the lamps while the benches stay dark.
@@ -712,26 +757,6 @@ if stop.get('strips'):
   for p in o.data.polygons:
    if (turn@p.normal).z<-.9 and low<(o.matrix_world@p.center).z<high:p.material_index=1;lamps+=1
   print('STRIPS',o.name,lamps,'faces are lamps of',len(o.data.polygons),flush=True)
-
-if stop.get('weave'):
- # The floor under the visitor has a weave a few millimetres wide. A step away it is finer than
- # a pixel of the picture and would draw rings across the floor, so between the two distances
- # given (metres from the eye) it fades into its own average colour, as cloth does to the eye.
- import numpy as np
- b.context.view_layer.update()
- hit,_,_,_,under,_=s.ray_cast(b.context.evaluated_depsgraph_get(),pos(*stop['eye']),Vector((0,0,-1)))
- cloth=under.data.materials[0] if hit and under.data.materials else None
- t=next((n for n in cloth.node_tree.nodes if n.type=='TEX_IMAGE'),None) if cloth else None
- if t:
-  bs=next(n for n in cloth.node_tree.nodes if n.type=='BSDF_PRINCIPLED');nt=cloth.node_tree
-  px=np.empty(t.image.size[0]*t.image.size[1]*4,np.float32);t.image.pixels.foreach_get(px);px=px.reshape(-1,4)[:,:3]
-  mean=np.where(px>.04045,((px+.055)/1.055)**2.4,px/12.92).mean(0)
-  seen=nt.nodes.new('ShaderNodeCameraData');far=nt.nodes.new('ShaderNodeMapRange');far.interpolation_type='SMOOTHSTEP'
-  far.inputs['From Min'].default_value,far.inputs['From Max'].default_value=stop['weave'];nt.links.new(seen.outputs['View Distance'],far.inputs['Value'])
-  plain=nt.nodes.new('ShaderNodeMix');plain.data_type='RGBA';nt.links.new(far.outputs[0],plain.inputs[0])
-  nt.links.new(bs.inputs['Base Color'].links[0].from_socket,plain.inputs[6]);plain.inputs[7].default_value=(mean[0],mean[1],mean[2],1.)
-  nt.links.new(plain.outputs[2],bs.inputs['Base Color'])
-  print('WEAVE',cloth.name,'fades to',[round(float(v),3) for v in mean],'between',stop['weave'],'m',flush=True)
 
 def surface(m):
  # The helpers the office surfaces below are written with. `calc` does a sum, `span` maps one range
@@ -858,19 +883,19 @@ if stop.get('panels'):
  for p in faces:p.material_index=len(over.data.materials)-1
  print('PANELS',over.name,len(faces),'faces are acoustic panels of',round(wide,3),'by',round(deep,3),'m',flush=True)
 
-if stop.get('veneer'):
+SHEET=.8
+def walnut():
  # Every piece of walnut in the walk shows one small drawing of wood pulled over its whole face, so
- # a counter six metres long is a smear of brown blots. `veneer` gives the width of a sheet of
+ # a counter six metres long is a smear of brown blots. SHEET is the width of a sheet of
  # veneer in metres. Every face of the walnut then carries real walnut at its true size:
  # upright on counters and walls, lengthwise on table tops, rails and edges, laid in sheets that
  # mirror each other two by two (book-matched), with a hairline joint between them.
- import numpy as np
  leafed=[]
  for m in b.data.materials:
   if not m.use_nodes or not m.name.startswith('Surface'):continue
   t=next((n for n in m.node_tree.nodes if n.type=='TEX_IMAGE'),None)
-  if t is None or tuple(t.image.size)!=(128,512):continue
-  px=np.empty(128*512*4,np.float32);t.image.pixels.foreach_get(px);r,gr,bl=px.reshape(-1,4)[:,:3].mean(0)
+  if t is None or tuple(t.image.size) not in ((128,512),(256,256)):continue
+  px=np.empty(t.image.size[0]*t.image.size[1]*4,np.float32);t.image.pixels.foreach_get(px);r,gr,bl=px.reshape(-1,4)[:,:3].mean(0)
   if r>1.4*gr and gr>1.2*bl:leafed.append(m)
  b.context.view_layer.update()
  for m in leafed:
@@ -878,7 +903,7 @@ if stop.get('veneer'):
    if o.type!='MESH' or m.name not in [k.name for k in o.data.materials if k]:continue
    me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float64);me.vertices.foreach_get('co',co);co=co.reshape(-1,3)
    M=np.array(o.matrix_world);co=co@M[:3,:3].T+M[:3,3]
-   uv=me.uv_layers.new(name='Veneer');out=np.zeros((len(me.loops),2),np.float32);sheet=stop['veneer']
+   uv=me.uv_layers.new(name='Veneer');out=np.zeros((len(me.loops),2),np.float32);sheet=SHEET
    for p in me.polygons:
     v=co[list(p.vertices)];lo,hi=v.min(0),v.max(0);d=hi-lo;nz=(M[:3,:3]@np.array(p.normal))[2]
     if abs(nz)<.5:
@@ -905,7 +930,8 @@ if stop.get('veneer'):
   g.put(g.bs,'Base Color',g.scaled(colour,tone));g.put(g.bs,'Metallic',0.);g.put(g.bs,'Roughness',g.span(h,-.36,.36,.56,.44));g.put(g.bs,'Specular IOR Level',.38);g.put(g.bs,'Coat Weight',.05);g.put(g.bs,'Coat Roughness',.25)
   g.bump(g.times(c('ADD',c('MULTIPLY',pores,-1.),c('MULTIPLY',lines,.4)),close),.16,.0012)
   g.plain((.085,.046,.025))
-  print('VENEER',m.name,'in sheets of',stop['veneer'],'m',flush=True)
+  print('VENEER',m.name,'in sheets of',SHEET,'m',flush=True)
+walnut()
 
 if stop.get('roofing'):
  # The roof of Headquarters is one flat grey sheet for the walk. Seen from a step above it, under
@@ -1067,52 +1093,58 @@ if stop.get('plaza'):
   nt.links.new(calc('MULTIPLY',cut,-1.),bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
   print('PLAZA',m.name,'slabs',shade,'apart, dirt',grime,'along joints every',size,'m, walked stone smoother by',wear,flush=True)
 
+real_materials()
 cam=b.data.cameras.new('Look around');obj=b.data.objects.new('View',cam);s.collection.objects.link(obj);s.camera=obj
-cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=3000
+cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=12000
 obj.location=pos(*stop['eye']);obj.rotation_euler=(pos(*stop['ahead'])-obj.location).to_track_quat('-Z','Y').to_euler()
-if eye_side in ('left','right'):
+if side:
  # One eye of a headset pair, merged toward the poles. The stop's main picture is the other eye
  # (the headset shows it to the left eye) and it was taken from the middle of the head. Blender
  # stands each eye half the spacing from the middle, so twice 64 mm puts this eye a full 64 mm
  # from the main picture. EYES sets another spacing in metres.
  s.render.use_multiview=True;s.render.views_format='STEREO_3D'
- s.render.views['left'].use=eye_side=='left';s.render.views['right'].use=eye_side=='right'
+ s.render.views['left'].use=side=='left';s.render.views['right'].use=side=='right'
  cam.stereo.convergence_mode='PARALLEL';cam.stereo.interocular_distance=env('EYES',.128)
  cam.stereo.use_spherical_stereo=True;cam.stereo.use_pole_merge=True
  cam.stereo.pole_merge_angle_from=math.radians(60);cam.stereo.pole_merge_angle_to=math.radians(80)
  s.render.image_settings.views_format='INDIVIDUAL'
-
-def grade(view,look,exposure):
- s.view_settings.view_transform=view
- try:s.view_settings.look=look
- except TypeError:s.view_settings.look='None'
- s.view_settings.exposure=exposure
-out=base+'/render/'+name+'-pano'+('' if eye_side=='mono' else '-'+eye_side)
+out=base+'/render/'+name+'-pano'+('-'+side if side else '')
 if piece:
  s.render.use_border=True;s.render.use_crop_to_border=True;out+='-piece'
  s.render.border_min_x,s.render.border_max_x,s.render.border_min_y,s.render.border_max_y=piece
-started=time.time()
-# GRADES lists looks to save, as tag|view|look|stops separated by commas. The first has no tag.
-grades=[x.split('|') for x in os.getenv('GRADES','|Khronos PBR Neutral|None|0').split(',')]
-quality=int(env('QUALITY',90))
-if eye_side=='mono':
- b.ops.render.render(write_still=False)
- img=b.data.images['Render Result']
- s.render.image_settings.file_format='OPEN_EXR';s.render.image_settings.color_depth='16'
- img.save_render(out+'.exr',scene=s)
- s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=quality
- for tag,view,look,stops in grades:
-  grade(view,look,stop['exposure']+float(stops)+env('EXPOSURE',0))
-  img.save_render(out+(('-'+tag) if tag else '')+'.jpg',scene=s)
-  print('SAVED',out+(('-'+tag) if tag else '')+'.jpg',flush=True)
-else:
- # One eye: Blender writes the picture itself and adds _L or _R to the name. Only the first look applies.
- tag,view,look,stops=grades[0]
- grade(view,look,stop['exposure']+float(stops)+env('EXPOSURE',0))
- s.render.image_settings.file_format='JPEG';s.render.image_settings.quality=quality
- s.render.filepath=out+'.jpg'
- b.ops.render.render(write_still=True)
- for f in os.listdir(base+'/render'):
-  if f.startswith(os.path.basename(out)+'_') and f.endswith('.jpg'):os.replace(base+'/render/'+f,out+'.jpg')
- print('SAVED',out+'.jpg',flush=True)
-print('RENDERED',name,eye_side,W,spp,round(time.time()-started),'s',flush=True)
+
+# The picture comes out with its grain, and with the colour and the facing of every surface beside it.
+import OpenEXR
+started=time.time();c.seed=int(os.getenv('SEED',1));s.view_layers[0].cycles.denoising_store_passes=True
+k=s.render.image_settings;k.media_type='MULTI_LAYER_IMAGE';k.file_format='OPEN_EXR_MULTILAYER';k.color_depth='16';k.exr_codec='ZIP'
+os.makedirs(base+'/render/aux',exist_ok=True);raw=base+'/render/aux/raw-'+os.path.basename(out)
+for f in glob.glob(raw+'*'):os.remove(f)
+s.render.filepath=raw+'.exr';b.ops.render.render(write_still=True);took=time.time()-started;made=glob.glob(raw+'*.exr')[0]
+with OpenEXR.File(made,separate_channels=True) as e:
+ ch={k:v for part in e.parts for k,v in part.channels.items()};pick=lambda layer,axes:np.stack([np.asarray(ch['ViewLayer.'+layer+'.'+a].pixels,np.float32) for a in axes],-1)
+ grain,colour,facing=pick('Combined','RGB'),pick('Denoising Albedo','RGB'),pick('Denoising Normal','XYZ')
+os.remove(made);b.ops.wm.read_factory_settings(use_empty=True);s=b.context.scene;k=s.render.image_settings   # The campus is not needed any more: its memory goes to the denoiser.
+
+# Open Image Denoise takes the grain out. The two ends of the picture meet behind the visitor, so each side
+# is given a strip of the other first, and no line is left there. The two guides are cleaned before the
+# picture, which keeps lettering, leaves and joints sharp.
+tool=os.getenv('OIDN_BIN') or next(iter(glob.glob('/tmp/champion-denoise/*/bin/oidnDenoise')),None)
+if not tool:print('No denoiser. Run bash render/oidn/install.sh, or set OIDN_BIN.');sys.exit(1)
+lap=0 if piece else 128;tmp=raw+'-'
+def give(k,a):
+ a=np.concatenate([a[:,-lap:],a,a[:,:lap]],1) if lap else a
+ with open(tmp+k+'.pfm','wb') as o:o.write(b'PF\n%d %d\n-1.0\n'%(a.shape[1],a.shape[0]));o.write(a[::-1].astype('<f4').tobytes())
+def run(*a):subprocess.run([tool,'--maxmem','1800',*a],check=True,stdout=subprocess.DEVNULL)
+give('hdr',grain);give('alb',colour);give('nrm',facing)
+run('--alb',tmp+'alb.pfm','-o',tmp+'alb2.pfm');run('--nrm',tmp+'nrm.pfm','-o',tmp+'nrm2.pfm')
+run('--hdr',tmp+'hdr.pfm','--alb',tmp+'alb2.pfm','--nrm',tmp+'nrm2.pfm','--clean_aux','-o',tmp+'out.pfm')
+with open(tmp+'out.pfm','rb') as o:
+ o.readline();w,h=map(int,o.readline().split());o.readline();clean=np.frombuffer(o.read(),'<f4').reshape(h,w,3)[::-1,lap:w-lap if lap else w]
+for f in glob.glob(tmp+'*.pfm'):os.remove(f)
+OpenEXR.File({'compression':OpenEXR.DWAB_COMPRESSION,'type':OpenEXR.scanlineimage},{'RGB':np.maximum(clean,0.).astype(np.float16)}).write(out+'.exr')
+
+# From light to the JPEG a visitor sees: a film-like tone curve and the stop's exposure, nothing else.
+im=b.data.images.load(out+'.exr',check_existing=False);im.colorspace_settings.name='Linear Rec.709'
+s.view_settings.view_transform='AgX';s.view_settings.look='AgX - Medium High Contrast';s.view_settings.exposure=stop['exposure']+env('EXPOSURE',0)
+k.media_type='IMAGE';k.file_format='JPEG';k.quality=int(env('QUALITY',90));im.save_render(out+'.jpg',scene=s)
+print('SAVED',out+'.jpg',W,'wide,',spp,'samples, rendered in',round(took),'s, all in',round(time.time()-started),'s',flush=True)

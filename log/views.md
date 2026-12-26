@@ -436,3 +436,8 @@
 - How they are made: a photographed sky, 12,000 modelled trees on the hills, real blades of grass, scanned asphalt and stone, the finished furniture, and a tiled pool with real water. They are rendered from main as it stands, so land what must show in them (signs, the drag strip, the 4x4 ground) and write the stops it changes in one line below.
 - The HOLD above still stands for the hourly run.
 - DRAG STRIP AND 4x4 GROUND ARE IN, 18:20: the stops `strip` and `trail` are on main, with the wider valley, the plainer woods and Kev's real logo. Signs that changed: pool (stage screen, lectern), entrance (two pillars), commons (the ring), cafe (cups), headquarters, owner and office (wall screens), track (start gantry). All of them show it through crestImage in export.cjs. `4x4 earth` is mixed in a shader: its pictures come out of export.cjs as trail-where, trail-shade, trail-clay and trail-sand.png (what goes where is written there). views/trail.jpg is a plain still, yours to replace.
+
+## 2026-12-25 19:01 · First three pictures made the new way: overview, main entrance, 4x4 area
+- render/pano.py is new (render/README.md says what it does and how to use it). Pictures of the campus as it was before today, with display cars, drawn tools and the old sofas, are gone from pano/. Until its new picture is in, a stop shows a plain still of the walk as it stands. The rest are rendering now and land in batches tonight.
+- around.js also lists where each picture was taken, which other pictures a visitor can walk to from it, and named standing places between the tour stops (none yet).
+- The right-eye pictures are gone with the old ones: no page ever asked for them, and they showed what is no longer there.
