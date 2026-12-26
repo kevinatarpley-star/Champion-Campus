@@ -4,7 +4,7 @@ import {shopFinish} from './shop-finish.js?v=743955fa';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=a547bfb2';
 import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=94e39aa2';
-import {environment} from './atmosphere.js?v=47f3975c';
+import {environment} from './atmosphere.js?v=8a1ca478';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=3f0c7683';
 import {buildLandscape} from './landscape.js?v=917b9331';
