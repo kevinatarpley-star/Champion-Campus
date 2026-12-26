@@ -28,3 +28,6 @@
 - plaza-rigs.js: three rigs of slotted 40 x 80 mm bars with a bucket seat, a 300 mm wheel on its motor, pedals and three 32 in 16:9 screens at true size, showing Champion Circuit. The screens carry no made-up times or readings.
 - plaza-kit.js: rounded boxes, plates with holes, turned shapes and pipes, gathered into one mesh for each material. Use it for the next real thing.
 - Measured: commons 452,277 triangles (700,000), campus 995,140 (1,050,000), entrance 849,395 (1,060,000), stairs 371,277 (450,000).
+
+## 2026-12-25 22:39 · The wrench set is looked at from close by
+- plaza.js: the Tool wall stop stands an arm's length from the board, under a brighter lamp (LED warm tools), so the sixteen wrenches and their sizes can be read.

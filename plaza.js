@@ -129,7 +129,7 @@ export function buildPlaza(api){
    label(g,'TOOLS',0,2.36,-1.37,1.0,.3);
    // The set lies on a dark board in a black frame, under its own lamp.
    box(g,0,1.5,-1.365,1.74,.52,.03,steel);box(g,0,1.5,-1.346,1.68,.46,.012,mat(0x24282c,.96));
-   box(g,0,1.80,-1.29,1.74,.03,.13,steel);box(g,0,1.783,-1.29,1.66,.008,.05,warm);
+   box(g,0,1.80,-1.276,1.74,.03,.16,steel);{const glow=new T.MeshBasicMaterial({color:0xfff0dc});glow.name='LED warm tools';box(g,0,1.783,-1.262,1.66,.008,.05,glow)}
    WRENCHES.forEach((row,i)=>{const x=-.765+i*.102;wrench(g,x,1.525,-1.329,row);label(g,String(row[0]),x,1.325,-1.338,.05,.026)});
    box(g,0,.45,-1.12,2.2,.06,.5,slat);for(const s of [-1,1])box(g,s*.98,.22,-1.12,.05,.44,.44,steel);
    for(const x of [-1,1])block(g,x,-1.4,2.0,.6);
@@ -152,8 +152,8 @@ export function buildPlaza(api){
  const names=['Food truck','Electronics wall','Tool wall','Racing simulators'],spots=[];
  for(let i=0;i<4;i++){
    const a=(i+.5)*pi/2,x=Math.sin(a)*R,z=Math.cos(a)*R,b=a+(i%2?-.32:.32),vx=Math.sin(b)*17.6,vz=Math.cos(b)*17.6;
-   // The tool wall is looked at from arm's length and a half: its wrenches are life size.
-   const view=i===2?[x-Math.sin(a)*1.05,z-Math.cos(a)*1.05,Math.atan2(Math.sin(a),-Math.cos(a)),-.03]:[vx,vz,Math.atan2(x-vx,vz-z),.02];
+   // The tool wall is looked at from close by: its wrenches are life size, the smallest no longer than a hand is wide.
+   const view=i===2?[x-Math.sin(a)*.12,z-Math.cos(a)*.12,Math.atan2(Math.sin(a),-Math.cos(a)),-.03]:[vx,vz,Math.atan2(x-vx,vz-z),.02];
    spots.push({x,z,title:names[i],view})
  }
  return {spots,
