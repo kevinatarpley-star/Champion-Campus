@@ -1,9 +1,11 @@
 """Bakes one room model into the files the walk loads.
   LOW=1 python3 bake.py prep   hall:a a      build it, join it, lay out the light picture
-  python3 bake.py arch   a [samples]         light on walls, floors and ceilings, as a picture
+  python3 bake.py arch   a [samples] [passes] light on walls, floors and ceilings, as a picture
+  python3 bake.py arch   a 16 24 small       the same for the small rooms alone, on top of an earlier run
   python3 bake.py prop   a [samples]         light on furniture, kept in its corners
   python3 bake.py probe  a [samples]         what each room looks like in a shiny surface
   python3 bake.py pack   a                   write rooms/a.bin, a-light.jpg, a-<room>.jpg
+  python3 bake.py light  a                   write a-light.jpg alone, after a longer `arch` of the same model
   python3 bake.py plan   a b                 write rooms-plan.js, the solid parts
   python3 bake.py mark                       stamp the finished files (pack and plan do this too)
 Work files stay in /tmp/bake."""
@@ -137,17 +139,24 @@ def layout(obs):
                 u,v=(np.array(A[li].uv[:])-l0)*lo*k
                 if t:u,v=v,u
                 B[li].uv=((x+pad+.5+u)/ATLAS,(y+pad+.5+v)/ATLAS)
-def bake(name,what,spp):
+SMALL=('class','corridor','r0','r1','r2','r3','r4','r5')
+def bake(name,what,spp,passes=1,small=False):
     t=time.time();bpy.ops.wm.open_mainfile(filepath=f'{W}/{name}.blend');s=setup(spp,64,64);s.cycles.use_adaptive_sampling=False;b=s.render.bake;b.use_pass_direct=b.use_pass_indirect=True;b.use_pass_color=False;b.margin=3;b.use_clear=what=='arch'
-    s.cycles.diffuse_bounces=5;obs=[o for o in bpy.data.objects if o.get('kind')==what];bpy.ops.object.select_all(action='DESELECT')
+    s.cycles.diffuse_bounces=5;obs=[o for o in bpy.data.objects if o.get('kind')==what and (not small or o['zone'] in SMALL)];bpy.ops.object.select_all(action='DESELECT')
     if what=='arch':
         im=bpy.data.images.new('LM',ATLAS,ATLAS,float_buffer=True)
         for o in obs:
             o.data.uv_layers.active=o.data.uv_layers['LM'];o.select_set(True)
             for m in o.data.materials:
                 n=m.node_tree.nodes.new('ShaderNodeTexImage');n.image=im;uv=m.node_tree.nodes.new('ShaderNodeUVMap');uv.uv_map='LM';m.node_tree.links.new(uv.outputs[0],n.inputs[0]);m.node_tree.nodes.active=n
-        bpy.context.view_layer.objects.active=obs[0];bpy.ops.object.bake(type='DIFFUSE',use_clear=True,margin=3,uv_layer='LM')
-        a=np.empty(ATLAS*ATLAS*4,np.float32);im.pixels.foreach_get(a);np.save(f'{W}/{name}-arch.npy',a.reshape(ATLAS,ATLAS,4))
+        # Every pass has its own seed. The mean so far is kept, so a long run can be stopped at any time.
+        # The small rooms are lit by lamps flush with their ceilings, so their light is the grainiest and the cheapest to repeat.
+        bpy.context.view_layer.objects.active=obs[0];total=0.;held=np.load(f'{W}/{name}-arch.npy') if small else None
+        for i in range(passes):
+            s.cycles.seed=i;bpy.ops.object.bake(type='DIFFUSE',use_clear=True,margin=3,uv_layer='LM');a=np.empty(ATLAS*ATLAS*4,np.float32);im.pixels.foreach_get(a);total=total+a
+            mean=(total/(i+1)).astype(np.float32).reshape(ATLAS,ATLAS,4)
+            if small:mean=np.where(mean[...,:3].sum(-1,keepdims=True)>1e-6,mean,held)
+            np.save(f'{W}/{name}-arch.npy',mean);print('pass',i+1,round(time.time()-t,1),'s',flush=True)
     else:
         b.target='VERTEX_COLORS'
         for o in obs:o.data.color_attributes.active_color=o.data.color_attributes['L'];o.select_set(True)
@@ -191,15 +200,15 @@ def mark():
         for f in sorted(os.listdir(d)):h.update(f.encode()+open(os.path.join(d,f),'rb').read())
     path=os.path.join(HERE,'../../rooms-plan.js');s=open(path).read();open(path,'w').write(re.sub(r"stamp='\w*'","stamp='"+h.hexdigest()[:8]+"'",s));print('stamp',h.hexdigest()[:8])
 def srgb(a):return np.where(a<.0031308,a*12.92,1.055*np.maximum(a,1e-7)**(1/2.4)-.055)
-def smooth_light(a):
-    """The film denoiser over the light picture, then a soft edge so neighbours never show through."""
-    from subprocess import run
-    return a
+def light(name,opened=False):
+    from PIL import Image
+    if not opened:bpy.ops.wm.open_mainfile(filepath=f'{W}/{name}.blend')
+    a=np.load(f'{W}/{name}-arch.npy');L=strips(denoise(spread(a[...,:3],a[...,:3].sum(-1)>1e-6)),a[...,:3])
+    Image.fromarray((srgb(np.clip(L[::-1]/RANGE,0,1))*255+.5).astype(np.uint8)).save(f'{OUT}/{name}-light.jpg',quality=90,subsampling=0)
 def pack(name):
     from PIL import Image
     t=time.time();bpy.ops.wm.open_mainfile(filepath=f'{W}/{name}.blend');P=probes(name)
-    a=np.load(f'{W}/{name}-arch.npy');L=strips(denoise(spread(a[...,:3],a[...,:3].sum(-1)>1e-6)),a[...,:3])
-    Image.fromarray((srgb(np.clip(L[::-1]/RANGE,0,1))*255+.5).astype(np.uint8)).save(f'{OUT}/{name}-light.jpg',quality=90,subsampling=0)
+    light(name,True)
     for z in P:
         v=read(f'{W}/{name}-{z}.exr');Image.fromarray((srgb(np.clip(v/PROBE,0,1))*255+.5).astype(np.uint8)).save(f'{OUT}/{name}-{z}.jpg',quality=88,subsampling=0)
     D=np.load(f'{W}/{name}-prop.npz');names=list(M);groups=[];blob=[];size=0
@@ -274,7 +283,8 @@ def denoise(a):
 if __name__=='__main__':
     what,*a=sys.argv[1:]
     if what=='prep':prep(*a)
-    elif what in('arch','prop'):bake(a[0],what,int(a[1]) if len(a)>1 else 64)
+    elif what in('arch','prop'):bake(a[0],what,int(a[1]) if len(a)>1 else 64,int(a[2]) if len(a)>2 else 1,'small' in a)
+    elif what=='light':light(a[0]);mark()
     elif what=='plan':plan(a)
     elif what=='mark':mark()
     elif what=='probe':probe(a[0],int(a[1]) if len(a)>1 else 48)

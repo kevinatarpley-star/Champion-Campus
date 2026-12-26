@@ -4,9 +4,10 @@
 import * as T from './three.module.js';
 import {mirrorCode,mirrors,lit} from './light.js?v=ec069073';
 const vertex=`
-in vec4 turn;in vec2 tile;in vec4 light;
-uniform vec4 paint[COLORS];uniform vec4 feel[COLORS];
+in vec4 turn;in vec2 tile;in vec4 light;in vec4 spot;
+uniform vec4 paint[COLORS];uniform vec4 feel[COLORS];uniform vec3 mids[ROOMS],lows[ROOMS],highs[ROOMS];
 out vec3 vAt,vUp;flat out vec3 vEye;out vec2 vTile;out vec3 vLight;out vec2 vPlace;flat out vec4 vPaint;flat out vec4 vFeel;out float vFog;
+flat out vec3 mid,high;flat out vec4 low;
 #ifdef PANE
 out vec3 vWorld;flat out vec3 vX,vZ;
 #endif
@@ -19,6 +20,12 @@ void main(){
  float m=light.w/255.;vLight=light.rgb/255.*(m*m*16.);vPlace=vec2(0.);
  #endif
  vEye=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz)+lift;
+ int room=int(spot.w+.5);
+ #ifdef PANE
+ // A pane mirrors the room the visitor stands in, whichever side of it that is.
+ room=-1;for(int k=0;k<ROOMS;k++)if(room<0&&all(greaterThan(vEye,lows[k]-.3))&&all(lessThan(vEye,highs[k]+.3)))room=k;
+ #endif
+ int known=max(room,0);mid=mids[known];low=vec4(lows[known],float(room));high=highs[known];
  #ifdef PANE
  vWorld=(modelMatrix*vec4(p,1.)).xyz;vX=modelMatrix[0].xyz;vZ=modelMatrix[2].xyz;
  #endif
@@ -27,7 +34,7 @@ void main(){
 const fragment=`
 precision highp float;
 in vec3 vAt,vUp;flat in vec3 vEye;in vec2 vTile;in vec3 vLight;in vec2 vPlace;flat in vec4 vPaint;flat in vec4 vFeel;in float vFog;
-uniform sampler2D around;uniform vec3 mid,low,high;uniform float bright,haze;uniform vec3 hazeColor;
+uniform mediump sampler2DArray around;flat in vec3 mid,high;flat in vec4 low;uniform float bright,haze;uniform vec3 hazeColor;
 #ifdef PICTURE
 uniform sampler2D lightMap;
 #endif
@@ -38,10 +45,9 @@ layout(location=0) out highp vec4 pc_fragColor;
 #define gl_FragColor pc_fragColor
 vec3 seen(vec3 r,float rough){
  // Meet the room's box, then look at that spot from where the picture was taken.
- vec3 a=(high-vAt)/r,b=(low-vAt)/r,c=max(a,b);float d=max(.05,min(min(c.x,c.y),c.z));
+ vec3 a=(high-vAt)/r,b=(low.xyz-vAt)/r,c=max(a,b);float d=max(.05,min(min(c.x,c.y),c.z));
  vec3 q=normalize(mix(r,vAt+r*d-mid,step(d,200.)));
- vec2 uv=vec2(atan(q.x,-q.z)/6.2831853+.5,asin(clamp(q.y,-1.,1.))/3.1415927+.5);
- return textureLod(around,uv,min(6.5,sqrt(rough)*7.2)).rgb*12.;
+ return textureLod(around,vec3(atan(q.x,-q.z)/6.2831853+.5,.5-asin(clamp(q.y,-1.,1.))/3.1415927,low.w),min(6.5,sqrt(rough)*7.2)).rgb*12.;
 }
 void main(){
  vec3 n=normalize(vUp),eye=normalize(vEye-vAt);
@@ -85,20 +91,19 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
-// From inside a pane mirrors its room. From outside it mirrors the Commons, out of the pictures light.js holds.
+// From a room a pane mirrors that room. From outside it mirrors the Commons, out of the pictures light.js holds.
 const pane=`
 precision highp float;
 in vec3 vWorld;flat in vec3 vX,vZ;uniform vec2 mirrorOn;
 `+mirrorCode+`
 in vec3 vAt,vUp;flat in vec3 vEye;in vec2 vTile;in vec3 vLight;in vec2 vPlace;flat in vec4 vPaint;flat in vec4 vFeel;in float vFog;
-uniform sampler2D around;uniform vec3 mid,low,high;uniform float bright;
+uniform mediump sampler2DArray around;flat in vec3 mid,high;flat in vec4 low;uniform float bright;
 layout(location=0) out highp vec4 pc_fragColor;
 #define gl_FragColor pc_fragColor
 void main(){
  vec3 n=normalize(vUp),eye=normalize(vEye-vAt);if(dot(n,eye)<0.)n=-n;
- vec3 r=reflect(-eye,n);vec3 a=(high-vAt)/r,b=(low-vAt)/r,c=max(a,b);float d=max(.05,min(min(c.x,c.y),c.z));
- bool inside=all(greaterThan(vEye,low-.3))&&all(lessThan(vEye,high+.3));
- vec3 q=normalize(vAt+r*d-mid),m=inside?textureLod(around,vec2(atan(q.x,-q.z)/6.2831853+.5,asin(clamp(q.y,-1.,1.))/3.1415927+.5),1.).rgb*12.*bright:mirrorOn.y>.5&&max(abs(vWorld.x),abs(vWorld.z))<36.?mirrorCommons(vWorld,normalize(r.x*vX+vec3(0.,r.y,0.)+r.z*vZ),0.):vec3(.42,.52,.66);
+ vec3 r=reflect(-eye,n);vec3 a=(high-vAt)/r,b=(low.xyz-vAt)/r,c=max(a,b);float d=max(.05,min(min(c.x,c.y),c.z));
+ vec3 q=normalize(vAt+r*d-mid),m=low.w>-.5?textureLod(around,vec3(atan(q.x,-q.z)/6.2831853+.5,.5-asin(clamp(q.y,-1.,1.))/3.1415927,low.w),1.).rgb*12.*bright:mirrorOn.y>.5&&max(abs(vWorld.x),abs(vWorld.z))<36.?mirrorCommons(vWorld,normalize(r.x*vX+vec3(0.,r.y,0.)+r.z*vZ),0.):vec3(.42,.52,.66);
  float f=.04+.96*pow(1.-clamp(dot(n,eye),0.,1.),5.);
  gl_FragColor=vec4(min(m,vec3(3.)),min(1.,f*1.6));
  #include <tonemapping_fragment>
@@ -123,18 +128,35 @@ export async function openRooms(name,{version='',anisotropy=4,changed}={}){
  const head=JSON.parse(new TextDecoder().decode(new Uint8Array(b,4,size))),base=4+size,P=head.palette;
  const paint=P.map(p=>new T.Vector4(p[0],p[1],p[2],p[3])),feel=P.map(p=>new T.Vector4(p[4],p[5],p[6],p[7]));
  const light=picture('./rooms/'+name+'-light.jpg'+v,true,false);light.generateMipmaps=false;light.minFilter=T.LinearFilter;
- const views={};
- for(const z in head.probes){const t=views[z]=picture('./rooms/'+name+'-'+z+'.jpg'+v,true,false);t.wrapS=T.RepeatWrapping;t.minFilter=T.LinearMipmapLinearFilter}
+ // What each room looks like in a shiny surface: one texture, a layer to a room.
+ const names=Object.keys(head.probes),W=512,H=256,ends=k=>({value:names.map(z=>new T.Vector3(...head.probes[z][k]))}),mids=ends(0),lows=ends(1),highs=ends(2);
+ const views=new T.DataArrayTexture(new Uint8Array(W*H*4*names.length),W,H,names.length);
+ Object.assign(views,{colorSpace:T.SRGBColorSpace,magFilter:T.LinearFilter,minFilter:T.LinearMipmapLinearFilter,wrapS:T.RepeatWrapping,generateMipmaps:true});
+ const pen=Object.assign(document.createElement('canvas'),{width:W,height:H}).getContext('2d',{willReadFrequently:true});
+ Promise.all(names.map((z,i)=>new Promise(done=>{const im=new Image();im.onerror=done;im.onload=()=>{pen.drawImage(im,0,0,W,H);views.image.data.set(pen.getImageData(0,0,W,H).data,i*W*H*4);done()};im.src='./rooms/'+name+'-'+z+'.jpg'+v}))).then(()=>{views.needsUpdate=true;changed?.()});
+ // A wall stands between two rooms and was built with one of them. Each of its sides mirrors the room it faces:
+ // the smallest one that holds a point just in front of it.
+ const bulk=i=>{const [,l,h]=head.probes[names[i]];return (h[0]-l[0])*(h[1]-l[1])*(h[2]-l[2])},small=names.map((z,i)=>i).sort((a,b)=>bulk(a)-bulk(b));
+ const holds=(i,q)=>{const [,l,h]=head.probes[names[i]];return q.every((c,k)=>c>l[k]-.02&&c<h[k]+.02)};
+ function faces(pos,turn,index,own){
+  for(let i=3;i<pos.length;i+=4)pos[i]=own;
+  for(let i=0;i<index.length;i+=3){
+   const q=[0,1,2].map(k=>{let s=0;for(let j=0;j<3;j++)s+=pos[index[i+j]*4+k]/1500+turn[index[i+j]*4+k]*.08/381;return s});
+   if(holds(own,q))continue;const other=small.find(k=>holds(k,q));
+   if(other!==undefined)for(let j=0;j<3;j++)pos[index[i+j]*4+3]=other
+  }
+ }
  const pieces=head.groups.map(g=>{
-  const [p,n,u,l,x]=g.at,geo=new T.BufferGeometry(),z=/^lift/.test(g.zone)||g.zone==='door'?'shop':g.zone==='sky'?'lecture':g.zone,room=head.probes[z];
+  const [p,n,u,l,x]=g.at,geo=new T.BufferGeometry(),z=/^lift/.test(g.zone)||g.zone==='door'?'shop':g.zone==='sky'?'lecture':g.zone;
   const at=(array,items)=>new T.BufferAttribute(array,items,false);
-  const pos=at(new Int16Array(b,base+p,g.points*4),4);geo.setAttribute('position',pos);
+  const pos=at(new Int16Array(b,base+p,g.points*4),4);geo.setAttribute('position',pos);geo.setAttribute('spot',pos);
   geo.setAttribute('turn',at(new Int8Array(b,base+n,g.points*4),4));geo.setAttribute('tile',at(new Int16Array(b,base+u,g.points*2),2));
   geo.setAttribute('light',g.kind==='arch'?at(new Uint16Array(b,base+l,g.points*2),2):at(new Uint8Array(b,base+l,g.points*4),4));
   geo.setIndex(new T.BufferAttribute(g.points<65536?new Uint16Array(b,base+x,g.index):new Uint32Array(b,base+x,g.index),1));
+  faces(pos.array,geo.attributes.turn.array,geo.index.array,names.indexOf(z));
   const box=new T.Box3();for(let i=0;i<g.points;i++)box.expandByPoint(new T.Vector3(pos.array[i*4]/500,pos.array[i*4+1]/500,pos.array[i*4+2]/500));
   geo.boundingBox=box;geo.boundingSphere=box.getBoundingSphere(new T.Sphere());
-  const defines={COLORS:P.length,REACH:head.range.toFixed(1)},uniforms={paint:{value:paint},feel:{value:feel},around:{value:views[z]},mid:{value:new T.Vector3(...room[0])},low:{value:new T.Vector3(...room[1])},high:{value:new T.Vector3(...room[2])},bright:openRooms.bright,haze:openRooms.haze,hazeColor:openRooms.hazeColor};
+  const defines={COLORS:P.length,ROOMS:names.length,REACH:head.range.toFixed(1)},uniforms={paint:{value:paint},feel:{value:feel},around:{value:views},mids,lows,highs,bright:openRooms.bright,haze:openRooms.haze,hazeColor:openRooms.hazeColor};
   if(g.kind==='arch'){defines.PICTURE=1;uniforms.lightMap={value:light}}else if(!g.tex)defines.COAT=1;
   if(g.tex){
    if(!surfaces.has(g.tex))surfaces.set(g.tex,[picture('./mats/in/'+g.tex+'.jpg'+v,true,true,anisotropy),picture('./mats/in/'+g.tex+'-hr.jpg'+v,false,true,anisotropy)]);

@@ -47,3 +47,11 @@
 - rooms.js: from outside the panes showed one flat grey-blue. They mirror the Commons now: the ring of light, the clouds, the trees, stronger the flatter you look.
 - The rooms are drawn half as bright as before against the light outdoors, and the eyes open wider in them (ROOMS in campus.js). From the Commons they look like rooms behind glass, and from inside the day outside is bright; it looked like dusk.
 - garages.js, lecture.js: joints in the fascias, brass that is a metal, cast stone at the way into the lecture hall. The rooms themselves are untouched.
+
+## 2026-12-26 06:45 · Every wall of the shops mirrors the room it faces
+- Done live with Kev ("Does this look real to you?").
+- rooms.js: a wall between two rooms was built with one of them and mirrored that one on both sides. The navy wall in reception mirrored the white classroom behind it, so it looked like grey fog with a dark patch in it. Some 400 square metres in every hall were wrong like that. Each side now mirrors the room it faces: the smallest one that holds a point just in front of it. The pictures of the rooms are the layers of one texture, so it costs no extra drawing, and 20 textures less.
+- A pane mirrors the room the visitor stands in. From the shop the glass of the classroom shows the lamps and the lifts, from inside the classroom it shows the classroom.
+- rooms/a-light.jpg and b-light.jpg measured again with 96 samples in place of 20. The mottled spots on floors, walls and ceilings of the offices, the restrooms and the classroom are gone, and chairs and tables stand on sharp soft shadows. Checked against a trace of the same wall under the same light (render/interiors/look.py).
+- render/interiors/bake.py: `arch` works in passes and can do the small rooms alone, `light` writes the light picture alone.
+- Still there: faint smudges round the lamps in the ceilings of the back rooms. A longer run is on.
