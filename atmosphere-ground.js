@@ -7,6 +7,7 @@
 //   api.cast(material,{foot})         cast concrete without joints, on any face, bent or straight: planters, kerbs,
 //                                     steps, plinths, in the material's own colour. foot: how high the ground stands
 //                                     there; rain splashes dirt up from it
+//   api.boulder(material)             scanned rock on any shape, no two alike, with moss where rain stays
 //   api.mulch(material)               the scanned forest floor, without its moss: the beds under the trees
 // The pictures of stone-face and terrazzo are worked out from real sizes by render/bake-surfaces.py.
 const common=`
@@ -59,6 +60,17 @@ vec3 castAt(vec3 p,vec3 n,vec3 tint,float foot,out vec3 lean,out float rough){
   lean*=.9;return tint*tone;
 }
 `;
+const boulders=common+`
+uniform sampler2D uRock;
+vec3 rockAt(vec3 p,vec3 n,out vec3 lean){
+  vec3 w=pow(abs(n),vec3(5.));w/=w.x+w.y+w.z;vec3 q=p*.667,X=dFdx(q),Y=dFdy(q),c=vec3(0.),l=vec3(.35,.55,.1);lean=vec3(0.);const float e=.0016;
+  if(w.y>.03){vec3 t=textureGrad(uRock,q.xz,X.xz,Y.xz).rgb;float h=dot(t,l);c+=w.y*t;lean.xz+=w.y*(vec2(h)-vec2(dot(textureGrad(uRock,q.xz+vec2(e,0.),X.xz,Y.xz).rgb,l),dot(textureGrad(uRock,q.xz+vec2(0.,e),X.xz,Y.xz).rgb,l)));}
+  if(w.x>.03){vec3 t=textureGrad(uRock,q.zy+.31,X.zy,Y.zy).rgb;float h=dot(t,l);c+=w.x*t;lean.zy+=w.x*(vec2(h)-vec2(dot(textureGrad(uRock,q.zy+.31+vec2(e,0.),X.zy,Y.zy).rgb,l),dot(textureGrad(uRock,q.zy+.31+vec2(0.,e),X.zy,Y.zy).rgb,l)));}
+  if(w.z>.03){vec3 t=textureGrad(uRock,q.xy+.57,X.xy,Y.xy).rgb;float h=dot(t,l);c+=w.z*t;lean.xy+=w.z*(vec2(h)-vec2(dot(textureGrad(uRock,q.xy+.57+vec2(e,0.),X.xy,Y.xy).rgb,l),dot(textureGrad(uRock,q.xy+.57+vec2(0.,e),X.xy,Y.xy).rgb,l)));}
+  lean=clamp(lean*9.,-.8,.8);c*=vec3(2.5,2.3,2.05)*mix(.72,1.3,gndWave(p.xz*1.3+7.));
+  float moss=smoothstep(.45,.9,n.y)*smoothstep(.52,.70,gndWave(p.xz*2.7)*.6+gndWave(p.xz*9.)*.4)*.6;return mix(c,vec3(.075,.105,.032)*(.6+4.*dot(c,l)),moss);
+}
+`;
 const earth=common+`
 uniform sampler2D uWoods;
 vec3 earthAt(vec2 p,out vec2 lean){
@@ -81,7 +93,7 @@ const here='vec3 gP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;vec2 
 export function groundwork(api){
  const {T}=api,phone=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
  const sheet=(file,size,fill,plain)=>{const m=api.picture(file,size,size,(c,w,h)=>{c.fillStyle=fill;c.fillRect(0,0,w,h)});m.wrapS=m.wrapT=T.RepeatWrapping;m.anisotropy=phone?4:8;if(plain)m.colorSpace=T.NoColorSpace;return m};
- const later=f=>{let m=null;return ()=>m||=f()},stone=later(()=>sheet('stone-face.webp',1024,'rgb(128,128,182)',true)),marble=later(()=>sheet('terrazzo.webp',1024,'#a8a49c')),grit=later(()=>sheet('scans/asphalt.jpg',1024,'#777')),woods=later(()=>api.share?.woods||sheet('scans/forest_floor.jpg',1024,'#7d7a52')),gritLean=later(()=>sheet('scans/asphalt-bumps.jpg',1024,'rgb(128,128,255)',true));
+ const later=f=>{let m=null;return ()=>m||=f()},stone=later(()=>sheet('stone-face.webp',1024,'rgb(128,128,182)',true)),marble=later(()=>sheet('terrazzo.webp',1024,'#a8a49c')),grit=later(()=>sheet('scans/asphalt.jpg',1024,'#777')),rock=later(()=>sheet('scans/rock.jpg',1024,'#555049')),woods=later(()=>api.share?.woods||sheet('scans/forest_floor.jpg',1024,'#7d7a52')),gritLean=later(()=>sheet('scans/asphalt-bumps.jpg',1024,'rgb(128,128,255)',true));
  // The drawing such a material carries is for the offline pictures; here the scan takes its place.
  const bare=m=>{if(typeof document!=='undefined'&&document.createElementNS)m.map=null;return m};
  const dress=(m,key,uniforms,glsl,colour,rough='gRough',turn=tilt)=>{
@@ -94,6 +106,7 @@ export function groundwork(api){
  api.slabs=(m,{size=1.5,tint=[.375,.367,.345],shine=1}={})=>dress(bare(m),['slabs',size,tint,shine].join(' '),{uStone:stone},slab,`diffuseColor.rgb=slabAt(gP.xz,${size.toFixed(3)},vec3(${tint.join(',')}),${shine.toFixed(2)},gLean,gRough);`);
  api.terrazzo=m=>dress(bare(m),'terrazzo',{uChips:marble},chips,flat+'diffuseColor.rgb=terrazzoAt(gU,gLean,gRough);');
  api.cast=(m,{foot=0}={})=>dress(m,'cast '+foot,{uStone:stone},casting,`vec3 gTurn;diffuseColor.rgb=castAt(gP,inverseTransformDirection(normalize(vNormal),viewMatrix),diffuseColor.rgb,${foot.toFixed(3)},gTurn,gRough);`,'gRough','normal=normalize(normal+(viewMatrix*vec4(gTurn,0.)).xyz);');
+ api.boulder=m=>dress(bare(m),'boulder',{uRock:rock},boulders,'vec3 gTurn;diffuseColor.rgb=rockAt(gP,inverseTransformDirection(normalize(vNormal),viewMatrix),gTurn);gRough=.88;','gRough','normal=normalize(normal+(viewMatrix*vec4(gTurn,0.)).xyz);');
  api.mulch=m=>dress(m,'mulch',{uWoods:woods},earth,'diffuseColor.rgb=earthAt(gP.xz,gLean);gRough=.95;');
  api.tarmac=(m,{much=1}={})=>dress(m,'tarmac '+much,{uGrit:grit,uGritLean:gritLean},road,`#include <map_fragment>
    vec3 gC=gritAt(gP.xz,gLean);float gT=pow(dot(gC,vec3(.2126,.7152,.0722))/.0595,1.5),gB=gndWave(gP.xz*.11)*.6+gndWave(gP.xz*.47)*.4,paint=smoothstep(.10,.22,dot(diffuseColor.rgb,vec3(.33)));

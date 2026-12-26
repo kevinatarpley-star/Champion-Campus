@@ -51,3 +51,8 @@
 ## 2026-12-26 02:14 · Cast stone and mulch
 - Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
 - atmosphere-ground.js: api.cast (cast concrete on any face, bent or straight, in the material's own colour), api.mulch (the forest floor scan without its moss) and shine for api.slabs (honed and sealed floors). api.terrazzo now works on upright faces too.
+
+## 2026-12-26 02:54 · The 4x4 ground: scanned clay, scanned rock, grass in tufts
+- Done live with Kev ("Does this look real to you?").
+- landscape-trail.js: the drawn clay with its round painted stones is a dyed scan of a stony track. Boulders wear scanned rock with moss on top (api.boulder). Each tuft of long grass is a clump of 64 bent blades; it was a flat card.
+- landscape.js: planters of cast stone, cedar seats, mulch. Fallen petals are the size of petals, not of saucers.

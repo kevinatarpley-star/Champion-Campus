@@ -1,10 +1,10 @@
 // Piedmont planting in spring: fresh leaf, cherry and dogwood in bloom. Geometry and foliage maps are seeded and generated once.
-export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop,picture,share={},wood:woods_=[]}) {
+export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,prop,picture,share={},wood:woods_=[],stonework,earth,woods:lumber}) {
   let seed = 403;
   const rnd=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
   const tau=Math.PI*2, V=(...v)=>new T.Vector3(...v);
-  const bed=mat(0x372b23,.98), stone=mat(0x86877f,.85), nosing=mat(0xb3afa3,.78), rim=mat(0x17232a,.45,.3);
-  const bronze=mat(0xa8703f,.45,.45), wood=mat(0x976345,.8);
+  const bed=earth(), stone=stonework(0x9a978d), nosing=stonework(0xb8b4a8), rim=mat(0x17232a,.45,.3);
+  const bronze=mat(0xa8703f,.45,.45), wood=lumber(0x8d6042,'Cedar',{worn:.6});
   const planter=new T.Group();planter.name='Gardens';scene.add(planter);
   // A cloud of small individual leaves with a ragged silhouette, for the belt of crowns on the ridge.
   const canopy=texture(256,256,(c,w,h)=>{
@@ -20,12 +20,14 @@ export function buildLandscape({T,scene,box,cyl,mat,mesh,block,texture,shadow,pr
     }
   });
   canopy.anisotropy=1;
-  // Fallen petals lie in a loose ring under each flowering tree.
-  const litter=texture(128,128,(c,w,h)=>{
-    for(let i=0;i<620;i++){
-      const a=rnd()*tau,r=Math.pow(rnd(),.75)*.48;
-      c.fillStyle='rgba(255,255,255,'+(.3+.6*rnd()).toFixed(2)+')';
-      c.beginPath();c.ellipse(w*(.5+Math.cos(a)*r),h*(.5+Math.sin(a)*r),.7+rnd()*1.2,.5+rnd()*.9,rnd()*tau,0,tau);c.fill();
+  // Fallen petals lie in a loose ring under each flowering tree, each as large as a petal: one dot is 9 mm.
+  const litter=texture(1024,1024,(c,w,h)=>{
+    for(let i=0;i<3720;i++)rnd();   // What is planted after this keeps its place.
+    let s=90210;const own=()=>((s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296);
+    for(let i=0;i<13000;i++){
+      const a=own()*tau,r=Math.pow(own(),.72)*.49,v=226+Math.round(29*own());
+      c.fillStyle='rgba('+v+','+(v-6)+','+(v-4)+','+(.6+.4*own()).toFixed(2)+')';
+      c.beginPath();c.ellipse(w*(.5+Math.cos(a)*r)+9*own(),h*(.5+Math.sin(a)*r)+9*own(),.75+own()*.7,.5+own()*.45,own()*tau,0,tau);c.fill();
     }
   });
   const carpet={};

@@ -41,7 +41,8 @@ export function buildTrail(api){
  const speck=(c,w,h,n,tones,a,b)=>{for(let i=0;i<n;i++){const s=a+rnd()*(b-a);c.fillStyle=tones[Math.floor(rnd()*tones.length)];c.beginPath();c.ellipse(rnd()*w,rnd()*h,s,s*(.6+.4*rnd()),rnd()*3,0,7);c.fill()}};
  const cloud=(c,w,h,n,tones,r0,r1)=>{for(let i=0;i<n;i++){const x=rnd()*w,y=rnd()*h,r=r0+rnd()*(r1-r0),k=tones[Math.floor(rnd()*tones.length)];for(const ox of [-w,0,w])for(const oy of [-h,0,h]){if(x+ox+r<0||x+ox-r>w||y+oy+r<0||y+oy-r>h)continue;const g=c.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);g.addColorStop(0,k);g.addColorStop(1,k.replace(/[\d.]+\)$/,'0)'));c.fillStyle=g;c.fillRect(x+ox-r,y+oy-r,2*r,2*r)}}};
  const wrap=t=>{t.wrapS=t.wrapT=T.RepeatWrapping;return t};
- const clay=wrap(texture(1024,1024,(c,w,h)=>{
+ // The clay is a scan of a stony track, dyed (mats/scans/clay.webp, render/bake-clay.py). The drawing stands in till it is here.
+ const clay=wrap(api.picture('scans/clay.webp',1024,1024,(c,w,h)=>{
    c.fillStyle='#8d563b';c.fillRect(0,0,w,h);
    cloud(c,w,h,90,['rgba(70,36,22,.20)','rgba(196,132,92,.18)','rgba(120,66,42,.2)'],30,150);
    speck(c,w,h,16000,['rgba(66,36,24,.5)','rgba(186,124,88,.5)','rgba(120,70,46,.6)','rgba(214,166,130,.35)'],.6,2.1);
@@ -82,21 +83,24 @@ export function buildTrail(api){
  if(turf)earth.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{uClay:{value:clay},uSand:{value:beach},uWhere:{value:where},uShade:{value:shade}});
    if(api.lawn)Object.assign(s.uniforms,api.lawn.uniforms);
-   s.fragmentShader='uniform sampler2D uClay,uSand,uWhere,uShade;float wetness=0.;\n'+(api.lawn?.glsl||'')+s.fragmentShader
+   s.fragmentShader='uniform sampler2D uClay,uSand,uWhere,uShade;float wetness=0.;vec2 tread=vec2(0.);\n'+(api.lawn?.glsl||'')+s.fragmentShader
      .replace('#include <map_fragment>',(api.lawn?'':'#include <map_fragment>')+`
      {vec2 g=vMapUv/${scale.toFixed(5)};vec2 q=vec2((g.x-${(CX-HW).toFixed(3)})/${(2*HW).toFixed(3)},1.-(-g.y-${(CZ-HL).toFixed(3)})/${(2*HL).toFixed(3)});
-     vec3 k=texture2D(uWhere,q).rgb,a=texture2D(uClay,g*.29).rgb,b=texture2D(uClay,g.yx*.083+.37).rgb,c=texture2D(uSand,g*.33).rgb;
-     vec3 soil=mix(a,b,.42)*(.82+.5*texture2D(uClay,g*.021).g);
-     float n=(texture2D(uClay,g*1.13).r+texture2D(uClay,g.yx*.31).r)/.52-1.,edge=smoothstep(.40,.56,k.r+n*.62),dune=smoothstep(.42,.58,k.g+n*.5);
-     wetness=smoothstep(.30,.8,k.b)*max(edge,dune);
+     vec3 k=texture2D(uWhere,q).rgb,a=texture2D(uClay,g*.62).rgb,b=texture2D(uClay,g.yx*.43+.37).rgb,c=texture2D(uSand,g*.33).rgb,w=vec3(.4,.5,.1);
+     float far_=texture2D(uClay,g*.021).r/.262,way=smoothstep(.42,.58,texture2D(uClay,g.yx*.037+.2).r/.262*.5);vec3 soil=mix(a,b,way)*(.72+.28*far_);
+     // Stones stand out of the clay by as much as they are lighter or darker than it.
+     vec2 A=g*.62,B=g.yx*.43+.37;float t0=dot(mix(a,b,way),w);tread=vec2(t0-dot(mix(texture2D(uClay,A+vec2(.0014,0.)).rgb,texture2D(uClay,B+vec2(0.,.0014)).rgb,way),w),t0-dot(mix(texture2D(uClay,A+vec2(0.,.0014)).rgb,texture2D(uClay,B+vec2(.0014,0.)).rgb,way),w))*4.;
+     float n=((texture2D(uClay,g*1.13).r+texture2D(uClay,g.yx*.31).r)/.524-1.)*.8,edge=smoothstep(.40,.56,k.r+n*.62),dune=smoothstep(.42,.58,k.g+n*.5);
+     wetness=smoothstep(.30,.8,k.b)*max(edge,dune);tread*=edge*(1.-dune)*(1.-wetness);
      soil*=1.-.34*smoothstep(.06,.34,k.b);
      ${api.lawn?'diffuseColor.rgb=lawnAt(vec2(g.x,-g.y));':''}
      vec3 lean=diffuseColor.rgb*mix(vec3(1.),vec3(1.16,.98,.74),smoothstep(.02,.4,k.r)*.8);
      diffuseColor.rgb=mix(mix(lean,soil,edge),c,dune);diffuseColor.rgb*=(1.-.42*wetness)*mix(.42,1.,texture2D(uShade,q).r);}`)
      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,wetness);')
+     .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal+(viewMatrix*vec4(clamp(tread.x,-.8,.8),0.,-clamp(tread.y,-.8,.8),0.)).xyz);')
      .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=mix(.12,1.,wetness);reflectedLight.indirectSpecular*=mix(.12,1.,wetness);')
  };
- earth.customProgramCacheKey=()=>'trail-earth-3';
+ earth.customProgramCacheKey=()=>'trail-earth-4';
  {
    const nx=HW*2,nz=HL*2,pos=[],uv=[],idx=[];
    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=CX-HW+i,z=CZ-HL+j;pos.push(x,height(x,z),z);uv.push(x,-z)}
@@ -113,7 +117,7 @@ export function buildTrail(api){
  }
  // ---------- Rock ----------
  const grit=wrap(texture(512,512,(c,w,h)=>{c.fillStyle='#8b867d';c.fillRect(0,0,w,h);cloud(c,w,h,60,['rgba(58,56,52,.24)','rgba(208,202,190,.2)','rgba(126,88,62,.18)'],14,90);speck(c,w,h,7000,['rgba(40,38,36,.5)','rgba(222,218,208,.5)','rgba(120,112,100,.5)'],.5,1.7);for(let i=0;i<26;i++){let x=rnd()*w,y=rnd()*h;c.strokeStyle='rgba(38,36,33,.4)';c.lineWidth=.7+rnd()*1.3;c.beginPath();c.moveTo(x,y);for(let j=0;j<8;j++)c.lineTo(x+=(rnd()-.3)*30,y+=(rnd()-.5)*24);c.stroke()}}));
- const stone=new T.MeshStandardMaterial({map:grit,bumpMap:grit,bumpScale:2.2,roughness:.95,metalness:0});stone.name='Field stone';
+ const stone=new T.MeshStandardMaterial({map:grit,bumpMap:grit,bumpScale:2.2,roughness:.95,metalness:0});stone.name='Field stone';if(api.boulder&&typeof document!=='undefined'&&document.createElementNS){stone.bumpMap=null;api.boulder(stone)}
  const split=fine=>{
    // A ball cut by random planes: flat faces, blunt edges, as split rock lies in the Piedmont.
    const g=new T.IcosahedronGeometry(1,fine),p=g.getAttribute('position'),cuts=Array.from({length:11},()=>{const n=new T.Vector3(rnd()-.5,rnd()-.5,rnd()-.5).normalize();return [n,.56+rnd()*.3]}),q=new T.Vector3(),uv=g.getAttribute('uv');
@@ -182,11 +186,17 @@ export function buildTrail(api){
    const blades=texture(256,128,(c,w,h)=>{for(let i=0;i<150;i++){const x=8+rnd()*(w-16),top=h*(.12+.5*rnd()+.3*Math.abs(x/w-.5)),lean=(rnd()-.5)*34,l=.6+.4*rnd();c.strokeStyle='rgb('+[104*l,150*l,58*l].map(Math.round).join(',')+')';c.lineWidth=1+rnd()*1.7;c.beginPath();c.moveTo(x,h);c.quadraticCurveTo(x+lean*.2,(h+top)/2,x+lean,top);c.stroke()}});
    // Both faces look up at the sky, so neither side of a tuft goes dark.
    const tuft=new T.BufferGeometry();tuft.setAttribute('position',new T.Float32BufferAttribute([-.5,0,0,.5,0,0,.5,.5,0,-.5,.5,0],3));tuft.setAttribute('uv',new T.Float32BufferAttribute([0,0,1,0,1,1,0,1],2));tuft.setAttribute('normal',new T.Float32BufferAttribute([0,1,0,0,1,0,0,1,0,0,1,0],3));tuft.setIndex([0,1,2,0,2,3,0,2,1,0,3,2]);
-   const grass=new T.MeshStandardMaterial({map:blades,alphaTest:.4,roughness:1});grass.name='Trail grass';
+   // A real tuft is a clump of bent blades. The flat card is what the offline pictures count and replace with their own.
+   const here=typeof document!=='undefined'&&document.createElementNS,clump=()=>{
+     const v=[],col=[],ix=[];for(let j=0;j<46;j++){const a=rnd()*6.283,q=Math.sqrt(rnd())*.13,h=.34+.5*rnd()*(1.25-q*4),lean=(.15+.75*rnd())*h*.6,t=.0021+.0018*rnd(),dry=rnd()<.2,x=Math.cos(a)*q,z=Math.sin(a)*q,b=a+(rnd()-.5)*1.6,dx=Math.cos(b),dz=Math.sin(b),k=v.length/3;
+       for(const [y,o,w,l] of [[0,0,1,.62],[.62,.34,.8,.98],[1,1,0,1.2]])for(const s of w?[-1,1]:[0]){v.push(x+dx*lean*o-dz*t*w*s,h*.5*y,z+dz*lean*o+dx*t*w*s);col.push(...(dry?[.34,.28,.13]:[.105,.165,.036]).map(c=>c*l*(.8+.4*((j*37%10)/10))))}
+       ix.push(k,k+1,k+3,k,k+3,k+2,k+2,k+3,k+4)}
+     const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(v,3));g.setAttribute('color',new T.Float32BufferAttribute(col,3));g.setAttribute('normal',new T.Float32BufferAttribute(v.map((_,i)=>i%3===1?1:0),3));g.setIndex(ix);return g},clumps=here?[clump(),clump(),clump()]:[tuft];
+   const grass=here?new T.MeshStandardMaterial({vertexColors:true,roughness:.8,metalness:0,side:T.DoubleSide}):new T.MeshStandardMaterial({map:blades,alphaTest:.4,roughness:1});grass.name='Trail grass';
    for(let i=0;i<900;i++){
      const p=way[Math.floor(rnd()*way.length)],a=rnd()*6.283,d=1.75+rnd()*1.9,u=p.x+Math.cos(a)*d,v=p.z+Math.sin(a)*d;
      if(near(u,v)[0]<1.72||Math.abs(v-brook(u))<3.6||u>15&&u<33&&v>-5&&v<22||u<-12&&v>62)continue;
-     const x=CX+u,z=CZ+v,y=height(x,z);if(y<.1)continue;mesh(root,tuft,grass,x,y-.03,z,rnd()*3.14).scale.set(.6+.6*rnd(),.4+.55*rnd(),1)
+     const x=CX+u,z=CZ+v,y=height(x,z);if(y<.1)continue;const o=mesh(root,clumps[i%clumps.length],grass,x,y-.03,z,rnd()*3.14),k=here?.9+.8*rnd():1;o.scale.set(here?k:.6+.6*rnd(),here?k*(.7+.5*rnd()):.4+.55*rnd(),k)
    }
  }
  shade.needsUpdate=true;
