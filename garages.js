@@ -1,7 +1,8 @@
+import {rearBench} from './garages-bench.js';
 // Four radial training halls. Local +Z points toward the commons. Units are meters.
 import {doorShop} from './doors.js?v=32cbc02f';
 export function buildGarages(api) {
-  const {T,scene,box,cyl,label,mat,block,shadow}=api;
+  const {T,scene,box,cyl,mesh,label,mat,block,shadow}=api;
   const buildDoors=doorShop(api);
   const result = [], pi = Math.PI;
   // Classroom floors or the headquarters sit on a flat deck above every hall.
@@ -167,31 +168,21 @@ export function buildGarages(api) {
   // The bays hold their benches, lamps, doors and floor marks. Lifts, hoses, drains, tire machines,
   // carts, jacks, hand tools and cars stood here as simple shapes. Kev's rule of 2026-12-25: a tool,
   // a car part or a piece of shop equipment is accurate to the real one, or it is not there.
-  const steelTop=print(512,128,(c,w,h)=>{
-    c.fillStyle='#8f9599';c.fillRect(0,0,w,h);
-    for(let i=0;i<900;i++){c.globalAlpha=.03+rand()*.10;c.fillStyle=rand()<.5?'#dfe4e7':'#4d5357';c.fillRect(rand()*w,rand()*h,20+rand()*180,.6+rand()*.7)}
-    for(let i=0;i<60;i++){c.globalAlpha=.05+rand()*.12;c.strokeStyle=rand()<.6?'#5a5f63':'#e6eaec';c.lineWidth=.5+rand();const x=rand()*w,y=rand()*h;c.beginPath();c.moveTo(x,y);c.lineTo(x+(rand()-.5)*70,y+(rand()-.5)*40);c.stroke()}
-    c.globalAlpha=1;grit(c,w,h,9,.004);
+  // The bench on the back wall: garages-bench.js, to a maker's published sizes. One set of shapes serves all 32.
+  const brushed=canvasMap(1024,256,(c,w,h)=>{
+    c.fillStyle='#d2d4d5';c.fillRect(0,0,w,h);
+    for(let i=0;i<5200;i++){c.globalAlpha=.03+rand()*.09;c.fillStyle=rand()<.5?'#ffffff':'#8d9194';c.fillRect(rand()*w-90,rand()*h,40+rand()*320,.5+rand()*.6)}
+    for(let i=0;i<70;i++){c.globalAlpha=.03+rand()*.07;c.strokeStyle='#6d7174';c.lineWidth=.4+rand()*.5;const x=rand()*w,y=rand()*h;c.beginPath();c.moveTo(x,y);c.lineTo(x+(rand()-.5)*60,y+(rand()-.5)*34);c.stroke()}
+    c.globalAlpha=1
   });
-  steelTop.name='Bench steel';steelTop.metalness=.72;steelTop.roughness=.42;
-  const cabinet=mat(0x2a3138,.46,.35),drawer=mat(0x7d1118,.40,.22),pull=mat(0x15191d,.4,.5),kick=mat(0x101316,.85);
-  function workbench(p,x) {
-    const z=-50.92;
-    shadow(p,x,z,4.95,2.4,.78);block(p,x,z,4.26,.86);
-    box(p,x,.055,z-.02,4.16,.11,.66,kick);
-    box(p,x,.53,z,4.24,.84,.78,cabinet);
-    for(let j=-1;j<=1;j++){
-      let y=.915;
-      for(const h of [.10,.10,.15,.15,.24]){
-        box(p,x+j*1.405,y-h/2,z+.396,1.372,h-.008,.022,drawer);
-        box(p,x+j*1.405,y-.017,z+.412,1.30,.016,.022,pull);y-=h
-      }
-    }
-    box(p,x,.985,z+.01,4.34,.05,.86,steelTop);box(p,x,1.06,z-.405,4.34,.10,.03,steelTop);
-    // Wall cabinets with a lip to pull on and a lamp under them.
-    box(p,x,2.46,z-.245,4.24,.60,.36,cabinet);
-    for(let j=-2;j<=2;j++)box(p,x+j*.846,2.47,z-.056,.836,.57,.02,drawer);
-    box(p,x,2.166,z-.10,4.2,.014,.03,pull);box(p,x,2.145,z-.22,3.9,.02,.05,led);
+  const stainless=new T.MeshStandardMaterial({map:brushed,metalness:1,roughness:.33});stainless.name='Brushed stainless';
+  const holes=canvasMap(64,64,(c,w,h)=>{c.fillStyle='#4a4e52';c.fillRect(0,0,w,h);const g=c.createRadialGradient(32,31,0,32,31,11);g.addColorStop(0,'#050607');g.addColorStop(.72,'#0a0c0d');g.addColorStop(.86,'#24272a');g.addColorStop(1,'rgba(74,78,82,0)');c.fillStyle=g;c.fillRect(16,16,32,32);c.strokeStyle='rgba(190,196,200,.5)';c.lineWidth=1.4;c.beginPath();c.arc(32,32,10.2,.5,2.6);c.stroke()});
+  const perforated=new T.MeshStandardMaterial({map:holes,roughness:.5,metalness:.1});perforated.name='Perforated panel';
+  const glowing=new T.MeshBasicMaterial({color:0xfff1dc});glowing.name='LED warm bench';
+  const bench=rearBench(T,{red:mat(0x87141a,.27,0),charcoal:mat(0x3b3e42,.42,.05),black:mat(0x16181a,.36,.1),label:mat(0xd9dadb,.3,0),steel:stainless,panel:perforated,light:glowing});
+  function workbench(p,x){
+    block(p,x,-52.31,3.7,.72);
+    for(const [g,m] of bench)mesh(p,g,m,x,0,-52.66)
   }
   // A bay without a lift. The number, the place and the door are still the bay's own.
   function emptyBay(p,x,n) {
