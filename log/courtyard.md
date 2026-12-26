@@ -53,3 +53,7 @@
 ## 2026-12-26 06:06 · The lamps over the bar have a name
 - Done live with Kev ("Does this look real to you?").
 - hangout.js: the glowing discs under the hanging shades of the coffee bar and the billiards table are a material of their own, LED warm hanging. The walk looks the same. In the look-around pictures they are real lamps now and light the counter, the shelves and the cloth.
+
+## 2026-12-26 07:23 · Bushes that stand in the mulch
+- Done live with Kev ("Does this look real to you?").
+- commons.js, pavilion.js: the bushes stood on their stems and seemed to float. They sit 7 cm deeper and are a fifth wider.

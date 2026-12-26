@@ -111,7 +111,7 @@ export function buildCommons(api){
  for(let i=0;i<18;i++){const p=pivot(tau*(i+.5)/18);box(p,0,-.35,2.86,.05,.48,.42,steel)}
  belt(3.02,-.125,.012,led);shadow(scene,0,0,7.6,7.6,.6,-.584);
  prop(scene,'oak',0,-.12,0,.6,1);
- for(let i=0;i<7;i++){const a=i*tau/7+.3,r=1.25+.5*((i*37)%3)/2;prop(scene,'bush',r*Math.sin(a),-.08,r*Math.cos(a),i*1.9,.30+.05*(i%3))}
+ for(let i=0;i<7;i++){const a=i*tau/7+.3,r=1.25+.5*((i*37)%3)/2;prop(scene,'bush',r*Math.sin(a),-.16,r*Math.cos(a),i*1.9,.36+.06*(i%3))}
  // Radial skylight. Sloped glass petals sit between dark steel ribs.
  const roof=new T.CylinderGeometry(4.46,17.9,4.1,48,1,true);
  mesh(scene,roof,glass,0,10.15,0);
@@ -196,7 +196,7 @@ export function buildCommons(api){
    for(let k=0;k<44;k++){const a=tau*k/44,b=new T.Group();b.position.set(0,0,r);b.rotation.y=a;p.add(b);box(b,0,.445,1.84,.232,.045,.46,walnut);if(k%4===0)box(b,0,.21,1.84,.05,.42,.34,steel)}
    block(p,0,r,3.7,3.7);shadow(p,0,r,5.6,5.6,.6,.015);
    prop(p,i%2?'ash':'cherry',0,.44,r,i*1.3,i%2?.66:1.06);
-   for(let k=0;k<4;k++){const a=k*pi/2+.7+i;prop(p,'bush',.86*Math.sin(a),.44,r+.86*Math.cos(a),k*2.1+i,.26+.04*(k%2))}
+   for(let k=0;k<4;k++){const a=k*pi/2+.7+i;prop(p,'bush',.86*Math.sin(a),.37,r+.86*Math.cos(a),k*2.1+i,.31+.05*(k%2))}
    for(const d of [-1,1]){prop(p,'terrace-set',d*3.05,.006,r+.35,d*.5+i*.4,1);block(p,d*3.05,r+.35,1.2,1.5);shadow(p,d*3.05,r+.35,2.0,2.3,.42,.015)}
  }
  const hero=new T.Group();

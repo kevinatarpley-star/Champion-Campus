@@ -46,7 +46,7 @@ export function buildPavilion(api){
    rail([5.198*d-.308,.438,18.823],[5.198*d+.308,.438,18.823],.032,steel);
    // A table with chairs in the sun and planted timber troughs along the outer edge of the deck.
    for(const [z,a] of [[19.7,.35],[23.3,-.6]]){prop(p,'terrace-set',d*8.75,.118,z,a+d*.4,1);block(p,d*8.75,z,1.2,1.6);shadow(p,d*8.75,z,2.1,2.4,.45,.121)}
-   for(const z of [18.3,21.5,24.7]){prop(p,'planter',d*10.55,.118,z,pi/2,1);block(p,d*10.55,z,.6,1.4);for(const k of [-.36,0,.36])prop(p,'bush',d*10.55,.44,z+k,k*7+z,.24+.03*Math.abs(k))}
+   for(const z of [18.3,21.5,24.7]){prop(p,'planter',d*10.55,.118,z,pi/2,1);block(p,d*10.55,z,.6,1.4);for(const k of [-.36,0,.36])prop(p,'bush',d*10.55,.38,z+k,k*7+z,.29+.04*Math.abs(k))}
  }
  // Stage proscenium, flanking stairs, ribbed acoustic panels and suspended sound arrays.
  const z=28.54;
