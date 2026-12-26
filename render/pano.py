@@ -149,11 +149,14 @@ STOPS={
  'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),like=COURT),
  'toolwall':dict(eye=(-16.7938,1.64,-16.7938),ahead=(-23.8649,1.64,-23.8649),like=COURT),
  'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),like=COURT),
- 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),like=SHOP,sun_height=20,exposure=1.85,lamp=17.),
+ 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),like=SHOP,sun_height=20,exposure=2.05,lamp=30.),
  'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
  'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85,lounge=(3.4,.09,.24)),
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT),
  'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),like=COURT),
+ # No stop of the tour: the picture on the screens of the racing simulators, from the front row of the grid.
+ # PIECE=.31,.69,.42,.58 at 6144 wide, then three views of 42.1 by 24.4 degrees, 43 degrees apart, side by side.
+ 'circuit':dict(eye=(-31,1.08,95.07),ahead=(-21,1.08,95.07),like=GROUNDS),
 }
 stop=dict(STOPS[name]);stop={**stop.pop('like',{}),**stop}
 # To try a setting: WITHOUT=plaza,lamp leaves settings out, to compare. PIECE=left,right,bottom,top (shares of
@@ -670,6 +673,9 @@ for m in b.data.materials:
   val('Alpha',.16);val('Metallic',.5);val('Roughness',.04)
  if m.name.startswith('LED'):
   val('Emission Strength',env('LED',1.5 if 'strips' not in stop and 'pendant' not in stop else 4.))
+ if m.name.startswith(('LED warm kitchen','LED warm rigs')):
+  # The strips over the serving window light the kitchen of the food truck, those under the canopy the simulators.
+  val('Emission Strength',28. if 'kitchen' in m.name else 40.);m.cycles.emission_sampling='FRONT'
  if m.name.startswith('LED warm street'):
   val('Emission Strength',1.)
  if m.name.startswith('LED warm pendant'):
@@ -680,6 +686,7 @@ for m in b.data.materials:
   # The shop's own dome pendants: their lamp discs light the bays.
   val('Emission Strength',env('LAMP',stop['lamp']));m.cycles.emission_sampling='FRONT'
  if m.name.startswith('Sign'):val('Emission Strength',1.)
+ if m.name.startswith('Roof deck underside'):lift(env('ROOF_DECK',2.6))   # Painted steel deck over the bays.
  if m.name.startswith('Finish 475661') and env('DECK',stop.get('deck',0)):
   # The shop's steel roof deck and brackets read as painted steel, not as a dark mirror.
   val('Metallic',.15);val('Roughness',.72)

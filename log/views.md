@@ -457,3 +457,7 @@
 ## 2026-12-25 20:27 · The courtyard garden and the training garage
 - Done live with Kev. Look-around pictures made the new way so far: 12 campus entrance strip trail headquarters owner pool office commons garage gallery detail.
 - HOLD UNTIL 23:45 ON 12-25: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-25 21:14 · The bridge, the circuit and Service Advisor Training
+- Done live with Kev. Look-around pictures made the new way so far: 15 campus entrance bridge strip trail headquarters advisor owner pool office commons garage gallery detail track.
+- HOLD UNTIL 23:45 ON 12-25: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
