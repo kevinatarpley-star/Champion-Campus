@@ -13,10 +13,10 @@ export function buildGarages(api) {
   const stacked = true;
   let seed = 528;
   const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296);
-  const navy=mat(0x0c1923,.55,.15), reveal=mat(0x09131b), iron=mat(0x475661,.42,.64),
+  const navy=api.clad?.(mat(0x0c1923,.55,.15))||mat(0x0c1923,.55,.15), reveal=mat(0x09131b), iron=mat(0x475661,.42,.64),
         frame=mat(0x253747,.44,.4), enamel=mat(0xd91b2a,.25,.29), deepRed=mat(0x8d1019,.38,.25),
         chrome=mat(0xbdc6c9,.26,.78), rubber=mat(0x171d21,.8),
-        brass=mat(0xbe9156,.41,.58), porcelain=mat(0xd1d5d1), paint=mat(0xe4dccd,.65),
+        brass=mat(0xcaa56a,.24,1), porcelain=mat(0xd1d5d1), paint=mat(0xe4dccd,.65),
         glazing=mat(0x385265,.13,.53), overhead=mat(0x5f6c74,.72,.06);
   const led=new T.MeshBasicMaterial({color:0xffe1b0}), accent=new T.MeshBasicMaterial({color:0xffc48c});
   const shade=mat(0x0b0e12,.48,.5), sash=mat(0x0a0d11,.44,.52);

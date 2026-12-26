@@ -41,3 +41,9 @@
 ## 2026-12-26 08:30 · The ground floor rooms and the lecture hall are merged in and published
 - Kev chose to publish the rebuild above on 2026-12-26. The halls are now the four-bay shops and rooms of that rebuild (garages.js, rooms.js, rooms/), not the 32 cleared bays. The flush red runway lifts stay: they are in the picture Kev calls the one he has been looking for. The rule above still holds for anything new.
 - To change a room, change render/interiors and bake again (render/README.md). Editing garages.js alone does not reach the rooms.
+
+## 2026-12-26 04:56 · Shop fronts of real glass, and rooms lit against the day outside
+- Done live with Kev ("Does this look real to you?").
+- rooms.js: from outside the panes showed one flat grey-blue. They mirror the Commons now: the ring of light, the clouds, the trees, stronger the flatter you look.
+- The rooms are drawn half as bright as before against the light outdoors, and the eyes open wider in them (ROOMS in campus.js). From the Commons they look like rooms behind glass, and from inside the day outside is bright; it looked like dusk.
+- garages.js, lecture.js: joints in the fascias, brass that is a metal, cast stone at the way into the lecture hall. The rooms themselves are untouched.

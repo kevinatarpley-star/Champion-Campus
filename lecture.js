@@ -2,13 +2,13 @@
 // an opening in the roof, and walnut rows rise around it. The inside comes from rooms.js with its
 // light. Here are the outer walls, the car, the way in and every height a visitor can stand on.
 import {openRooms} from './rooms.js?v=b0a62ef5';
-export function buildLecture({T,scene,box,cyl,mat,mesh,label,shadow,car}){
+export function buildLecture({T,scene,box,cyl,mat,mesh,label,shadow,car,stonework}){
  const pi=Math.PI,CX=48,CZ=-48,R=12.6,OUT=13.05,TOP=8.3;
  // The model's own door looks along this heading. Turn the building so it opens toward the Commons.
  const DOOR=pi/2-.72,turn=-DOOR-Math.atan2(1,-1),half=.86/R;
  const root=new T.Group();root.name='Lecture hall';root.position.set(CX,0,CZ);root.rotation.y=turn;root.userData.dynamic=true;scene.add(root);
  const concrete=new T.MeshStandardMaterial({color:0x59616e,roughness:.86,metalness:.02});concrete.name='Lecture hall concrete';
- const steel=mat(0x0d1116,.46,.5),navy=mat(0x0b1f3b,.36,.45),brass=mat(0xbe9156,.41,.58),red=mat(0x800000,.36,.3),roof=mat(0x8c9196,.92,.02),stone=mat(0x9a9c9d,.85,.02);
+ const steel=mat(0x0d1116,.46,.5),navy=mat(0x0b1f3b,.36,.45),brass=mat(0xcaa56a,.24,1),red=mat(0x800000,.36,.3),roof=mat(0x8c9196,.92,.02),stone=stonework?.(0x9f9d96)||mat(0x9a9c9d,.85,.02);
  const warm=new T.MeshBasicMaterial({color:0xffdcae});warm.name='LED warm lecture';
  // three.js cylinders start at +Z and turn toward +X. a is the model's angle, from +X toward -Z.
  const start=a=>a+pi/2,at=(a,r)=>[r*Math.cos(a),-r*Math.sin(a)];

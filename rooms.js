@@ -2,10 +2,14 @@
 // Blender (render/interiors) and arrive with their light already worked out: a light picture for
 // walls and floors, and light kept in the corners of the furniture. Units in metres.
 import * as T from './three.module.js';
+import {mirrorCode,mirrors,lit} from './light.js?v=ec069073';
 const vertex=`
 in vec4 turn;in vec2 tile;in vec4 light;
 uniform vec4 paint[COLORS];uniform vec4 feel[COLORS];
 out vec3 vAt,vUp;flat out vec3 vEye;out vec2 vTile;out vec3 vLight;out vec2 vPlace;flat out vec4 vPaint;flat out vec4 vFeel;out float vFog;
+#ifdef PANE
+out vec3 vWorld;flat out vec3 vX,vZ;
+#endif
 void main(){
  int i=int(turn.w+.5);vPaint=paint[i];vFeel=feel[i];
  vec3 p=position/500.;vAt=p+lift;vUp=turn.xyz/127.;vTile=tile/700.;
@@ -15,6 +19,9 @@ void main(){
  float m=light.w/255.;vLight=light.rgb/255.*(m*m*16.);vPlace=vec2(0.);
  #endif
  vEye=transpose(mat3(modelMatrix))*(cameraPosition-modelMatrix[3].xyz)+lift;
+ #ifdef PANE
+ vWorld=(modelMatrix*vec4(p,1.)).xyz;vX=modelMatrix[0].xyz;vZ=modelMatrix[2].xyz;
+ #endif
  vec4 view=modelViewMatrix*vec4(p,1.);vFog=-view.z;gl_Position=projectionMatrix*view;
 }`;
 const fragment=`
@@ -78,8 +85,11 @@ void main(){
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
+// From inside a pane mirrors its room. From outside it mirrors the Commons, out of the pictures light.js holds.
 const pane=`
 precision highp float;
+in vec3 vWorld;flat in vec3 vX,vZ;uniform vec2 mirrorOn;
+`+mirrorCode+`
 in vec3 vAt,vUp;flat in vec3 vEye;in vec2 vTile;in vec3 vLight;in vec2 vPlace;flat in vec4 vPaint;flat in vec4 vFeel;in float vFog;
 uniform sampler2D around;uniform vec3 mid,low,high;uniform float bright;
 layout(location=0) out highp vec4 pc_fragColor;
@@ -88,9 +98,9 @@ void main(){
  vec3 n=normalize(vUp),eye=normalize(vEye-vAt);if(dot(n,eye)<0.)n=-n;
  vec3 r=reflect(-eye,n);vec3 a=(high-vAt)/r,b=(low-vAt)/r,c=max(a,b);float d=max(.05,min(min(c.x,c.y),c.z));
  bool inside=all(greaterThan(vEye,low-.3))&&all(lessThan(vEye,high+.3));
- vec3 q=normalize(vAt+r*d-mid),m=inside?textureLod(around,vec2(atan(q.x,-q.z)/6.2831853+.5,asin(clamp(q.y,-1.,1.))/3.1415927+.5),1.).rgb*12.:vec3(.42,.52,.66);
+ vec3 q=normalize(vAt+r*d-mid),m=inside?textureLod(around,vec2(atan(q.x,-q.z)/6.2831853+.5,asin(clamp(q.y,-1.,1.))/3.1415927+.5),1.).rgb*12.*bright:mirrorOn.y>.5&&max(abs(vWorld.x),abs(vWorld.z))<36.?mirrorCommons(vWorld,normalize(r.x*vX+vec3(0.,r.y,0.)+r.z*vZ),0.):vec3(.42,.52,.66);
  float f=.04+.96*pow(1.-clamp(dot(n,eye),0.,1.),5.);
- gl_FragColor=vec4(min(m,vec3(3.))*bright,min(1.,f*1.6));
+ gl_FragColor=vec4(min(m,vec3(3.)),min(1.,f*1.6));
  #include <tonemapping_fragment>
  #include <colorspace_fragment>
 }`;
@@ -129,7 +139,7 @@ export async function openRooms(name,{version='',anisotropy=4,changed}={}){
   if(g.tex){
    if(!surfaces.has(g.tex))surfaces.set(g.tex,[picture('./mats/in/'+g.tex+'.jpg'+v,true,true,anisotropy),picture('./mats/in/'+g.tex+'-hr.jpg'+v,false,true,anisotropy)]);
    defines.SURFACE=1;[uniforms.surface,uniforms.relief]=surfaces.get(g.tex).map(value=>({value}))}
-  const glass=g.kind==='glass';
+  const glass=g.kind==='glass';if(glass){defines.PANE=1;uniforms.uMirror={value:mirrors.value};uniforms.mirrorOn={value:lit.value?.isVector2?lit.value:new T.Vector2()}}
   const m=new T.ShaderMaterial({glslVersion:T.GLSL3,defines,uniforms,vertexShader:vertex.replaceAll('+lift',''),fragmentShader:glass?pane:fragment,side:glass||g.zone==='sky'?T.DoubleSide:T.FrontSide,transparent:glass,depthWrite:!glass});
   m.name='Room '+g.zone+' '+(g.tex||g.kind);
   return {...g,geo,m}
@@ -147,4 +157,6 @@ export async function openRooms(name,{version='',anisotropy=4,changed}={}){
    return {lifts,zones}
   }}
 }
-openRooms.bright={value:1.12};openRooms.haze={value:.0019};openRooms.hazeColor={value:new T.Color(0xb8c6d4)};
+// The rooms are half as bright as they were baked, against the light outdoors: from the Commons they look like rooms
+// behind glass, and from inside the day outside is bright. The eyes open wider in them to match (ROOMS in campus.js).
+openRooms.bright={value:.56};openRooms.haze={value:.0019};openRooms.hazeColor={value:new T.Color(0xb8c6d4)};
