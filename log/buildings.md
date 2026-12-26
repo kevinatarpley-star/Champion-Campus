@@ -29,3 +29,6 @@
 
 ## 2026-12-25 23:01 · The bridge edge no longer flickers
 - approach.js: the navy beam and the concrete deck of the bridge shared one plane for 20 cm and flickered in stripes. The beam ends under the deck now.
+
+## 2026-12-25 00:59 · Boulevard glass and roads under the measured light
+- approach.js: roads and walks take the scanned asphalt and the cast slabs; the rooms behind the glass are as dim by day as real ones.

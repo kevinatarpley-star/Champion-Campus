@@ -46,12 +46,12 @@ export function buildApproach(api,plant={}) {
      if(kind==='two'||kind==='deck'){c.fillStyle='#d6a326';c.fillRect(w*.484,0,w*.011,h);c.fillRect(w*.505,0,w*.011,h)}
    });
    map.wrapT=T.RepeatWrapping;
-   const m=new T.MeshStandardMaterial({map,roughness:.9,metalness:.02,side:T.DoubleSide});m.name='Road '+kind;return m
+   const m=new T.MeshStandardMaterial({map,roughness:.9,metalness:.02,side:T.DoubleSide});m.name='Road '+kind;return api.tarmac?.(m)||m
  }
  const road={plain:pavement('plain'),edge:pavement('edge'),two:pavement('two'),lanes:pavement('lanes'),deck:pavement('deck')};
  const tarmac=(u,v)=>{
    const map=road.plain.map.clone();map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(u,v);map.needsUpdate=true;
-   const m=new T.MeshStandardMaterial({map,roughness:.92,metalness:.02});m.name='Parking surface';return m
+   const m=new T.MeshStandardMaterial({map,roughness:.92,metalness:.02});m.name='Parking surface';return api.tarmac?.(m)||m
  };
  const paving=(()=>{
    const map=texture(128,128,(c,w,h)=>{
@@ -59,7 +59,7 @@ export function buildApproach(api,plant={}) {
      c.fillStyle='rgba(70,70,66,.55)';c.fillRect(0,0,w,2);c.fillRect(0,0,2,h)
    });
    map.wrapS=map.wrapT=T.RepeatWrapping;
-   const m=new T.MeshStandardMaterial({map,roughness:.86,metalness:.02,side:T.DoubleSide});m.name='Walk paving';return m
+   const m=new T.MeshStandardMaterial({map,roughness:.86,metalness:.02,side:T.DoubleSide});m.name='Walk paving';return api.slabs?.(m)||m
  })();
  // Mown lawn: light and dark passes of the mower, running the length of the lawn.
  function stripes(n,along=1){
@@ -68,7 +68,10 @@ export function buildApproach(api,plant={}) {
      grain(c,w,h,18)
    });
    map.wrapS=map.wrapT=T.RepeatWrapping;map.repeat.set(1,along);
-   const m=new T.MeshStandardMaterial({map,roughness:.96,metalness:0,side:T.DoubleSide});m.name='Mown lawn';return m
+   const m=new T.MeshStandardMaterial({map,roughness:.96,metalness:0,side:T.DoubleSide});m.name='Mown lawn';
+   // The same blades as every other lawn; the picture above only says which way the mower went.
+   if(api.lawn){m.customProgramCacheKey=()=>'mown lawn';m.onBeforeCompile=s=>{Object.assign(s.uniforms,api.lawn.uniforms);s.fragmentShader=api.lawn.glsl+s.fragmentShader.replace('#include <map_fragment>','{vec3 at=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz;float way=clamp((dot(texture2D(map,vMapUv).rgb,vec3(.3,.6,.1))-.102)/.047,0.,1.);diffuseColor.rgb=lawnAt(at.xz)*mix(.88,1.12,way);}').replace('#include <lights_fragment_end>',api.lawn.end)}}
+   return m
  }
  const lawn=stripes(4,26),green=stripes(8);
  // Tulips in clumps of two crossed cards, red and white.
@@ -389,7 +392,7 @@ float strip(float d,float w,float px){return clamp((w-d)/px+.5,0.,1.);}
 `).replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(.42,.05,pane);')
  .replace('#include <metalnessmap_fragment>','float metalnessFactor=mix(.35,0.,pane);')
  .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\nmaterial.specularColor=mix(material.specularColor,vec3(.135,.150,.160),pane);')
- .replace('#include <emissivemap_fragment>','{float graze=pow(1.-clamp(-dot(toward,out_),0.,1.),4.);totalEmissiveRadiance+=room*pane*.40*(1.-.85*graze);}')
+ .replace('#include <emissivemap_fragment>','{float graze=pow(1.-clamp(-dot(toward,out_),0.,1.),4.);totalEmissiveRadiance+=room*pane*.15*(1.-.85*graze);}')
    };
    return {m,H}
  }
