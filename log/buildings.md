@@ -17,3 +17,6 @@
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - approach.js: the two ponds were baby blue. They are dark water that mirrors the sky. The mown lawns took the natural green of the grounds.
 - Next: the road ends in a square step 6 cm high on both sides just outside the main entrance (look down at #see=go:46,447,1.2,-.2). Painted yellow windows by day (Curtain wall) read as cardboard: in the look-around pictures they are dark glass.
+
+## 2026-12-25 21:20 · The boulevard narrows into the road without a step
+- approach.js: the four lanes ended in a square corner on both sides, 1.3 m past the edge of the two-lane road, right where a visitor stands at the main entrance. The outer edges now run out exactly at that road's edge, 26 m past the pillars.

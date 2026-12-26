@@ -296,7 +296,8 @@ export function buildApproach(api,plant={}) {
    cast(outer,px-1.3,GZ-1.3,px+1.3,GZ+1.3,8.6)
  }
  // The road carries on through the hills to the city.
- for(const [x,xe,y] of [[39.5,43.9,.028],[52.5,48.1,.022]])ribbon(outer,[[x,y,B1],[xe,y,B1+20]],7,road.plain);
+ // The four lanes narrow to two. The outer edges run out exactly where the edge of the two-lane road lies.
+ for(const [x,xe,y] of [[39.5,45.2,.028],[52.5,46.8,.022]])ribbon(outer,[[x,y,B1],[xe,y,B1+26]],7,road.plain);
  ribbon(outer,[[AX,.016,413],[AX,.016,B1+22]],7,road.plain);
  ribbon(horizon,[[AX,.034,B1+12],[AX,.034,1480]],8.6,road.two);
  const city=texture(2048,256,(c,w,h)=>{
