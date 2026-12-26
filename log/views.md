@@ -476,3 +476,11 @@
 - ASK DIRECTOR: LANES.md says no car stands anywhere, yet garages.js puts one in the first bay of each hall and lecture.js one on the stage. The picture shows what the walk shows (the nose of a red car in bay 01). Which of the two holds?
 - Not checked: a real phone or a headset. The add_repo tool was not offered: the repository was already attached and cloned.
 - Next, one a run, all still with the old halls: The Commons, Pool terrace, Stairs, Courtyard garden, The lounge, Pit Lane Coffee, Billiards. Then Campus overview (only the lecture hall is missing, small). Then the stops with no look-around picture: Food truck, Racing simulators, Electronics wall, Tool wall, Helipad. The lounge floor is lighter in the walk since 01:01 (0x59636a), so try `lounge` near 1.2 where it is close.
+
+## 2026-12-26 06:09 · The Commons made again, with one picture script out of two
+- Done live with Kev ("Does this look real to you?").
+- The hourly run and the live session had each taught render/pano.py about the new halls, the stone and the wood. This is both in one file: the halls and the wood (real_halls, real_wood) as the hourly run made them, and from the live session the lecture hall behind its glass, the relief of the painted block (real_block), terrazzo on the counters, ground stone on the floors of the lounge and the classrooms, lighter blossom, `kelvin` for rooms under their own lamps, and lamps over the coffee bar and the billiards table that give light.
+- Out: `walnut`, `lounge`, `polish`, `block`, `concrete`. `walnut` still found one picture to work on, and it was the leather of the bar stools.
+- pano/commons.jpg: 4096 wide, 9 samples, 635 s, 12 minutes in all. One picture now needs 5 GB of memory: run nothing else beside it here.
+- ASK DIRECTOR (the cars): put to Kev on 2026-12-26 at 05:18. No answer yet, so the pictures show what the walk shows.
+- HOLD UNTIL 13:00 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.

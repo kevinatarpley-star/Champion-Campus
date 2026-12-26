@@ -103,11 +103,13 @@ def lay(stop):
  y+=best[1];x+=best[2];ramp=lambda n:np.clip((np.minimum(np.arange(n),np.arange(n)[::-1])+.5)/24,0,1);m=(ramp(h)[:,None]*ramp(w)[None])[...,None]
  whole[y:y+h,x:x+w]=whole[y:y+h,x:x+w]*(1-m)+part*m;print('LAID',w,'x',h,'at',x,y,'left over',round(best[0],4),'brighter by',round(float(part.mean()/whole[y:y+h,x:x+w].mean()),3))
  OpenEXR.File({'compression':OpenEXR.DWAB_COMPRESSION,'type':OpenEXR.scanlineimage},{'RGB':whole.astype(np.float16)}).write(out+'.exr')
- stop_=dict(STOPS[stop]);stop_={**stop_.pop('like',{}),**stop_};develop(out,stop_['exposure']);sys.exit(0)
-def develop(out,exposure):
- # From light to the JPEG a visitor sees: a film-like tone curve and the stop's exposure, nothing else.
+ stop_=dict(STOPS[stop]);stop_={**stop_.pop('like',{}),**stop_};develop(out,stop_);sys.exit(0)
+def develop(out,stop_):
+ # From light to the JPEG a visitor sees: a film-like tone curve, the stop's exposure and the white of its lamps, nothing else.
  s=b.context.scene;k=s.render.image_settings;im=b.data.images.load(out+'.exr',check_existing=False);im.colorspace_settings.name='Linear Rec.709'
- s.view_settings.view_transform='AgX';s.view_settings.look='AgX - Medium High Contrast';s.view_settings.exposure=exposure+env('EXPOSURE',0)
+ s.view_settings.view_transform='AgX';s.view_settings.look='AgX - Medium High Contrast';s.view_settings.exposure=stop_['exposure']+env('EXPOSURE',0)
+ kelvin=env('KELVIN',stop_.get('kelvin',0))
+ if kelvin:s.view_settings.use_white_balance=True;s.view_settings.white_balance_temperature=kelvin
  k.media_type='IMAGE';k.file_format='JPEG';k.quality=int(env('QUALITY',90));im.save_render(out+'.jpg',scene=s)
 def still(stop):
  # The tour shows a flat picture first and swaps it for the look-around view when that has loaded. The
@@ -135,22 +137,21 @@ def pos(x,y,z):return Vector((x,-z,y))
 # overview hangs in the air and Champion Circuit stands on the grid). `like` takes a shared set, and what the
 # stop names itself wins. The settings:
 #   exposure (stops) and sun_height (degrees; the walk's own height when left out: a low sun lights rooms)
-#   deck: the steel roof deck as painted steel. block: the tint of the painted block. concrete: how light the
-#     shop floor is and how dull
-#   halls: the ground floor of the four halls, furnished and lit, behind its doors and its glass. How much
-#     stronger its lamps and its light lines are than in the pictures taken inside, for an eye used to the sun
-#   lounge: how much lighter the slate of the sunken lounge is than in the walk, and its least and most shine
+#   kelvin: the colour of the lamps a room is seen under. A camera takes most of it out, as eyes do
+#   deck: the steel roof deck as painted steel
+#   halls: the ground floor of the four halls and the lecture hall, furnished and lit, behind the doors and the
+#     glass. How much stronger the lamps and the light lines are than in the pictures taken inside
 #   paving (under the dome) and plaza (outside it): how far apart in tone two slabs may be, how dark the dirt
 #     beside the joints is and how much smoother the stone is where people walk
 #   grass: real blades, out to how many metres and how far apart the near tufts stand
 #   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
-#   pendant, polish, ceiling: a classroom's lamp discs, its floor (dull, shiny) and the lift of its ceiling
+#   pendant, ceiling: a classroom's lamp discs and the lift of its ceiling
 #   strips, navy, carpet, panels: an office floor's light lines, its navy paint, its carpet tiles (width, how
 #     far apart in tone, how much darker where walked) and its acoustic ceiling (width, length, joint)
 #   roofing: the two bay sizes of the cut joints in the roof deck of Headquarters
-SHOP=dict(block=(.024,.045,.103),concrete=(1.15,.55),deck=1)
-COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),lounge=(3.,.09,.24),paving=(.06,.22,.14),plaza=(.06,.22,.14))
-ROOM=dict(polish=(.20,.08),ceiling=12.)
+SHOP=dict(deck=1)
+COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),paving=(.06,.22,.14),plaza=(.06,.22,.14))
+ROOM=dict(ceiling=12.,kelvin=4600.)
 OFFICE=dict(sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
 GROUNDS=dict(exposure=.55,grass=(26.,.24))
 STOPS={
@@ -161,7 +162,7 @@ STOPS={
  'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
  'track':dict(eye=(-31,1.64,96.4),ahead=(-21,1.64,95.6),like=GROUNDS),
  'headquarters':dict(eye=(-9.5,1.64,-15.34),ahead=(-5.6519,1.64,-24.5700),like=COURT,exposure=.85),
- 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,pendant=40.),
+ 'advisor':dict(eye=(0,9.89,37.4),ahead=(0,9.89,47.4),sun_height=24,exposure=2.15,pendant=40.,kelvin=4600.),
  'dvi':dict(eye=(-41.6,9.89,0),ahead=(-51.6,9.89,0),like=ROOM,exposure=2.55,pendant=45.),
  'owner':dict(eye=(4.8,9.89,-43.06),ahead=(-2.7233,9.89,-36.4721),like=OFFICE,exposure=2.55,strips=12.),
  'tools':dict(eye=(41.6,9.89,0),ahead=(51.6,9.89,0),like=ROOM,sun_height=16,exposure=2.15,pendant=18.),
@@ -185,7 +186,7 @@ STOPS={
  'restroom':dict(eye=(12.2000,1.64,-48.7500),ahead=(6.3896,1.64,-56.8888),rooms=1),
  'lecture':dict(eye=(48.7417,3.11,-59.3257),ahead=(48.0882,3.11,-49.3471),rooms=1),
  'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
- 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85,lounge=(3.4,.09,.24)),
+ 'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85),
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT,exposure=1.05),
  'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),like=COURT),
  # No stop of the tour: the picture on the screens of the racing simulators, from the front row of the grid.
@@ -216,7 +217,7 @@ c.caustics_reflective=False;c.caustics_refractive=False
 c.use_light_tree='strips' in stop or 'pendant' in stop or 'halls' in stop   # Rooms with their own lamps need it. Outdoors it only costs time.
 s.render.threads_mode='AUTO'
 s.render.resolution_x=W;s.render.resolution_y=W//2;s.render.resolution_percentage=100
-s.render.use_persistent_data=True
+s.render.use_persistent_data=False   # It costs nothing for one picture, and half a gigabyte less stays in memory at the end.
 
 # The sun: same bearing as the walk, optional lower height in degrees.
 src=open(base+'/atmosphere.js').read()
@@ -364,7 +365,7 @@ def finished(name,tone=None):
    # A leaf lets a third of the light through. Each tree and each clump differs a little in tone.
    who=g.node('ObjectInfo').outputs['Random'];clump=g.noise(1.3,2.,.5)
    if bloom:
-    tint={'white':(1.,1.,.97),'pink':(1.,.80,.86)}.get(tone,(1.,1.,.97) if name=='dogwood' else (1.,.88,.92))
+    tint={'white':(1.,1.,.97),'pink':(1.,.88,.92)}.get(tone,(1.,1.,.97) if name=='dogwood' else (1.,.93,.95))
     grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' and name=='cherry' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
     col=g.vec('SCALE',col,scale=g.span(clump,.3,.7,.9,1.08))
    else:
@@ -373,7 +374,7 @@ def finished(name,tone=None):
     col=g.mix(1.,hue.outputs[0],(*LEAF.get(name,(1.5,1.5,1.1)),1),'MULTIPLY')
    g.set(Base_Color=col,Roughness=.55);g.bs.inputs['Specular IOR Level'].default_value=.35
    tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if not bloom else (1.,.95,.92,1),'MULTIPLY'))
-   both=g.node('MixShader');both.inputs[0].default_value=.36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
+   both=g.node('MixShader');both.inputs[0].default_value=.52 if bloom else .36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
   else:
    g.set(Base_Color=col,Roughness=float(p.get('rough',1.)),Metallic=float(p.get('metal') if p.get('metal') is not None else (1. if p.get('orm') else 0.)))
    if p.get('orm'):
@@ -630,10 +631,13 @@ def real_windows():
   dim=g.vec('SCALE',old,scale=.55);room=g.mix(.9,g.vec('SCALE',old,scale=.16),(.075,.080,.084,1));glass=g.math('SUBTRACT',1.,g.span(bw.outputs[0],.03,.05,0.,1.,True))
   g.set(Base_Color=g.mix(lit,dim,room),Metallic=0.,Roughness=.06,IOR=2.3);g.bs.inputs['Specular IOR Level'].default_value=.5;g.bs.inputs['Coat Weight'].default_value=.6;g.bs.inputs['Coat Roughness'].default_value=.02;g.bs.inputs['Emission Strength'].default_value=0.
 def real_block():
- # Painted block walls: navy paint over block, a little lighter where sun and rain have worked on it.
+ # Painted block walls, with the worked-out relief the walk shows (render/bake-surfaces.py): red and green the
+ # lean of the surface, blue its tone.
  for m in b.data.materials:
-  if not m.name.startswith('Block wall approach') or not m.use_nodes:continue
-  g=Nodes(m);g.set(Base_Color=g.vec('SCALE',g.vec('MULTIPLY',g.colour(),(2.3,2.05,1.8)),scale=g.math('MULTIPLY',g.span(g.noise(.35,4.,.6),.3,.7,.82,1.2),g.span(g.noise(6.,3.,.6,(4,4,1)),.3,.7,.95,1.06))),Roughness=.72)
+  if not m.name.startswith(('Block wall','Champion cinderblock')) or not m.use_nodes:continue
+  g=Nodes(m);t=g.node('TexImage');t.image=picture(base+'/mats/block-paint.webp',True);g.L.new(g.vec('MULTIPLY',g.node('TexCoord').outputs['UV'],(1.6,1.,1.)),t.inputs[0]);sep=g.node('SeparateColor');g.L.new(t.outputs[0],sep.inputs[0])
+  lean=g.node('CombineColor');g.put(lean,0,sep.outputs[0]);g.put(lean,1,sep.outputs[1]);lean.inputs[2].default_value=1.
+  g.set(Base_Color=g.vec('SCALE',(.0175,.039,.121),scale=sep.outputs[2]),Roughness=.5,Metallic=0.,Normal=g.normal(lean.outputs[0],1.1))
 def no_painted_skyline():
  # The walk hangs a picture of a far city on the horizon. The photographed sky and the haze take its place.
  for o in list(b.data.objects):
@@ -660,17 +664,20 @@ def real_finish():
 def real_halls():
  # The ground floor of the halls comes from its own models (render/interiors), the ones the rooms' pictures are
  # taken in: the shop, reception, waiting, classroom, with their lamps. Halls A and C take one model, B and D
- # the other. The doors are the model's too, the first of each hall open, as in the walk.
- os.environ.pop('LOW',None);sys.path.insert(0,base+'/render/interiors');import hall
+ # the other. The doors are the model's too, the first of each hall open, as in the walk. The lecture hall stands
+ # where lecture.js puts it.
+ os.environ.pop('LOW',None);sys.path.insert(0,base+'/render/interiors');import hall,lecture
  for o in [o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Overhead door')]:b.data.objects.remove(o)
  eye=pos(*stop['eye']);lift=[env(k,v) for k,v in zip(('HALLS','HALL_LINES'),stop['halls'])];share=4.6/15;old=set(b.data.materials);n=lamps=0   # 15 is the sun of the rooms' own pictures, 4.6 the sun here.
- for kind,places in (('a',(0,2)),('b',(1,3))):
-  have=set(b.data.objects);hall.build(kind);made_=[o for o in b.data.objects if o not in have];stay=[]
+ src=open(base+'/lecture.js').read();cx,cz=(float(re.search(q+r'=(-?\d+)',src).group(1)) for q in ('CX','CZ'))
+ at_=[Matrix.Rotation(k*math.pi/2,4,'Z')@Matrix.Translation((0,0,.012)) for k in range(4)]+[Matrix.Translation((cx,-cz,.012))@Matrix.Rotation(-(math.pi/2-.72)-math.atan2(1,-1),4,'Z')]
+ for kind,places in (('a',(0,2)),('b',(1,3)),('lecture',(4,))):
+  have=set(b.data.objects);hall.build(kind) if kind in 'ab' else lecture.build();made_=[o for o in b.data.objects if o not in have];stay=[]
   for o in made_:
    if o.get('proto') or o.get('zone')=='out':continue
    stay.append((o,o.matrix_basis.copy()))
   for k in places:
-   turn=Matrix.Rotation(k*math.pi/2,4,'Z')@Matrix.Translation((0,0,.012));near=((turn@Vector((0,43,0)))-eye).length<45.
+   turn=at_[k];near=((turn@Vector((0,43 if k<4 else 0,0)))-eye).length<45.
    for o,at in stay:
     # Far halls keep their strong lamps only, and no hall those of its rear rooms: they cost grain and nobody sees them.
     if o.type=='LIGHT' and o.data.energy<(45. if near else 300.):continue
@@ -684,14 +691,25 @@ def real_halls():
  print('HALLS',n,'pieces,',lamps,'lamps at',lift,flush=True)
 
 def real_stone():
- # Cast stone on any face: planters, kerbs, treads, counters. The stains of a concrete scan, clouds of tone from
- # the mixer and small pits. The lecture hall shows the grain of the boards it was poured against.
+ # Cast stone on any face: planters, kerbs, treads. The stains of a concrete scan, clouds of tone from the mixer and
+ # small pits. The sunken lounge and the classrooms have a floor of ground stone in slabs, the counters terrazzo.
+ # The lecture hall shows the grain of the boards it was poured against.
  for m in b.data.materials:
   if not m.use_nodes:continue
-  if m.name.startswith(('Cast stone','Counter stone')):
-   fine=m.name.startswith('Counter');g=Nodes(m);col=g.colour();bw=g.node('RGBToBW');g.L.new(g.scan3(SCAN+'/concrete.jpg',.9 if fine else 1.7),bw.inputs[0])
+  if m.name.startswith('Cast stone'):
+   g=Nodes(m);col=g.colour();bw=g.node('RGBToBW');g.L.new(g.scan3(SCAN+'/concrete.jpg',1.7),bw.inputs[0])
    pits=g.noise(70.,3.,.6,(3,5,1));tone=g.math('MULTIPLY',g.span(bw.outputs[0],.36,.62,.80,1.14),g.math('MULTIPLY',g.span(g.noise(.8,4.,.6,(2,8,5)),.3,.7,.88,1.10),g.span(pits,.28,.40,.78,1.,True)))
-   g.set(Base_Color=g.vec('SCALE',tuple(col[:3]) if not isinstance(col,b.types.NodeSocket) else col,scale=tone),Roughness=.32 if fine else g.span(bw.outputs[0],.36,.62,.88,.72),Normal=g.bump(g.math('ADD',g.math('MULTIPLY',pits,.5),bw.outputs[0]),.15 if fine else .45,.004))
+   g.set(Base_Color=g.vec('SCALE',tuple(col[:3]) if not isinstance(col,b.types.NodeSocket) else col,scale=tone),Roughness=g.span(bw.outputs[0],.36,.62,.88,.72),Normal=g.bump(g.math('ADD',g.math('MULTIPLY',pits,.5),bw.outputs[0]),.45,.004))
+  if m.name.startswith('Counter stone'):
+   g=Nodes(m);t=g.node('TexImage',projection='BOX',projection_blend=.1);t.image=picture(base+'/mats/terrazzo.webp',False);g.L.new(g.vec('SCALE',g.spot,scale=1.25),t.inputs[0]);g.set(Base_Color=t.outputs[0],Roughness=.2,Metallic=0.)
+  if m.name.startswith(('Lounge floor','Classroom floor')):
+   size,tint,dull=(.9,(.150,.147,.139),.34) if m.name.startswith('Lounge') else (3.92,(.345,.338,.322),.30);g=Nodes(m)
+   sep=g.node('SeparateXYZ');g.L.new(g.spot,sep.inputs[0]);cell=[g.math('DIVIDE',sep.outputs[k],size) for k in (0,1)]
+   edge=g.math('MULTIPLY',g.math('MINIMUM',*[g.math('ABSOLUTE',g.math('SUBTRACT',k,g.math('ROUND',k))) for k in cell]),size)
+   own=g.node('CombineXYZ');[g.put(own,i,g.math('FLOOR',k)) for i,k in enumerate(cell)];pour=g.node('TexWhiteNoise');g.L.new(own.outputs[0],pour.inputs['Vector'])
+   joint=g.span(edge,.0016,.0034,1.,0.,True);dirt=g.math('MULTIPLY',g.span(edge,0.,.09,1.,0.,True),g.noise(3.,3.,.6));mid=g.noise(1.7,4.,.55,(3,9,1))
+   tone=g.math('MULTIPLY',g.span(pour.outputs['Value'],0.,1.,.94,1.06),g.math('MULTIPLY',g.span(mid,.3,.7,.90,1.08),g.span(g.noise(19.,3.,.6),.3,.7,.965,1.03)));tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',dirt,.16)))
+   g.set(Base_Color=g.mix(joint,g.vec('SCALE',tint,scale=tone),(.02,.02,.021,1.)),Roughness=g.math('ADD',g.span(mid,.3,.7,dull-.05,dull+.06),g.math('MULTIPLY',joint,.4)),Metallic=0.,Normal=g.bump(g.math('SUBTRACT',g.math('MULTIPLY',g.noise(2.1,2.,.5,(5,1,7)),.05),joint),.35,.0022))
   if m.name.startswith('Mulch'):
    g=Nodes(m);bw=g.node('RGBToBW');g.L.new(g.scan(SCAN+'/forest_floor.jpg',1.1),bw.inputs[0]);k=g.math('POWER',g.math('DIVIDE',bw.outputs[0],.155),1.5)
    g.set(Base_Color=g.vec('SCALE',(.082,.050,.030),scale=g.math('MULTIPLY',k,g.span(g.noise(2.3,3.),.3,.7,.78,1.12))),Roughness=.95,Normal=g.bump(bw.outputs[0],.9,.03))
@@ -767,36 +785,20 @@ for m in b.data.materials:
    up=nt.nodes.new('ShaderNodeVectorMath');up.operation='MULTIPLY';up.inputs[1].default_value=(k,k,k)
    nt.links.new(src,up.inputs[0]);nt.links.new(up.outputs[0],bs.inputs['Base Color'])
   else:bs.inputs['Base Color'].default_value=(col[0]*k,col[1]*k,col[2]*k,1.)
- if m.name.startswith('Classroom floor'):lift(env('FLOOR',3.))
- if m.name.startswith('Block wall academy'):lift(env('NAVY',3.2))
  if m.name.startswith('Finish 161c23'):lift(env('CEILING',5.))
  if m.name.startswith('Finish 0c1923') and stop.get('navy'):
   # Headquarters' own navy is near black for the walk's simple lights. Under real lamps a stop can
   # lift it, each colour by its own factor, so the core wall and the glass frames read navy.
   bs.inputs['Base Color'].default_value=(col[0]*stop['navy'][0],col[1]*stop['navy'][1],col[2]*stop['navy'][2],1.)
- if m.name.startswith('Lounge floor') and stop.get('lounge'):
-  # The sunken lounge of The Commons has a dark stone floor that the walk draws for its simple
-  # lights. Under traced light it came out close to black. The first number of `lounge` lifts it to a
-  # honed slate with soft clouds in its tone, the other two say how rough it is where it shines most and least.
-  k=env('LOUNGE_FLOOR',stop['lounge'][0]);where=nt.nodes.new('ShaderNodeNewGeometry')
-  def stone(scale,detail,shift,lo,hi):
-   n=nt.nodes.new('ShaderNodeTexNoise');n.inputs['Scale'].default_value=scale;n.inputs['Detail'].default_value=detail;n.inputs['Roughness'].default_value=.55
-   move=nt.nodes.new('ShaderNodeVectorMath');move.operation='ADD';move.inputs[1].default_value=shift;nt.links.new(where.outputs['Position'],move.inputs[0]);nt.links.new(move.outputs[0],n.inputs['Vector'])
-   r=nt.nodes.new('ShaderNodeMapRange');r.inputs['From Min'].default_value=.3;r.inputs['From Max'].default_value=.7;r.inputs['To Min'].default_value=lo;r.inputs['To Max'].default_value=hi
-   nt.links.new(n.outputs[0],r.inputs['Value']);return r.outputs[0]
-  tone=nt.nodes.new('ShaderNodeMath');tone.operation='MULTIPLY';nt.links.new(stone(.55,4.,(13.,5.,0.),.86,1.14),tone.inputs[0]);nt.links.new(stone(6.,3.,(3.,29.,0.),.95,1.05),tone.inputs[1])
-  paint=nt.nodes.new('ShaderNodeVectorMath');paint.operation='SCALE';paint.inputs[0].default_value=(col[0]*k,col[1]*k,col[2]*k);nt.links.new(tone.outputs[0],paint.inputs['Scale'])
-  nt.links.new(paint.outputs[0],bs.inputs['Base Color']);shine=stop['lounge'][1:]
-  nt.links.new(stone(.8,3.,(41.,17.,0.),*shine),bs.inputs['Roughness'])
-  print('LOUNGE',m.name,'lifted',k,'with clouds in tone and shine',flush=True)
  # Window glass is blue-grey. The fallen petals share the see-through kind and stay as they are.
  if m.name.startswith('Glass') and col[2]>col[0]:
   val('Alpha',.16);val('Metallic',.5);val('Roughness',.04)
  if m.name.startswith('LED'):
   val('Emission Strength',env('LED',1.5 if 'strips' not in stop and 'pendant' not in stop else 4.))
- if m.name.startswith(('LED warm kitchen','LED warm rigs','LED warm tools')):
-  # The strips over the serving window light the kitchen of the food truck, those under the canopy the simulators, and the one over the board the wrenches.
-  val('Emission Strength',28. if 'kitchen' in m.name else 40.);m.cycles.emission_sampling='FRONT'
+ if m.name.startswith(('LED warm kitchen','LED warm rigs','LED warm tools','LED warm hanging')):
+  # The strips over the serving window light the kitchen of the food truck, those under the canopy the simulators, and
+  # the one over the board the wrenches. The discs under the hanging shades light the coffee bar and the billiards table.
+  val('Emission Strength',28. if 'kitchen' in m.name else env('HANGING',12.) if 'hanging' in m.name else 40.);m.cycles.emission_sampling='FRONT'
  if m.name.startswith('LED warm street'):
   val('Emission Strength',1.)
  if m.name.startswith('LED warm pendant'):
@@ -808,36 +810,9 @@ for m in b.data.materials:
  if m.name.startswith('Finish 475661') and env('DECK',stop.get('deck',0)):
   # The shop's steel roof deck and brackets read as painted steel, not as a dark mirror.
   val('Metallic',.15);val('Roughness',.72)
- if m.name.startswith(('Champion cinderblock','Shop floor')):
-  floor=m.name.startswith('Shop floor')
-  v=nt.nodes.new('ShaderNodeTexCoord');scale=nt.nodes.new('ShaderNodeVectorMath');scale.operation='MULTIPLY'
-  nt.links.new(v.outputs['UV'],scale.inputs[0]);scale.inputs[1].default_value=(2.5,2.5,1) if floor else (2.,1.,1.)
-  def mapto(filename,linear=False):
-   t=nt.nodes.new('ShaderNodeTexImage');t.image=load(filename+'.jpg')
-   if linear:t.image.colorspace_settings.name='Non-Color'
-   nt.links.new(scale.outputs[0],t.inputs[0])
-   return t.outputs[0]
-  shade=mapto('garage-floor' if floor else 'in/block')
-  mul=nt.nodes.new('ShaderNodeVectorMath');mul.operation='MULTIPLY';nt.links.new(shade,mul.inputs[0]);lighter,polish=stop.get('concrete',(1.,.79))
-  mul.inputs[1].default_value=(.854*lighter,.89*lighter,.90*lighter) if floor else stop.get('block',(.018,.034,.078))
-  nt.links.new(mul.outputs[0],bs.inputs['Base Color'])
-  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.23 if floor else .55;bump.inputs['Distance'].default_value=.018
-  nt.links.new(shade if floor else mapto('in/block-hr',True),bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
-  if floor:
-   rough=nt.nodes.new('ShaderNodeMath');rough.operation='MULTIPLY';rough.inputs[1].default_value=polish
-   nt.links.new(mapto('floor-rough',True),rough.inputs[0]);nt.links.new(rough.outputs[0],bs.inputs['Roughness'])
  t=next((n for n in nt.nodes if n.type=='TEX_IMAGE'),None)
- if t and m.name.startswith(('Terrazzo','Block wall')):
-  school=m.name.startswith('Block wall academy')
-  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.5 if school else .42
-  bump.inputs['Distance'].default_value=.012 if school else .13 if not m.name.startswith('Terrazzo') else .005
-  nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
- if t and m.name.startswith('Classroom floor'):
-  # Polished concrete: the trowel clouds in the picture also vary the shine a little.
-  shine=nt.nodes.new('ShaderNodeMapRange');shine.inputs['From Min'].default_value=.35;shine.inputs['From Max'].default_value=.62
-  shine.inputs['To Min'].default_value,shine.inputs['To Max'].default_value=stop.get('polish',(.30,.13))
-  nt.links.new(t.outputs[0],shine.inputs['Value']);nt.links.new(shine.outputs[0],bs.inputs['Roughness'])
-  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.08;bump.inputs['Distance'].default_value=.004
+ if t and m.name.startswith('Terrazzo'):
+  bump=nt.nodes.new('ShaderNodeBump');bump.inputs['Strength'].default_value=.42;bump.inputs['Distance'].default_value=.005
   nt.links.new(t.outputs[0],bump.inputs['Height']);nt.links.new(bump.outputs[0],bs.inputs['Normal'])
 
 if stop.get('ceiling'):
@@ -992,56 +967,6 @@ if stop.get('panels'):
  g.plain((.80,.78,.735));over.data.materials.append(m)
  for p in faces:p.material_index=len(over.data.materials)-1
  print('PANELS',over.name,len(faces),'faces are acoustic panels of',round(wide,3),'by',round(deep,3),'m',flush=True)
-
-SHEET=.8
-def walnut():
- # Every piece of walnut in the walk shows one small drawing of wood pulled over its whole face, so
- # a counter six metres long is a smear of brown blots. SHEET is the width of a sheet of
- # veneer in metres. Every face of the walnut then carries real walnut at its true size:
- # upright on counters and walls, lengthwise on table tops, rails and edges, laid in sheets that
- # mirror each other two by two (book-matched), with a hairline joint between them.
- leafed=[]
- for m in b.data.materials:
-  if not m.use_nodes or not m.name.startswith('Surface'):continue
-  t=next((n for n in m.node_tree.nodes if n.type=='TEX_IMAGE'),None)
-  if t is None or tuple(t.image.size) not in ((128,512),(256,256)):continue
-  px=np.empty(t.image.size[0]*t.image.size[1]*4,np.float32);t.image.pixels.foreach_get(px);r,gr,bl=px.reshape(-1,4)[:,:3].mean(0)
-  if r>1.4*gr and gr>1.2*bl:leafed.append(m)
- b.context.view_layer.update()
- for m in leafed:
-  for o in b.data.objects:
-   if o.type!='MESH' or m.name not in [k.name for k in o.data.materials if k]:continue
-   me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float64);me.vertices.foreach_get('co',co);co=co.reshape(-1,3)
-   M=np.array(o.matrix_world);co=co@M[:3,:3].T+M[:3,3]
-   uv=me.uv_layers.new(name='Veneer');out=np.zeros((len(me.loops),2),np.float32);sheet=SHEET
-   for p in me.polygons:
-    v=co[list(p.vertices)];lo,hi=v.min(0),v.max(0);d=hi-lo;nz=(M[:3,:3]@np.array(p.normal))[2]
-    if abs(nz)<.5:
-     side=0 if d[0]>=d[1] else 1
-     a,l=(side,2) if d[2]>=.3 else (2,side)
-    else:a,l=(1,0) if d[0]>=d[1] else (0,1)
-    w=max(d[a],1e-4);k=max(1,round(w/sheet));mark=int(abs(np.sin(((lo+hi)/2)@np.array([12.9898,78.233,37.719])))*43758)%60
-    for i,li in enumerate(p.loop_indices):out[li]=((v[i,a]-lo[a])/w*k*min(1.,w/sheet/k)+2*mark,v[i,l]+mark*3.7)
-   uv.data.foreach_set('uv',out.ravel())
-  g=surface(m);c=g.calc;at=g.nt.nodes.new('ShaderNodeUVMap');at.uv_map='Veneer'
-  split=g.nt.nodes.new('ShaderNodeSeparateXYZ');g.put(split,0,at.outputs[0]);U,V=split.outputs[0],split.outputs[1]
-  pair=c('FLOOR',c('DIVIDE',U,2.));f=c('PINGPONG',U,1.);x=c('MULTIPLY',f,sheet);seed=c('MULTIPLY',g.chance(pair,3.),83.)
-  close=g.span(g.away,3.,8.,1.,0.,True)
-  warp=c('SUBTRACT',g.noise(g.join(c('MULTIPLY',x,2.6),c('MULTIPLY',V,.75),seed),1.,2.,.5),.5)
-  rings=c('SUBTRACT',g.noise(g.join(c('ADD',c('MULTIPLY',x,30.),c('MULTIPLY',warp,17.)),c('MULTIPLY',V,.7),c('ADD',seed,5.)),1.,3.,.62),.5)
-  lines=c('SUBTRACT',g.noise(g.join(c('ADD',c('MULTIPLY',x,150.),c('MULTIPLY',warp,70.)),c('MULTIPLY',V,2.6),c('ADD',seed,11.)),1.,2.,.55),.5)
-  pores=g.times(g.span(g.noise(g.join(c('ADD',c('MULTIPLY',x,430.),c('MULTIPLY',warp,150.)),c('MULTIPLY',V,17.),c('ADD',seed,19.)),1.,1.,.5),.60,.72,0.,1.,True),close)
-  h=c('ADD',c('MULTIPLY',rings,1.55),c('MULTIPLY',lines,.75))
-  colour=g.mixed(g.span(h,-.36,.36,0.,1.),(.031,.0155,.0085),(.150,.079,.041))
-  tone=g.times(g.span(g.noise(g.join(c('MULTIPLY',x,4.),c('MULTIPLY',V,2.2),c('ADD',seed,29.)),1.,3.,.5),.32,.68,.84,1.16),g.span(g.chance(c('FLOOR',U),9.),0.,1.,.94,1.06),c('SUBTRACT',1.,c('MULTIPLY',pores,.42)))
-  joint=g.times(g.span(c('MULTIPLY',f,sheet),.0006,.0018,1.,0.,True),g.span(g.away,3.,9.,1.,.3,True))
-  other=g.times(g.span(c('MULTIPLY',c('SUBTRACT',1.,f),sheet),.0006,.0018,1.,0.,True),g.span(g.away,3.,9.,1.,.3,True))
-  tone=g.times(tone,c('SUBTRACT',1.,c('MULTIPLY',c('MAXIMUM',joint,other),.6)))
-  g.put(g.bs,'Base Color',g.scaled(colour,tone));g.put(g.bs,'Metallic',0.);g.put(g.bs,'Roughness',g.span(h,-.36,.36,.56,.44));g.put(g.bs,'Specular IOR Level',.38);g.put(g.bs,'Coat Weight',.05);g.put(g.bs,'Coat Roughness',.25)
-  g.bump(g.times(c('ADD',c('MULTIPLY',pores,-1.),c('MULTIPLY',lines,.4)),close),.16,.0012)
-  g.plain((.085,.046,.025))
-  print('VENEER',m.name,'in sheets of',SHEET,'m',flush=True)
-walnut()
 
 if stop.get('roofing'):
  # The roof of Headquarters is one flat grey sheet for the walk. Seen from a step above it, under
@@ -1254,5 +1179,5 @@ with open(tmp+'out.pfm','rb') as o:
 for f in glob.glob(tmp+'*.pfm'):os.remove(f)
 OpenEXR.File({'compression':OpenEXR.DWAB_COMPRESSION,'type':OpenEXR.scanlineimage},{'RGB':np.maximum(clean,0.).astype(np.float16)}).write(out+'.exr')
 
-develop(out,stop['exposure'])
+develop(out,stop)
 print('SAVED',out+'.jpg',W,'wide,',spp,'samples, rendered in',round(took),'s, all in',round(time.time()-started),'s',flush=True)
