@@ -20,3 +20,6 @@
 ## 2026-12-25 19:24 · Flowering dogwood
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - exhibits/props: `dogwood` is the cherry's branches with a spray of dogwood on every twig: four broad white bracts round a green and yellow button, drawn for this. Flowering dogwood is North Carolina's state flower. `tint` in props.json warms a crown a little.
+
+## 2026-12-25 19:39 · The last files of the made-up engine are gone
+- Kev: any tool or car part must be 100% accurate, if not remove it. The V8 left the walk this afternoon. Its shape, its pictures and the script that packed it are deleted now.
