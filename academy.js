@@ -3,7 +3,7 @@
 // Index 0 is the headquarters floor that already sits on Garage A.
 export const subjects=['Shop Owner Training','DVI Training','Service Advisor Training','Tools'];
 export function buildAcademy(api){
- const {T,scene,box,cyl,mesh,mat,label,texture,prop}=api;
+ const {T,scene,box,cyl,mesh,mat,label,texture,prop,shadow}=api;
  const F=8.25,H=4.2,pi=Math.PI,result=[null];
  const steel=mat(0x0d1116,.46,.5),charcoal=mat(0x161c23,.62,.2),band=api.clad(mat(0x0b1622,.42,.34)),red=mat(0x800000,.36,.3);
  const enamel=mat(0xc8141f,.27,.3),chrome=mat(0xbdc6c9,.26,.78),rubber=mat(0x14181b,.82),seat=mat(0x1b2026,.7),inox=mat(0xaeb7bd,.28,.8);
@@ -131,6 +131,8 @@ export function buildAcademy(api){
      }
    }
    box(p,0,H/2,-52.75,47.6,H,.3,masonry(47.6/3.2,H/1.6));
+   // Shadows are drawn from the far side of a thing. With this core in the wall no thread of sun shows along its foot.
+   box(p,0,H/2,-52.825,47.5,H,.12,charcoal);
    // Three glass-front classrooms with a gallery along the Commons side.
    for(const x of [-7.8,7.8]){
      box(p,x,H/2,-46.3,.3,H,12.6,masonry(12.6/3.2,H/1.6));block(x,-46.3,.3,12.6)
@@ -155,17 +157,21 @@ export function buildAcademy(api){
        for(const e of [-1,1])box(p,x+e*2.1,.36,z,.06,.72,.7,steel);
        box(p,x,.62,z-.3,4.2,.12,.03,steel);
        for(const e of [-1.65,-.55,.55,1.65])prop(p,'school-chair',x+e,0,z+.66+.05*Math.sin(x*7+e*5+z),.12*Math.sin(x*3+e*11+z*5),.94,'c'+i);
-       pendant(p,x,z);block(x,z+.35,4.7,1.7)
+       pendant(p,x,z);block(x,z+.35,4.7,1.7);
+       // The lamp hangs over the desk, so the floor is darkest under it, at the foot of its two sides and under the chairs.
+       shadow(p,x,z+.05,5.7,2.1,1.25,.010,true);for(const e of [-1,1])shadow(p,x+e*2.1,z,.62,1.3,1.4,.012,true);
+       for(const e of [-1.65,-.55,.55,1.65])shadow(p,x+e,z+.70,1.10,1.10,1.35,.014)
      }
-     prop(p,'plant-tall',cx+5.9,0,-51.6,r*2,1.3,'c'+i);block(cx+5.9,-51.6,.6,.6);
-     bench(p,cx-5.2,-51.7);block(cx-5.2,-51.7,3.7,.66);
+     prop(p,'plant-tall',cx+5.9,0,-51.6,r*2,1.3,'c'+i);block(cx+5.9,-51.6,.6,.6);shadow(p,cx+5.9,-51.6,1.2,1.2,1.35,.012);
+     bench(p,cx-5.2,-51.7);block(cx-5.2,-51.7,3.7,.66);shadow(p,cx-5.2,-51.55,4.6,1.5,1.4,.012,true);
      wash(p,cx+5.9,-52.59);wash(p,cx-5.2,-52.59);
      // Gallery seating faces the Commons.
      prop(p,'sofa',cx,0,-35.35,pi,1.1,'c'+i);prop(p,'side-table',cx+1.42,0,-35.3,.15,.62,'c'+i);prop(p,'plant-low',cx-1.5,0,-35.3,r,1,'c'+i);block(cx,-35.3,3.6,.9);
+     shadow(p,cx,-35.4,3.7,1.9,1.5,.012);shadow(p,cx+1.42,-35.3,.95,.95,1.35,.013);shadow(p,cx-1.5,-35.3,.95,.95,1.35,.013);
      pendant(p,cx,-36.6)
    });
-   prop(p,'cabinet',20.4,0,-39.45,pi,1,'c'+i);block(20.4,-39.45,2.5,.6);prop(p,'plant-low',21.1,.68,-39.45,1,.8,'c'+i);
-   prop(p,'plant-tall',-20.9,0,-38.9,.7,1.35,'c'+i);block(-20.9,-38.9,.6,.6);
+   prop(p,'cabinet',20.4,0,-39.45,pi,1,'c'+i);block(20.4,-39.45,2.5,.6);shadow(p,20.4,-39.45,3.1,1.2,1.4,.012,true);prop(p,'plant-low',21.1,.68,-39.45,1,.8,'c'+i);
+   prop(p,'plant-tall',-20.9,0,-38.9,.7,1.35,'c'+i);block(-20.9,-38.9,.6,.6);shadow(p,-20.9,-38.9,1.2,1.2,1.35,.012);
    result[i]={
      floor:F,angle,title,obstacles,
      local:(x,z)=>[x*co-z*si,x*si+z*co],

@@ -32,3 +32,8 @@
 ## 2026-12-26 08:39 · The roof lettering of the south building reads the right way up
 - Done live with Kev ("Does this look real to you?").
 - academy.js: from the air, the first picture of the site, SERVICE ADVISOR TRAINING stood on its head on the roof nearest to the visitor. Turned round.
+
+## 2026-12-26 13:35 · Desks and chairs stand on the floor
+- Done live with Kev ("Does this look real to you?").
+- academy.js: next to a traced picture of the same room the desks, chairs, sofas and cabinets seemed to float. Each has a soft shadow under it now, darkest at the foot.
+- A thread of sun, one dot wide, ran along the foot of the rear wall. Shadows are drawn from the far side of a thing, and the far side of that wall is the wall one sees. A core inside the wall stops it.
