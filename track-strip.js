@@ -44,7 +44,7 @@ export function buildStrip(api,plant={}){
    for(let i=0;i<9;i++){let x=rnd()*w,y=rnd()*h;c.strokeStyle='rgba(18,18,20,.55)';c.lineWidth=1.2+rnd()*1.6;c.beginPath();c.moveTo(x,y);for(let j=0;j<14;j++)c.lineTo(x+=(rnd()-.5)*34,y+=8+rnd()*26);c.stroke()}
    noise(c,w,h,16)
  });
- const asphalt=repeat(tar,new T.MeshStandardMaterial({map:tar,roughness:.93,metalness:.01}));asphalt.name='Strip asphalt';
+ const asphalt=repeat(tar,new T.MeshStandardMaterial({map:tar,roughness:.93,metalness:.01}));asphalt.name='Strip asphalt';api.tarmac?.(asphalt);
  // A flat strip along the track. Texture runs across it once per `across` metres and along it once per `along`.
  function lay(x0,x1,d0,d1,y,material,across,along,steps=1,shade){
    const pos=[],uv=[],col=[],idx=[],w=x1-x0,L=d1-d0;

@@ -42,3 +42,8 @@
 ## 2026-12-25 22:35 · The real sky lights the campus
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - atmosphere.js: the light on every surface and what shows in glass, water and polish now come from the photographed sky (mats/sky.jpg), with the woods on its horizon and paving and lawn below. The painted sky it replaces was 3.6 times as blue as red; the photograph is 1.5. Shade on concrete and asphalt is gray again.
+
+## 2026-12-25 00:54 · Ground that holds from two steps away, and one lawn for the whole valley
+- Done live with Kev ("still looks like a20 year old video game shading and lighting it needs to be better", "Does this look real to you?").
+- atmosphere-ground.js: api.slabs (cast slabs, each its own pour, 7 mm joints with broken edges), api.terrazzo (marble chips under the dome), api.tarmac (scanned asphalt under the painted lines). All of it is worked out where the visitor stands, so nothing repeats.
+- atmosphere.js: the lawns are real blades from above with the tones of a lawn; the big white flower blobs are gone, daisies have the size of daisies. The sun and its shadows come from light.js.

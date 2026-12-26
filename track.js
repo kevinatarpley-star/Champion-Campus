@@ -1,5 +1,5 @@
 // Closed, meter-scale road course. All surfaces and signage are made locally.
-export function buildTrack({T, scene, box, cyl, mat, label, block, plate}) {
+export function buildTrack({T, scene, box, cyl, mat, label, block, plate, tarmac=m=>m}) {
   const circuit = new T.Group();
   circuit.name = 'Champion Circuit';
   scene.add(circuit);
@@ -66,6 +66,7 @@ export function buildTrack({T, scene, box, cyl, mat, label, block, plate}) {
       }
     }
   });
+  tarmac(road);road.name='Circuit asphalt';
   const kerb=surface(64,256,(c,w,h)=>{
     c.fillStyle='#bd202e';c.fillRect(0,0,w,h);c.fillStyle='#f2efe8';c.fillRect(0,0,w,h/2);
     for(let i=0;i<8;i++){c.fillStyle='#10182030';c.fillRect(0,i*32,w,3);c.fillStyle='#ffffff44';c.fillRect(0,i*32+3,w,2)}

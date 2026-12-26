@@ -81,19 +81,22 @@ export function buildTrail(api){
  const scale=turf?turf.repeat.x:1;
  if(turf)earth.onBeforeCompile=s=>{
    Object.assign(s.uniforms,{uClay:{value:clay},uSand:{value:beach},uWhere:{value:where},uShade:{value:shade}});
-   s.fragmentShader='uniform sampler2D uClay,uSand,uWhere,uShade;float wetness=0.;\n'+s.fragmentShader
-     .replace('#include <map_fragment>',`#include <map_fragment>
+   if(api.lawn)Object.assign(s.uniforms,api.lawn.uniforms);
+   s.fragmentShader='uniform sampler2D uClay,uSand,uWhere,uShade;float wetness=0.;\n'+(api.lawn?.glsl||'')+s.fragmentShader
+     .replace('#include <map_fragment>',(api.lawn?'':'#include <map_fragment>')+`
      {vec2 g=vMapUv/${scale.toFixed(5)};vec2 q=vec2((g.x-${(CX-HW).toFixed(3)})/${(2*HW).toFixed(3)},1.-(-g.y-${(CZ-HL).toFixed(3)})/${(2*HL).toFixed(3)});
      vec3 k=texture2D(uWhere,q).rgb,a=texture2D(uClay,g*.29).rgb,b=texture2D(uClay,g.yx*.083+.37).rgb,c=texture2D(uSand,g*.33).rgb;
      vec3 soil=mix(a,b,.42)*(.82+.5*texture2D(uClay,g*.021).g);
      float n=(texture2D(uClay,g*1.13).r+texture2D(uClay,g.yx*.31).r)/.52-1.,edge=smoothstep(.40,.56,k.r+n*.62),dune=smoothstep(.42,.58,k.g+n*.5);
      wetness=smoothstep(.30,.8,k.b)*max(edge,dune);
      soil*=1.-.34*smoothstep(.06,.34,k.b);
+     ${api.lawn?'diffuseColor.rgb=lawnAt(vec2(g.x,-g.y));':''}
      vec3 lean=diffuseColor.rgb*mix(vec3(1.),vec3(1.16,.98,.74),smoothstep(.02,.4,k.r)*.8);
      diffuseColor.rgb=mix(mix(lean,soil,edge),c,dune);diffuseColor.rgb*=(1.-.42*wetness)*mix(.42,1.,texture2D(uShade,q).r);}`)
      .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nroughnessFactor=mix(roughnessFactor,.22,wetness);')
+     .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=mix(.12,1.,wetness);reflectedLight.indirectSpecular*=mix(.12,1.,wetness);')
  };
- earth.customProgramCacheKey=()=>'trail-earth-2';
+ earth.customProgramCacheKey=()=>'trail-earth-3';
  {
    const nx=HW*2,nz=HL*2,pos=[],uv=[],idx=[];
    for(let j=0;j<=nz;j++)for(let i=0;i<=nx;i++){const x=CX-HW+i,z=CZ-HL+j;pos.push(x,height(x,z),z);uv.push(x,-z)}
