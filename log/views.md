@@ -444,3 +444,7 @@
 
 ## 2026-12-25 19:37 · The drag strip, The Commons and the pool
 - Done live with Kev. Look-around pictures in the new way, in all: 6 campus entrance strip trail pool commons.
+
+## 2026-12-25 19:46 · Headquarters
+- Done live with Kev. Look-around pictures made the new way so far: 7 campus entrance strip trail headquarters pool commons.
+- HOLD UNTIL 23:45 ON 12-25: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
