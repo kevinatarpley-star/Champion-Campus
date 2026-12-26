@@ -55,3 +55,9 @@
 - rooms/a-light.jpg and b-light.jpg measured again with 96 samples in place of 20. The mottled spots on floors, walls and ceilings of the offices, the restrooms and the classroom are gone, and chairs and tables stand on sharp soft shadows. Checked against a trace of the same wall under the same light (render/interiors/look.py).
 - render/interiors/bake.py: `arch` works in passes and can do the small rooms alone, `light` writes the light picture alone.
 - Still there: faint smudges round the lamps in the ceilings of the back rooms. A longer run is on.
+
+## 2026-12-26 07:48 · Cleaner light in the back rooms and the lecture hall
+- Done live with Kev ("Does this look real to you?").
+- rooms/a-light.jpg, b-light.jpg: classroom, corridor, offices and restrooms measured once more on their own with 192 samples (`arch a 16 12 small`). Walls and floors are clean. In the ceilings a faint smudge is left beside the lamps.
+- rooms/lecture-light.jpg: 96 samples in place of 20.
+- The files got smaller, because grain is hard to pack.
