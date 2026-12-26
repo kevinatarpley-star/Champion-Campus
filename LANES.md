@@ -45,17 +45,7 @@ Kev sent a thirty-second film of Champion University and said to think of it as 
 
 The film is at sunset and blue hour. Kev's standing direction for the campus is a beautiful spring day. Keep the spring day. What to take from the film is the quality of the light, not the hour: long warm sun, soft shadows, warm lamps against cool sky, and floors that mirror.
 
-## Kev's five pictures (2026-12-25: the floor, not the ceiling)
-
-Kev sent five pictures and said the campus may look no worse than these: a round lecture hall with a red car on a slate stage (twice), a taken-apart engine hanging in a tall lobby, a reception with a walnut counter and a black-framed window onto the shop, and, his favourite, a navy block shop with a white stripe, CHAMPION over a red rule over UNIVERSITY, red benches, red runway lifts let into the floor, a glass classroom and white overhead doors. He also said the ground floor may not be all shop: it needs restrooms, waiting rooms and offices.
-
-The halls and the lecture hall now follow those pictures. Do not bring back the eight-bay halls, the two-post lifts or the pendant lamps.
-
 ## What is built and stays
-
-- The ground floor of every hall: a four-bay shop on the left, and on the right reception, waiting, a classroom, a corridor, two offices, a parts and service office and three restrooms, with the hanging engine in the lobby. Halls A and C put the classroom beside the shop, halls B and D the reception.
-- The round lecture hall between halls A and D.
-- Both are modelled and lit in Blender by the scripts in render/interiors and loaded by rooms.js. To change anything in them, change the model there and bake it again (render/README.md has the steps). garages.js and lecture.js only build what stands around them.
 
 - The road to the outside world, the bridge over the race track, the main entrance, the tower, the lakes, ten boulevard buildings (unnamed until Kev names them) and the parking.
 - Four halls around the Commons. Classrooms are added floors on the shops. Headquarters sits on hall A.
@@ -134,7 +124,7 @@ No car and no car part on display unless it is built from published dimensions, 
 
 "more natural. Thing beautiful spring day in automotive heaven."
 
-1. Try a lower, warmer sun: the same spring day about two hours before sunset, sun still well up, sky still blue. Kev's film gets much of its realness from long warm light. Change `SUN` and the light colour in atmosphere.js, take pictures at the campus, entrance, bridge, commons and stairs stops, and land it only if those pictures are clearly better. Say in your log what you tried, so the director can retake the tour pictures.
+1. The sun stays where it is, 48 degrees up. A lower one was tried in traced pictures on 2026-12-26: the halls stand in their own shade and the Commons goes grey.
 2. The trees are modelled, and the woods on the hills are pictures of those same trees (exhibits/props/cards.webp, planted in landscape.js, stood up by `raise` in studio.js). Next: undergrowth and fallen wood at the edge of the woods, where a visitor walks up to them.
 3. Lake ripples and drifting cloud. Petals falling near the cherry trees.
 4. Grass and flowers along paths and around the lakes that do not look mown with a ruler.
@@ -151,7 +141,7 @@ Kev: "Any tool or car cart must be 100% accurate. If not remove it." The bays we
 2. Hoses and cords that hang and sag, on real reels, under the same rule.
 3. Floors with tire marks and stains. Walls with scuffs at hand height.
 
-There are 16 bays, four in each hall. The rooms come from render/interiors, not from garages.js. A piece repeated in every bay must be the same geometry and material so it is instanced.
+There are 32 bays. A piece repeated in every bay must be the same geometry and material so it is instanced.
 
 ### Finished pieces: furniture, trees, and cars when they are accurate (`cars`, minute 37)
 
@@ -163,12 +153,25 @@ Kev: "Any tool or car cart must be 100% accurate. If not remove it. The couches 
 
 ### Light and materials (`light`, minute 43)
 
-The walk has measured light now. light.js puts it on every surface: bounced light at 230,000 points (mats/bounce.webp), one sun with two shadow pictures that travel with the visitor, and reflections from fourteen places (mats/mirrors.webp). light-finish.js darkens corners, lets lamps glow and holds the film curve. The tools are render/bake-light.py, bake-mirrors.py, bake-pack.py, bake-surfaces.py and bake-lawn.py; each says how to run it.
+The walk has measured light now. light.js puts it on every surface: bounced light at 230,000 points (mats/bounce.webp), one sun with two shadow pictures that travel with the visitor, and reflections from fifteen places (mats/mirrors.webp). light-finish.js darkens corners, lets lamps glow and holds the film curve. The tools are render/bake-light.py, bake-mirrors.py, bake-pack.py, bake-surfaces.py and bake-lawn.py; each says how to run it.
 
 1. **Measure again when something big moves.** A wall, a roof, a bench row or a tree that was not there when the light was measured is lit as if the old thing still stood. `node render/export.cjs`, then `ONLY=hall python3 render/bake-light.py ...` for the four halls (ten minutes) or all of it (half an hour).
 2. Never paint light: no drawn shadows, glows or light pools. They were taken out.
-3. More places for reflections where a visitor stands close to steel or glass: the coffee bar, the second and third offices, the track's grandstand.
-4. Surfaces that do not hold at arm's length yet: wood, leather, the kerbs, the drag strip's concrete. Make them the way block-paint, stone-face and terrazzo were made.
+3. More places for reflections where a visitor stands close to steel or glass: the second and third offices, the billiards table, the track's grandstand.
+4. Surfaces that do not hold at arm's length yet: the leather of the bar stools, the red of the cabinets, the drag strip's rubber.
+
+**Finishes every module can use.** Do not draw wood, stone or soil on a canvas any more.
+
+| Call | What it gives | Where it is |
+|---|---|---|
+| `api.woods(colour,'Walnut',{plank,sheet,ring,worn})` | real wood at its true size on any box, post or ring; `api.WALNUT`, `api.OAK`, `api.DECK`, `api.CEDAR` | commons-wood.js |
+| `api.stonework(colour)` | cast stone without joints, on any face | commons-wood.js |
+| `api.earth()` | mulch for planted beds | commons-wood.js |
+| `api.slabs(material,{size,tint,shine})` | slabs with joints; shine .4 is honed and sealed | atmosphere-ground.js |
+| `api.terrazzo(material)`, `api.tarmac(material)`, `api.boulder(material)` | ground stone, asphalt, rock with moss | atmosphere-ground.js |
+| `api.clad(mat(...))` | the skin of a building: joints between sheets on every box longer than 3.6 m | studio.js, light.js |
+
+Boxes and cylinders made with `box()` and `cyl()` in a material from `mat()` get rounded edges by themselves. In render/pano.py the same finishes are found by their names (Walnut, Oak, Deck, Cedar, Cast stone, Counter stone, Mulch), so keep those names.
 
 ### Classrooms and headquarters rooms (`rooms`, minute 49)
 

@@ -17,7 +17,8 @@ export function studio(renderer) {
  }
  function box(p,x,y,z,w,h,d,m,r=0){let o=mesh(p,unit,m,x,y,z,r);o.scale.set(w,h,d);return o}
  function cyl(p,x,y,z,rt,rb,h,m,n=20){
-   let radius=Math.max(rt,rb),key='c'+[rt/radius,rb/radius,n].join('_');
+   // Round things stay round from arm's length.
+   let radius=Math.max(rt,rb);n=Math.max(n,radius>.14?40:radius>.06?24:n);let key='c'+[rt/radius,rb/radius,n].join('_');
    if(!cache.has(key)){const geo=new T.CylinderGeometry(rt/radius,rb/radius,1,n),up=geo.attributes.normal;cache.set(key,marks(geo,i=>up.getY(i)>.999?-rt/radius:up.getY(i)<-.999?-rb/radius:2))}
    let o=mesh(p,cache.get(key),m,x,y,z);o.scale.set(radius,h,radius);return o
  }

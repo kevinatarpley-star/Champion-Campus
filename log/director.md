@@ -99,3 +99,9 @@
 - Done live with Kev ("Does this look real to you?").
 - campus.css: the walk had a navy veil over the top and the bottom of every picture, for the buttons. It took the light out of the sky. It is gone; the words keep their own shadow.
 - studio.js: clad(). Crowns: blossom is lit as a cloud that light passes through.
+
+## 2026-12-26 04:04 · Round things stay round, and a list of finishes
+- Done live with Kev ("Does this look real to you?").
+- studio.js: cyl() gives every post, table and cup enough sides to look round from arm's length.
+- LANES.md: a table of the finishes every module can use (wood, stone, mulch, slabs, cladding), so nobody draws wood on a canvas again. A lower sun was tried in traced pictures and is worse; noted there.
+- The smoke test needs the machine to itself: a second browser or a render next to it ran the memory out tonight.
