@@ -30,3 +30,10 @@
 ## 2026-12-25 22:55 · The dome no longer shows as dots on wood and satin paint
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - reflections.js: the small picture of the dome was mirrored almost sharp on benches, counters and the lounge floor, so its lamps and letters came out as rows of dots. The rougher the surface, the softer it is now.
+
+## 2026-12-25 00:51 · Measured light: the tools, the pictures and the shader
+- Done live with Kev ("still looks like a20 year old video game shading and lighting it needs to be better", "Does this look real to you?").
+- light.js: every surface reads bounced light measured in the traced scene of the look-around pictures (Cycles) at 230,000 points, six directions each: mats/bounce.webp, 310 KB. One sun of the same strength ratio, two shadow pictures that travel with the visitor, softer the farther a shadow falls. Reflections come from fourteen traced pictures (mats/mirrors.webp, 217 KB), followed to the wall they meet.
+- light-finish.js: drawn in light values first, then corners darkened (12 looks a pixel, 7 on phones), lamps that glow, the film curve, a trace of grain. Signs, screens and Kev's logo keep their exact colours. Falls back by itself on a driver that cannot do it.
+- mats: block-paint (painted block, 1.3 mm a dot), stone-face, terrazzo, lawn (real modelled blades from above). render/bake-*.py make all of it.
+- Checked beside the traced pictures at fourteen stops: tones within a few steps at each of them. Not checked on a real phone.

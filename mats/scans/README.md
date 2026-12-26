@@ -1,6 +1,6 @@
 # Scans for the look-around pictures
 
-render/pano.py reads these. No page loads them. All are CC0 1.0 (free for any use, no credit required). The credit is given anyway.
+render/pano.py reads these. The walk reads asphalt, forest_floor, concrete and the pool tiles too. All are CC0 1.0 (free for any use, no credit required). The credit is given anyway.
 
 | File | What it is | Source |
 |---|---|---|
@@ -9,5 +9,6 @@ render/pano.py reads these. No page loads them. All are CC0 1.0 (free for any us
 | forest_floor.jpg | The ground under the trees on the hills | [Forrest Ground 01](https://polyhaven.com/a/forrest_ground_01), Rob Tuytel, Poly Haven |
 | pool-tile.jpg, pool-tile-bumps.jpg | The tiles of the pool, colour and surface | [Tiles132A](https://ambientcg.com/view?id=Tiles132A), ambientCG |
 | concrete.jpg | The stains in the cast stone of the courtyard | [Concrete034](https://ambientcg.com/view?id=Concrete034), ambientCG |
+| rock.jpg, rock-bumps.jpg | The stones of the 4x4 ground, colour and surface | [Rock020](https://ambientcg.com/view?id=Rock020), ambientCG |
 
 They came through npm (`com.mavrodiev.asset-library`), because the scan sites cannot be reached from the machines this is built on.
