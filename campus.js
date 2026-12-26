@@ -556,19 +556,19 @@ function pace(now){
 }
 // Eyes open up indoors, the way they do when someone steps in out of the sun: as far as the measured light says.
 let eyes=0;const balance=[1,1,1];
-// The rooms of the halls and the lecture hall carry their own baked light (rooms.js), so the eyes there take a set
-// opening and lamps read white. ROOM_EYES is that opening.
-const ROOM_EYES=window.ROOM_EYES||1.1;
+// The rooms of the halls and the lecture hall carry their own baked light (rooms.js). How far the eyes open in each, and
+// what they take out of its lamps (red, green, blue), was measured in pictures of every room, four ways round.
+const cool=[.94,1,1.10],ROOMS={Shop:[2.4,[.98,1,1.03]],Reception:[3.4,cool],'Waiting room':[3.4,cool],'Ground floor classroom':[1.6,[1,1,1]],Corridor:[3.7,[.90,1,1.17]],Office:[1.95,[.97,1,1.05]],'Parts and service office':[1.95,[.97,1,1.05]],Restroom:[2.3,cool],'Accessible restroom':[2.3,cool],Lecture:[3.6,cool]};
 function inRooms(){
- if(mode==='aerial'||mode==='lap')return false;
- const {x,z,y}=spawn;if(lecture.near(x,z)<12.6&&y<9)return true;
- for(let i=0;i<4;i++){const a=i*pi/2,p=x*Math.cos(a)-z*Math.sin(a),q=x*Math.sin(a)+z*Math.cos(a);if(Math.abs(p)<24&&q<-33.2&&q>-53&&y<7.3)return true}
- return false
+ if(mode==='aerial'||mode==='lap')return null;
+ const {x,z,y}=spawn;if(lecture.near(x,z)<12.6&&y<9)return ROOMS.Lecture;
+ for(let i=0;i<4;i++){const a=i*pi/2,p=x*Math.cos(a)-z*Math.sin(a),q=x*Math.sin(a)+z*Math.cos(a);if(Math.abs(p)<24&&q<-33.2&&q>-53&&y<7.3)return ROOMS[roomAt(i,x,z)]||ROOMS.Shop}
+ return null
 }
 function adapt(dt){
- const roomy=inRooms(),at=roomy||mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=roomy?ROOM_EYES:!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
+ const roomy=inRooms(),at=roomy||mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=roomy?roomy[0]:!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
  // They get used to the colour of the lamps as well, half way.
- const white=at?.white||[1,1,1];let turning=false;for(let i=0;i<3;i++){const gap=white[i]-balance[i];if(Math.abs(gap)>.002){balance[i]+=!eyes||reduced||!dt?gap:gap*Math.min(1,dt*2.6);turning=true}}if(turning)changed=true;
+ const white=roomy?.[1]||at?.white||[1,1,1];let turning=false;for(let i=0;i<3;i++){const gap=white[i]-balance[i];if(Math.abs(gap)>.002){balance[i]+=!eyes||reduced||!dt?gap:gap*Math.min(1,dt*2.6);turning=true}}if(turning)changed=true;
  if(!eyes||reduced||!dt)eyes=want;else if(Math.abs(want-eyes)>.004)eyes+=(want-eyes)*Math.min(1,dt*2.6);else eyes=want;
  if(renderer.toneMappingExposure!==eyes){renderer.toneMappingExposure=eyes;changed=true}
 }

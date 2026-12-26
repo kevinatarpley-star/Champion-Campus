@@ -109,3 +109,7 @@
 ## 2026-12-26 04:17 · The five pictures are back in LANES.md
 - At 04:04 this lane copied LANES.md over the version that had just landed with the new halls, and took out the part on Kev's five pictures, the ground floor rooms and the 16 bays. It is all back, word for word. Nothing else of that work was touched.
 - Lesson for a long session: fetch and merge before every landing, never copy a whole file over one that others also change.
+
+## 2026-12-26 04:59 · Eyes for every room
+- Done live with Kev ("Does this look real to you?").
+- campus.js: ROOMS says how far the eyes open in each room of the halls and what they take out of its lamps. Measured in pictures of every room, four ways round: reception, waiting, corridor and lecture hall were too dark, the classroom too bright.
