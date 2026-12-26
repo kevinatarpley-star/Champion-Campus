@@ -24,3 +24,6 @@
 
 ## 2026-12-26 02:22 · Brass is a metal
 - The same brass as in the Commons.
+
+## 2026-12-26 03:02 · Joints in the fascias
+- The fascias and piers of the bays are clad in sheets, with joints.

@@ -1,4 +1,4 @@
-import {rearBench} from './garages-bench.js?v=5c9cb4ea';
+import {rearBench} from './garages-bench.js';
 // Four radial training halls. Local +Z points toward the commons. Units are meters.
 import {doorShop} from './doors.js?v=32cbc02f';
 export function buildGarages(api) {
@@ -9,7 +9,7 @@ export function buildGarages(api) {
   const stacked = true;
   let seed = 528;
   const rand = () => ((seed = (Math.imul(seed,1664525)+1013904223) >>> 0) / 4294967296);
-  const navy=mat(0x0c1923,.55,.15), reveal=mat(0x09131b), iron=mat(0x475661,.42,.64),
+  const navy=api.clad(mat(0x0c1923,.55,.15)), reveal=mat(0x09131b), iron=mat(0x475661,.42,.64),
         frame=mat(0x253747,.44,.4), enamel=mat(0x930f18,.42,.12), deepRed=mat(0x8d1019,.38,.25),
         chrome=mat(0xbdc6c9,.26,.78), rubber=mat(0x171d21,.8),
         brass=mat(0xcaa56a,.24,1), porcelain=mat(0xd1d5d1), paint=mat(0xe4dccd,.65),
