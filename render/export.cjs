@@ -33,6 +33,7 @@ async function main(){
  (await import('../plaza.js')).buildPlaza(api);
  api.staticDoors=true;
  const lifts=buildGarages(api);
+ (await import('../lecture.js')).buildLecture(api);
  (await import('../headquarters.js')).buildHQ(api);
  const academy=(await import('../academy.js')).buildAcademy(api);
  (await import('../stairs.js')).buildStairs(api,academy);

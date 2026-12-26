@@ -1,8 +1,8 @@
 // The pre-rendered stops use the same models as the interactive walkthrough.
 // Look-around views are listed in around.js.
-import {around,places,ways,spots} from './around.js?v=cca6e15b';
+import {around,places,ways,spots} from './around.js?v=3d08be5a';
 const get=id=>document.getElementById(id),entry=get('entry'),photo=get('photograph'),walk=get('walk3d'),status=get('status');
-const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['strip','Drag strip'],['trail','4x4 area'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['gallery','Courtyard garden'],['detail','The lounge'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
+const stops=[['campus','Campus overview'],['entrance','Main entrance'],['bridge','Bridge over the race track'],['strip','Drag strip'],['trail','4x4 area'],['headquarters','Headquarters'],['advisor','Service Advisor Training'],['dvi','DVI Training'],['owner','Shop Owner Training'],['tools','Tools'],['pool','Pool terrace & stage'],['roof','Helipad'],['office','Executive offices'],['commons','The Commons'],['foodtruck','Food truck'],['simulators','Racing simulators'],['electronics','Electronics wall'],['toolwall','Tool wall'],['stairs','Stairs and elevator'],['garage','Training garage'],['lobby','Hanging engine'],['reception','Reception'],['waiting','Waiting room'],['lesson','Ground floor classroom'],['office2','Service office'],['restroom','Restrooms'],['lecture','Lecture hall'],['gallery','Courtyard garden'],['detail','The lounge'],['cafe','Pit Lane Coffee'],['billiards','Billiards'],['track','Champion Circuit']];
 const source=k=>'./views/'+k+'.jpg';
 // page is the tour stop. between is a standing place that is no stop of the tour, reached by an arrow.
 let page=0,between=null,touchStart,app,busy=false,failed=false;
@@ -171,10 +171,10 @@ async function launch(){
    if(!loaded){
      // Keep the lightweight still tour independent. Only fetch the engine and
      // model code once the visitor actually asks to walk.
-     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=501ab6e6','garages.js?v=70a37209','headquarters.js?v=7fd69fe4','academy.js?v=4800726b','approach.js?v=4a04d741','plaza.js?v=191ef9d8','stairs.js?v=9734d666','facades.js?v=2e43626e','pavilion.js?v=c8bab1dd']){
+     for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=501ab6e6','garages.js?v=3d95ecba','headquarters.js?v=7fd69fe4','academy.js?v=4800726b','approach.js?v=4a04d741','plaza.js?v=191ef9d8','stairs.js?v=9734d666','facades.js?v=2e43626e','pavilion.js?v=c8bab1dd']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=c3404d13');
+     app=await import('./campus.js?v=103f3910');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;

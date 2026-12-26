@@ -9,7 +9,7 @@ import {finisher,keepColours,realLamps,realGlass,asLight} from './light-finish.j
 import {environment} from './atmosphere.js?v=815fdef1';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=7f1dcb81';
-import {buildLandscape} from './landscape.js?v=b9bf04d2';
+import {buildLandscape} from './landscape.js?v=4ad0819f';
 import {buildApproach} from './approach.js?v=4a04d741';
 import {buildTrail} from './landscape-trail.js?v=6d654077';
 import {buildStrip} from './track-strip.js?v=814fc796';
@@ -17,7 +17,9 @@ import {buildCommons} from './commons.js?v=4e0abf35';
 import {buildPlaza} from './plaza.js?v=191ef9d8';
 import {buildStairs} from './stairs.js?v=9734d666';
 import {buildFacades} from './facades.js?v=2e43626e';
-import {buildGarages} from './garages.js?v=70a37209';
+import {buildGarages} from './garages.js?v=3d95ecba';
+import {stamp} from './rooms-plan.js?v=29b4b623';
+import {buildLecture} from './lecture.js?v=cafc94dc';
 import {buildHQ} from './headquarters.js?v=7fd69fe4';
 import {buildAcademy,subjects} from './academy.js?v=4800726b';
 import {buildPavilion,lightWater} from './pavilion.js?v=c8bab1dd';
@@ -62,6 +64,7 @@ const {hero,exhibits}=buildCommons(api);hangout(api);
 const plaza=buildPlaza(api);
 await step(.48,'Setting up the training bays…');
 const lifts=buildGarages(api);
+const lecture=buildLecture(api);
 const hq=buildHQ(api);
 // Levels 1-3 are the headquarters. Levels 4-6 are the classroom floors over halls B, C and D.
 const academy=buildAcademy(api);
@@ -127,6 +130,7 @@ function nearDoor(x,z){
  return lifts.find(l=>l.door.near(x,z))||null
 }
 function walkable(x,z){
+ if(!level){const hall=lecture.walkable(x,z);if(hall!==null){const y=lecture.surface(x,z);return hall&&(y===null||Math.abs(y-spawn.y+1.64)<.4||lecture.near(spawn.x,spawn.z)>14)}}
  if(level>3)return academy[level-3].walkable(x,z)||stairs.threshold(level-3,x,z);
  if(level){
    const outside=level===3?Math.abs(x)>23.04||z< -52.62||z> -32.07:Math.abs(x)>23.16||z< -52.26||z> -33.18;
@@ -159,6 +163,7 @@ function height(x,z){
  if(level>3)return academy[level-3].floor+1.64;
  if(level)return hq.floors[level]+1.64+(level===3?T.MathUtils.clamp((9-Math.hypot(x+5,z+40.5))*.72,0,.27):0);
  const deck=surfaceAt(x,z);if(deck!==null)return 1.64+deck;
+ const seat=lecture.near(x,z)<14?lecture.surface(x,z):null;if(seat!==null)return 1.64+seat;
  if(Math.abs(x)<=11.1&&z>=17.29&&z<=25.75)return 1.759;
  if(z>26.04&&z<31.04&&Math.abs(x)<8.44)return 1.64+T.MathUtils.clamp((8.54-Math.abs(x))*.54,0,.88);
  return 1.64+Math.min(0,Math.max(-.59,(Math.hypot(x,z)-7.68)*.466))}
@@ -192,7 +197,7 @@ function selectStation(index){
  const {bay}=inspection;
  inspection.index=index;
  const [title,x,y,z,heading,tilt]=inspectionStops[index];
- const a=Math.floor((bay.number-1)/8)*pi/2;
+ const a=Math.floor((bay.number-1)/4)*pi/2;
  spawn.set(bay.x+x*Math.cos(a)+(z-3.3)*Math.sin(a),y,bay.z-x*Math.sin(a)+(z-3.3)*Math.cos(a));
  yaw=heading-a;pitch=tilt;
  workLight.value=index===1?.56:2.45;
@@ -246,9 +251,24 @@ function go(x,z,angle=0,tilt=.04){
  enter('walk');spawn.set(x,height(x,z),z);yaw=angle;pitch=tilt
 }
 function toBay(n){
- const l=lifts[n-1],a=Math.floor((n-1)/8)*pi/2;
+ const l=lifts[n-1],a=Math.floor((n-1)/4)*pi/2;
  go(l.x+Math.sin(a)*2.1+Math.cos(a)*1.14,l.z+Math.cos(a)*2.1-Math.sin(a)*1.14,-a-.20,.055)
 }
+// The ground floor of a hall, in its own space: x -24..24, z -53..-33, the shop at x below 0.
+function roomAt(g,x,z){
+ const a=g*pi/2,u=x*Math.cos(a)-z*Math.sin(a),v=x*Math.sin(a)+z*Math.cos(a);
+ if(Math.abs(u)>23.9||v>-33.1||v<-52.8||u<0)return null;
+ if(v<-47.2)return ['Parts and service office','Office','Restroom','Restroom','Accessible restroom','Office'][[4.9,9.1,12.9,16.7,19.3,99].findIndex(e=>u<e)];
+ if(v<-44.9)return 'Corridor';
+ const first=g%2===0;
+ if(first?u<9:u>14.8)return 'Ground floor classroom';
+ return (first?u>19.6:u>11)?'Waiting room':'Reception'
+}
+// A spot in hall i, given in that hall's own space.
+function inHall(i,x,z,turn,tilt){const a=i*pi/2;go(x*Math.cos(a)+z*Math.sin(a),z*Math.cos(a)-x*Math.sin(a),turn-a,tilt)}
+const roomStops={shop:[0,-17.9,-42.3,pi/2,.09],lobby:[0,11.6,-34.7,.72,.3],waiting:[0,19.2,-42.6,2.4,.03],reception:[1,10.4,-43.2,-1.05,.08],lesson:[0,1.2,-34.6,.75,-.02],office2:[0,5.5,-48.0,.55,-.08],restroom:[0,12.2,-48.75,-.62,-.03]};
+function toRoom(key){inHall(...roomStops[key])}
+function toLecture(from='aisle'){const v={aisle:[0,11.35,0,-.03],floor:[-5.6,2.6,.95,.10],row:[-8.9,4.55,1.02,.02]}[from]||[0,11.35,0,-.03];go(...lecture.view(...v))}
 function front(){go(-9.5,-15.34,.395,.312)}
 function pool(){go(.45,14.3,-3.101,.025)}
 function stage(){go(0,28.5,0,-.063)}
@@ -323,6 +343,11 @@ function location(){
    if(lift)setAction(lift.up?'Ride up to the classrooms':'Ride down to the Commons',()=>rideElevator(lift.i,lift.up));else setAction('',null);
    return
  }
+ if(lecture.near(x,z)<27){
+   const inside=lecture.near(x,z)<12.9;
+   target=parked=null;$('walk').hidden=true;place('Champion University','Lecture hall');
+   setAction(inside?'Back to the Commons':'Go inside',inside?commons:()=>toLecture());return
+ }
  const road=approach.name(x,z);
  if(road){
    target=parked=null;$('walk').hidden=true;place('Champion University',road);
@@ -350,8 +375,8 @@ function location(){
  target=nearest;
  parked=null;
  if(seatAvailable(nearest)){
-   const l=nearest,a=Math.floor((l.number-1)/8)*pi/2;
-   parked={x:l.x-3.3*Math.sin(a),y:.006,z:l.z-3.3*Math.cos(a),angle:a,lift:l,variant:(l.number-1)%4,title:'Bay '+String(l.number).padStart(2,'0')};
+   const l=nearest,a=Math.floor((l.number-1)/4)*pi/2;
+   parked={x:l.x-3.3*Math.sin(a),y:.075,z:l.z-3.3*Math.cos(a),angle:a,lift:l,variant:(l.number-1)%4,title:'Bay '+String(l.number).padStart(2,'0')};
  }else if(!nearest){
    const item=exhibits.find(e=>Math.hypot(x-e.x,z-e.z)<(e.hero?6.45:5.9));
    if(item)parked={...item,angle:item.hero?hero.rotation.y:item.angle,y:item.hero?-.071:.219}
@@ -363,7 +388,7 @@ function location(){
    let n=nearest.number,up=!!nearest.up;
    place(garageNames[g],'Bay '+String(n).padStart(2,'0'));
    // A bay without a lift offers the way to the next one.
-   if(nearest.fitted===false)setAction('Bay '+String(n%32+1).padStart(2,'0'),()=>toBay(n%32+1));
+   if(nearest.fitted===false)setAction('Bay '+String(n%lifts.length+1).padStart(2,'0'),()=>toBay(n%lifts.length+1));
    else setAction((up?'Lower':'Raise')+' lift '+String(n).padStart(2,'0'),()=>{nearest.up=!nearest.up;changed=true});
  }else if(r<9.85){
    place('Champion University','The Commons');
@@ -377,9 +402,11 @@ function location(){
  }else if(z>=12.5&&z<=26.04&&Math.abs(x)<11){
    place('The Commons','Pool terrace');setAction('Take the stage',stage)
  }else if(axis>24.5&&axis<=54&&cross<24){
-   place('Garage '+ 'ABCD'[g],garageNames[g]);
-   if(g&&axis<31.2)setAction(subjects[g]+' · upstairs',()=>toClass(g));
-   else setAction('Visit a bay',()=>toBay([4,10,19,28][g]))
+   const room=roomAt(g,x,z);
+   place(room?'Garage '+'ABCD'[g]+' · '+garageNames[g]:'Garage '+ 'ABCD'[g],room||garageNames[g]);
+   if(room)setAction('Visit the shop',()=>toBay([2,7,12,13][g]));
+   else if(g&&axis<31.2)setAction(subjects[g]+' · upstairs',()=>toClass(g));
+   else setAction('Visit the shop',()=>toRoom('shop'))
  }else if(axis>54){
    place('Champion University','Champion Circuit');setAction('Ride a lap',drive)
  }else{
@@ -424,6 +451,7 @@ function project(){
  if(plaza.nearBy?.(camera.position))sunlight.dirty();
  again=nearProps(propSets,camera);
  if(renderer.shadowMap.enabled&&sunlight.follow(camera.position,mode==='aerial'?0:Math.atan2(-camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]),mode==='aerial',shades()))again=true;
+ lifts.show(camera.position);lecture.show(camera.position);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
 }
@@ -442,7 +470,7 @@ function drawMap(){
  c.strokeStyle='#0c1923';c.lineWidth=6.5;c.stroke();c.strokeStyle='#e2c8a0';c.setLineDash([2,2]);c.lineWidth=.6;c.stroke();c.setLineDash([]);
  for(let j=0;j<4;j++){
    c.save();c.rotate(-j*pi/2);c.fillStyle='#8c9aa3';c.fillRect(-26,-58,52,25);c.fillStyle='#b12633';
-   for(let i=0;i<8;i++)c.fillRect(i*6.5-25,-38,4.5,5);
+   for(let i=0;i<4;i++)c.fillRect(i*6.2-25,-38,4.5,5);c.fillStyle='#dfe4e7';c.fillRect(1,-38,23,5);
    c.fillStyle='#69808e';c.fillRect(-3,-33,6,18);c.restore()
  }
  // Arrival loop, ramp, bridge and the road out to the main entrance.
@@ -466,7 +494,7 @@ $('map').onclick=directory;
 for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
  ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
  ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Drag strip',toStrip],['','4x4 area',toTrail],['','Ride a lap',drive],
- ['','Pool terrace',pool],['','Stage',stage],['','Bay doors',()=>go(-21,-31.23,0,.148)],
+ ['','Pool terrace',pool],['','Stage',stage],['','Lecture hall',()=>toLecture()],['','Bay doors',()=>go(-21,-31.23,0,.148)],['','Reception',()=>toRoom('reception')],['','Waiting room',()=>toRoom('waiting')],['','Hanging engine',()=>toRoom('lobby')],['','Ground floor classroom',()=>toRoom('lesson')],['','Service office',()=>toRoom('office2')],['','Restrooms',()=>toRoom('restroom')],
  ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
  ['','Pit Lane Coffee',()=>go(-9.83,3.35,-Math.PI/2,-.08)],['','Billiards',()=>go(10.1,-3.44,Math.PI/2,-.205)],...garageNames.map((n,i)=>['ABCD'[i],n,()=>toGarage(i)])]){
@@ -528,8 +556,17 @@ function pace(now){
 }
 // Eyes open up indoors, the way they do when someone steps in out of the sun: as far as the measured light says.
 let eyes=0;const balance=[1,1,1];
+// The rooms of the halls and the lecture hall carry their own baked light (rooms.js), so the eyes there take a set
+// opening and lamps read white. ROOM_EYES is that opening.
+const ROOM_EYES=window.ROOM_EYES||1.1;
+function inRooms(){
+ if(mode==='aerial'||mode==='lap')return false;
+ const {x,z,y}=spawn;if(lecture.near(x,z)<12.6&&y<9)return true;
+ for(let i=0;i<4;i++){const a=i*pi/2,p=x*Math.cos(a)-z*Math.sin(a),q=x*Math.sin(a)+z*Math.cos(a);if(Math.abs(p)<24&&q<-33.2&&q>-53&&y<7.3)return true}
+ return false
+}
 function adapt(dt){
- const at=mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
+ const roomy=inRooms(),at=roomy||mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=roomy?ROOM_EYES:!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
  // They get used to the colour of the lamps as well, half way.
  const white=at?.white||[1,1,1];let turning=false;for(let i=0;i<3;i++){const gap=white[i]-balance[i];if(Math.abs(gap)>.002){balance[i]+=!eyes||reduced||!dt?gap:gap*Math.min(1,dt*2.6);turning=true}}if(turning)changed=true;
  if(!eyes||reduced||!dt)eyes=want;else if(Math.abs(want-eyes)>.004)eyes+=(want-eyes)*Math.min(1,dt*2.6);else eyes=want;
@@ -587,10 +624,15 @@ function frame(now){
 // Open the requested stop on the first GPU draw, including direct garage links.
 // Allow the local textures to arrive without blocking indefinitely on slow networks.
 await Promise.race([mapsReady,new Promise(resolve=>setTimeout(resolve,950))]);
+// The ground-floor rooms and the lecture hall. A visitor whose first stop is inside one waits for it.
+const roomOptions={version:stamp,anisotropy:compact?2:8,changed:()=>{changed=true}};
+const roomsReady=Promise.all([lifts.rooms(roomOptions),lecture.rooms(roomOptions)]).then(()=>{changed=true}).catch(e=>console.warn('Rooms did not load',e));
+export const rooms=roomsReady;
 if(requestLight)recoverGraphics();
 export const firstStop=$('entry').dataset?.view || 'commons';
 // A report link can ask for one exact place. entry.js passes it in data-see.
 if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
+if(/^(garage|cockpit|lobby|reception|waiting|lesson|office2|restroom|lecture)$/.test(firstStop)||$('entry').dataset?.see)await Promise.race([roomsReady,new Promise(r=>setTimeout(r,20000))]);
 // Every shader is built side by side before the first draw, so the first steps do not stutter. They are built for
 // the light target of the finishing steps, not for the screen.
 if(finish&&renderer.compileAsync){
@@ -655,7 +697,9 @@ export function openStop(key){
      if(seatAvailable(lifts[0]))go(-18.92,-34.05,-.298,.016);
      else go(2.9,3.8,-.652,-.11);
      location();sit();break;
-   case 'garage':go(-18.92,-34.05,-.298,.016);break;
+   case 'garage':toRoom('shop');break;
+   case 'lecture':toLecture();break;
+   case 'lobby':case 'reception':case 'waiting':case 'lesson':case 'office2':case 'restroom':toRoom(key);break;
    case 'track':drive();break;
    case 'cafe':go(-9.68,2.28,-1.882,-.075);break;
    case 'billiards':go(9.71,-4.89,1.988,-.16);break;
@@ -688,7 +732,7 @@ export function see(where){
 }
 
 // Direct destinations for location links and render checks.
-export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideElevator,
+export const guide={go,toRoom,toLecture,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideElevator,
  info(){changed=true;project();renderer.info.autoReset=false;renderer.info.reset();draw();renderer.info.autoReset=true;changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
  ride(at){drive();lap=at;lapPaused=true;changed=true},

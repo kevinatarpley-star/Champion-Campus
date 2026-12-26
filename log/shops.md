@@ -27,3 +27,17 @@
 
 ## 2026-12-26 03:02 · Joints in the fascias
 - The fascias and piers of the bays are clad in sheets, with joints.
+
+## 2026-12-25 · The ground floor and a lecture hall, from Kev's five pictures
+
+- Every hall is now a four-bay shop and nine rooms: reception, waiting, classroom, corridor, two offices, a parts and service office, three restrooms. 16 lifts in place of 32. Each is a flush pair of red runways and still raises and lowers. The first door of each hall stands open, the other three are shut and open on request.
+- A taken-apart four-cylinder engine hangs on wires in each lobby.
+- A round lecture hall stands between halls A and D, with a car on the stage. The two groves and two small gardens that stood there are gone.
+- Light is baked in Blender (render/interiors). rooms.js draws it with reflections taken inside each room.
+- logic.cjs now walks to every room of every hall and up the lecture hall aisle, and checks the doors' starting positions.
+- Not tried on a real phone or headset. No people in the rooms: nothing built here would pass for real.
+- The stairs view now looks into two furnished buildings, so its ceiling went from 450,000 to 480,000 triangles. The Commons, the heaviest view on foot, draws 630,000 of 700,000.
+
+## 2026-12-26 08:30 · The ground floor rooms and the lecture hall are merged in and published
+- Kev chose to publish the rebuild above on 2026-12-26. The halls are now the four-bay shops and rooms of that rebuild (garages.js, rooms.js, rooms/), not the 32 cleared bays. The flush red runway lifts stay: they are in the picture Kev calls the one he has been looking for. The rule above still holds for anything new.
+- To change a room, change render/interiors and bake again (render/README.md). Editing garages.js alone does not reach the rooms.

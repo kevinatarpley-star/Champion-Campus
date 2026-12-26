@@ -32,6 +32,16 @@ Every stop takes these from render/pano.py. They are the first things to improve
 - **Paint and steel** (`real_finish`): nothing is one flat colour. Tone and shine vary a little, and edges are rounded by 6 mm so they catch light.
 - **Colour**: a film-like curve (AgX, medium high contrast). A stop sets only its exposure.
 
+### The ground-floor rooms and the lecture hall
+
+They are built once, in render/interiors, and used twice: path-traced for the look-around pictures, and with their light baked in for the walk. `pip install --break-system-packages bpy` and `bash render/oidn/install.sh` first.
+
+1. `python3 render/interiors/textures.py mats/in` writes the surfaces. `python3 render/interiors/look.py hall:a out.jpg 800 450 10 -21.5,41.2,1.75 0,42.6,2.9 21` is a quick look at a model (Blender space: X right, Y away from the Commons, Z up).
+2. `LOW=1 python3 render/interiors/bake.py prep hall:a a` (also `hall:b b` and `lecture lecture`), then `prop a 64`, `arch a 20`, `probe a 24` and `pack a`. That takes about eight minutes a model on four cores and writes rooms/. `plan a b` writes rooms-plan.js, what a visitor walks around. Then `node render/stamp.cjs`.
+3. `node render/export.cjs`, then `python3 render/interiors/around.py garage` writes pano/garage.jpg and `python3 render/interiors/around.py garage still` cuts the still and the thumbnail from it. Allow ten to twenty minutes a picture.
+
+The sun keeps the compass bearing of SUN in atmosphere.js and sits lower indoors (24 degrees for the classroom floor, 20 for the training garage) so the windows throw long shadows. An outdoor stop leaves `sun_height` out, so it takes the walk's own sun, and sets exposure .4 (the Food truck stop). In the training garage the walk's own sun height never reaches the floor: the headquarters floors above overhang the rear windows, and only a sun below about 30 degrees slips under them. The sky repeats the blue and the cumulus of the walk. The classroom floor, the navy block and the ceiling are lifted for the offline light only, because the walk's colours are tuned for its simple lights. The painted glow behind the wall pendants is hidden and the lamp discs give the light. A new stop needs an entry in STOPS at the top of render/pano.py.
+
 The settings one stop can take are listed above `STOPS` in render/pano.py. Good to know:
 
 - A room needs a low sun (`sun_height` 16 to 24) or its own lamps (`pendant`, `strips`), and an exposure of about 2. Outdoors the exposure is about .55, and .85 for a front in the shade.

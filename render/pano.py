@@ -7,6 +7,8 @@
 #   python3 render/pano.py 4096 9 commons              (width, samples, stop, then optional: right, the second eye of a headset)
 #   python3 render/pano.py still commons               (views/ and thumbs/ from pano/, the first look of the viewer)
 #   python3 render/pano.py pair commons                (do the two eyes in pano/ belong together?)
+#   python3 render/pano.py 4096 14 garage              (also lobby reception waiting lesson office2 restroom lecture:
+#                                                       path-traced from their own models by render/interiors/around.py)
 #
 # A run writes render/<stop>-pano.jpg for the page and render/<stop>-pano.exr, the same picture before the
 # tone curve. render/README.md has the steps, the settings and the sources of everything scanned.
@@ -149,7 +151,16 @@ STOPS={
  'electronics':dict(eye=(15.7281,1.64,-7.8985),ahead=(17.5720,1.64,-17.7270),like=COURT),
  'toolwall':dict(eye=(-17.4514,1.64,-17.4514),ahead=(-24.5225,1.64,-24.5225),like=COURT,exposure=1.15),
  'stairs':dict(eye=(-14.5,1.64,24.5),ahead=(-21.9571,1.64,31.1628),like=COURT),
- 'garage':dict(eye=(-18.92,1.64,-34.05),ahead=(-21.8561,1.64,-43.6093),like=SHOP,sun_height=20,exposure=2.05,lamp=30.),
+ # The ground-floor rooms and the lecture hall are path-traced from their own full models.
+ # render/interiors/around.py makes these pictures. This script hands them over.
+ 'garage':dict(eye=(-17.9000,1.64,-42.3000),ahead=(-7.9000,1.64,-42.3000),rooms=1),
+ 'lobby':dict(eye=(11.6000,1.64,-34.7000),ahead=(18.1938,1.64,-42.2181),rooms=1),
+ 'reception':dict(eye=(-43.2000,1.64,-10.4000),ahead=(-48.1757,1.64,-1.7258),rooms=1),
+ 'waiting':dict(eye=(19.2000,1.64,-42.6000),ahead=(25.9546,1.64,-35.2261),rooms=1),
+ 'lesson':dict(eye=(1.2000,1.64,-34.6000),ahead=(8.0164,1.64,-41.9169),rooms=1),
+ 'office2':dict(eye=(5.5000,1.64,-48.0000),ahead=(10.7269,1.64,-56.5252),rooms=1),
+ 'restroom':dict(eye=(12.2000,1.64,-48.7500),ahead=(6.3896,1.64,-56.8888),rooms=1),
+ 'lecture':dict(eye=(48.7417,3.11,-59.3257),ahead=(48.0882,3.11,-49.3471),rooms=1),
  'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
  'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85,lounge=(3.4,.09,.24)),
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT,exposure=1.05),
@@ -159,6 +170,9 @@ STOPS={
  'circuit':dict(eye=(-31,1.08,95.07),ahead=(-21,1.08,95.07),like=GROUNDS),
 }
 stop=dict(STOPS[name]);stop={**stop.pop('like',{}),**stop}
+if stop.get('rooms'):
+ import subprocess
+ sys.exit(subprocess.call([sys.executable,base+'/render/interiors/around.py',name,str(W),str(spp)]))
 # To try a setting: WITHOUT=plaza,lamp leaves settings out, to compare. PIECE=left,right,bottom,top (shares of
 # the picture, 0 to 1, top is 1) renders only that piece at full size and saves render/<stop>-pano-piece.jpg.
 for k in os.getenv('WITHOUT','').split(','):stop.pop(k,None)
