@@ -93,7 +93,7 @@ export async function lookAround(canvas,url,{yaw=0,pitch=0,drift=0,lost,drawn}={
      if(coming.k===1){
        gl.deleteTexture(texture);texture=coming.texture;gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,texture);
        gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,blank);gl.uniform1f(uInto,0);
-       yaw=coming.yaw;pitch=coming.pitch;const {done}=coming;coming=null;done()
+       yaw=coming.yaw;pitch=coming.pitch;aim=null;const {done}=coming;coming=null;done()
      }
    }
    draw();
