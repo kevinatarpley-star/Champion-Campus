@@ -1,10 +1,13 @@
 import * as T from './three.module.js';
 export function studio(renderer) {
  const scene=new T.Scene(), solids=[], cache=new Map(), textures=new Map(), materials=new Map(), unit=new T.BoxGeometry();
+ // Every corner of a box says so (aPiece 1), the side of a cylinder says 2, its ends say how wide they are (below zero).
+ // light.js rounds the edges by that: nothing real has an edge like a razor.
+ const marks=(geo,f)=>{const n=geo.attributes.position.count,a=new Float32Array(n);for(let i=0;i<n;i++)a[i]=f(i);geo.setAttribute('aPiece',new T.BufferAttribute(a,1));return geo};marks(unit,()=>1);
  const mat=(color,roughness=.65,metalness=.06)=>{
    if(color?.isMaterial)return color;
    const key=[color,roughness,metalness].join(':');
-   if(!materials.has(key)) materials.set(key,new T.MeshStandardMaterial({color,roughness,metalness}));
+   if(!materials.has(key)){const m=new T.MeshStandardMaterial({color,roughness,metalness});m.defines.PIECE='';materials.set(key,m)}
    return materials.get(key)
  };
  function mesh(parent,geo,material,x,y,z,rot=0){
@@ -13,7 +16,7 @@ export function studio(renderer) {
  function box(p,x,y,z,w,h,d,m,r=0){let o=mesh(p,unit,m,x,y,z,r);o.scale.set(w,h,d);return o}
  function cyl(p,x,y,z,rt,rb,h,m,n=20){
    let radius=Math.max(rt,rb),key='c'+[rt/radius,rb/radius,n].join('_');
-   if(!cache.has(key))cache.set(key,new T.CylinderGeometry(rt/radius,rb/radius,1,n));
+   if(!cache.has(key)){const geo=new T.CylinderGeometry(rt/radius,rb/radius,1,n),up=geo.attributes.normal;cache.set(key,marks(geo,i=>up.getY(i)>.999?-rt/radius:up.getY(i)<-.999?-rb/radius:2))}
    let o=mesh(p,cache.get(key),m,x,y,z);o.scale.set(radius,h,radius);return o
  }
  function block(parent,x,z,w,d){
@@ -27,8 +30,8 @@ export function studio(renderer) {
    let t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t
  }
  const plane=new T.PlaneGeometry(1,1);
- // Short words (bay numbers, letters) share one sheet: one picture and one paint for all of them.
- const lettering=map=>new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false,side:T.FrontSide}),shapes=new Map();let sheet=null;
+ // Signs share a few sheets: one picture and one paint for some twenty of them.
+ const lettering=map=>new T.MeshBasicMaterial({map,transparent:true,depthWrite:false,toneMapped:false,side:T.FrontSide}),shapes=new Map(),rows=[];let sheet=null;
  function label(parent,text,x,y,z,w,h,r=0,opt={}){
    const key=JSON.stringify([text,w/h,opt]);if(!textures.has(key)){
     let ratio=w/h,W=Math.min(2048,Math.max(128,Math.ceil(ratio*112))),H=Math.max(32,Math.round(W/ratio));
@@ -37,22 +40,19 @@ export function studio(renderer) {
       c.font=opt.font||'bold '+Math.round(h*.88)+'px Arial, sans-serif';c.fillStyle=opt.color||'#ffffff';c.textAlign='center';c.textBaseline='middle';
       c.fillText(text,w/2,h*.535,w*.98);
     };
-    if(W<=240&&H<=128&&!opt.background){
-      if(!sheet||sheet.n===56){const map=texture(2048,1024,()=>{});sheet={map,n:0,m:lettering(map)}}
-      const X=sheet.n%8*256+8,Y=Math.floor(sheet.n/8)*144+8,c=sheet.map.image.getContext('2d'),g=plane.clone(),uv=g.attributes.uv;sheet.n++;
-      c.save();c.translate(X,Y);write(c,W,H);c.restore();sheet.map.needsUpdate=true;
+    if(H<=112&&!opt.background){
+      // Rows of 128 dots on sheets of 2048 by 1024; a sign goes into the first row with room for it.
+      W=Math.min(W,2032);let row=rows.find(r=>r.x+W+16<=2048);
+      if(!row){if(!sheet||sheet.n===8){const map=texture(2048,1024,()=>{});sheet={map,n:0,m:lettering(map)}}row={sheet,y:sheet.n++*128+8,x:8};rows.push(row)}
+      const {map,m}=row.sheet,X=row.x,Y=row.y,c=map.image.getContext('2d'),g=plane.clone(),uv=g.attributes.uv;row.x+=W+16;
+      c.save();c.translate(X,Y);write(c,W,H);c.restore();map.needsUpdate=true;
       for(let i=0;i<uv.count;i++)uv.setXY(i,(X+uv.getX(i)*W)/2048,1-(Y+(1-uv.getY(i))*H)/1024);
-      textures.set(key,sheet.m);shapes.set(key,g)
+      textures.set(key,m);shapes.set(key,g)
     }else textures.set(key,lettering(texture(W,H,write)));
    }
    let o=mesh(parent,shapes.get(key)||plane,textures.get(key),x,y,z,r);o.scale.set(w,h,1);o.renderOrder=3;return o
  }
  const radial=texture(128,128,c=>{let g=c.createRadialGradient(64,64,0,64,64,64);for(let [r,a] of [[0,1],[.25,.83],[.48,.49],[.72,.19],[1,0]])g.addColorStop(r,'rgba(255,255,255,'+a+')');c.fillStyle=g;c.fillRect(0,0,128,128)});
- function glow(parent,x,y,z,w,h,color=0xffcd91,opacity=.25){
-   const key='g'+color+':'+opacity;
-   if(!textures.has(key))textures.set(key,new T.SpriteMaterial({map:radial,color,transparent:true,opacity,depthWrite:false,blending:T.AdditiveBlending}));
-   let o=new T.Sprite(textures.get(key));o.position.set(x,y,z);o.scale.set(w,h,1);parent.add(o);return o
- }
  // A car has a broad, flat underbody and four separate tire contact patches.
  // Keep the penumbra on the deck even on devices without real-time shadows.
  const footprint=texture(192,320,(c,w,h)=>{
@@ -136,7 +136,7 @@ export function studio(renderer) {
    plateMaterial||=new T.MeshBasicMaterial({map:stamp(texture(639,700,()=>{}),319.5,350,700),transparent:true,depthWrite:false,toneMapped:false});
    const o=mesh(parent,plane,plateMaterial,x,y,z,r);o.scale.set(h*639/700,h,1);o.renderOrder=3;return o
  }
- const out={T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch,prop,placed,wood:[],stamp,plate,picture,crestReady};
+ const out={T,scene,mat,mesh,box,cyl,block,texture,label,shadow,solids,batch,prop,placed,wood:[],share:{},stamp,plate,picture,crestReady};
  return out
 }
 

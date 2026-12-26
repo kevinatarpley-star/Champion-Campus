@@ -90,3 +90,7 @@
 - render/capture.cjs: PHONE=1 shows what Kev sees. LANES.md: judge there first, and once from two steps away.
 - Cost: commons 466,293 (700,000), campus 727,734, entrance 697,670, garage 203,532, stairs 319,859, advisor 302,405; textures after all stops 257 (260).
 - ASK the live session or the next director: the next lane that adds a picture will meet the texture ceiling.
+
+## 2026-12-26 02:19 · Signs share a few sheets
+- Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
+- studio.js: every sign without a background goes on shared sheets (some twenty to a sheet), which frees about 70 picture slots of the 260. glow() is gone: no painted light. mat() marks its materials with PIECE and box() and cyl() their corners, for the rounded edges in light.js. share holds pictures two modules need.
