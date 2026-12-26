@@ -31,3 +31,7 @@
 
 ## 2026-12-25 22:17 · The made-up helicopter is deleted
 - Kev's rule. Nothing imports helicopter.js any more (the roof is in log/rooms.md).
+
+## 2026-12-26 02:27 · The sofa is saddle brown
+- Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
+- Black leather was a black hole in the shade. Same sofa, same folds, dyed brown (exhibits/props/tools/leather.py).
