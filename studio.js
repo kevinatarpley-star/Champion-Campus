@@ -115,12 +115,19 @@ export function studio(renderer) {
    const put=i=>{if(!i)return;const w=h*i.width/i.height;map.image.getContext('2d').drawImage(i,x-w/2,y-h/2,w,h);map.needsUpdate=true;out.redraw?.()};
    if(globalThis.crestImage)put(globalThis.crestImage);else crestReady.then(put);return map
  }
+ // A picture out of mats/ on a texture. The drawing stands in until it has loaded. An offline export hands
+ // the pictures over as campusPictures.
+ function picture(file,w,h,draw){
+   const map=texture(w,h,draw),put=i=>{if(!i)return;map.image.getContext('2d').drawImage(i,0,0,w,h);map.needsUpdate=true;out.redraw?.()};
+   if(globalThis.campusPictures?.[file])put(globalThis.campusPictures[file]);else if(typeof Image!=='undefined'){const i=new Image();i.onload=()=>put(i);i.src='./mats/'+file}
+   return map
+ }
  let plateMaterial;
  function plate(parent,x,y,z,h,r=0){
    plateMaterial||=new T.MeshBasicMaterial({map:stamp(texture(639,700,()=>{}),319.5,350,700),transparent:true,depthWrite:false,toneMapped:false});
    const o=mesh(parent,plane,plateMaterial,x,y,z,r);o.scale.set(h*639/700,h,1);o.renderOrder=3;return o
  }
- const out={T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch,prop,placed,planted:[],stamp,plate,crestReady};
+ const out={T,scene,mat,mesh,box,cyl,block,texture,label,shadow,glow,solids,batch,prop,placed,planted:[],stamp,plate,picture,crestReady};
  return out
 }
 

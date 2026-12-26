@@ -410,6 +410,7 @@ function project(){
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
  trail.root.visible=trail.shown(camera.position);
+ if(plaza.nearBy?.(camera.position))renderer.shadowMap.needsUpdate=true;
  nearProps(propSets,camera);
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);

@@ -57,3 +57,7 @@
 ## 2026-12-25 19:27 · Trees in three weights, lit as round crowns
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - studio.js: a tree far away uses every ninth leaf, grown to keep the crown full. Leaves are lit as part of a round crown and sit darker the deeper they hang in it, so a crown reads as a cloud of leaves and not as a pile of cards. A new zone `outer` holds trees beyond the reach of the sun's shadow map. Under a roof only the trees near by are drawn.
+
+## 2026-12-25 21:10 · Pictures from mats/ on a texture, and fine parts only near by
+- studio.js: api.picture(file,w,h,draw) puts a picture out of mats/ on a texture; the drawing stands in until it has loaded. render/export.cjs hands such pictures to the offline renders (campusPictures, add the file name there).
+- campus.js: a module may return nearBy(position) to show its fine parts to a visitor near by and hide them from the air and from the entrance. plaza.js does.
