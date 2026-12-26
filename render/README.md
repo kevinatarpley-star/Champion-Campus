@@ -11,6 +11,7 @@ Two kinds of picture show the campus on the page before the walk opens. Both com
 2. `node render/export.cjs` writes the campus as it stands to render/exported, and the places of the furniture, plants and trees to render/exported/props.json.
 3. Try the stop small first: `python3 render/pano.py 1536 5 commons` (about a minute). Look at it all the way round.
 4. `python3 render/pano.py 4096 9 commons` makes the real one, render/commons-pano.jpg. On two processor cores a courtyard stop takes about 8 minutes, a stop on the grounds 6, a room 7. Keep one run under 12 minutes.
+   Where small signs or a dim room came out soft, render that piece again with many samples and lay it in: `PIECE=.36,.67,.47,.585 python3 render/pano.py 4096 40 commons`, then the same `PIECE` with `python3 render/pano.py lay commons`.
 5. Copy it to pano/<stop>.jpg. A new stop also needs a line in around.js: the picture, the first heading to the right and the first tilt up in radians from the stop's own heading, and the first heading on a tall phone.
 6. `python3 render/pano.py still <stop>` cuts views/<stop>.jpg and thumbs/<stop>.jpg from it.
 7. Open the stop with `node render/look.cjs` at 1240 x 804 and at 390 x 844 with touch.
@@ -28,7 +29,9 @@ Every stop takes these from render/pano.py. They are the first things to improve
 - **Stone and asphalt** (`real_paving`, `real_ground`): chips of 6 to 14 mm and the stains of a concrete scan in the courtyard, scanned asphalt with fine cracks under the painted lines of the roads.
 - **Pool** (`real_pool`): a tiled basin 1.35 m deep. What lies flat under the water in the walk is cut away. The water bends the view and takes some red out, and the net of light that ripples throw lies on the tiles.
 - **Windows** (`real_windows`): by day an office window is dark glass with the sky in it.
-- **Walnut** (`walnut`): every piece of walnut carries drawn-out grain at its true size, in sheets .8 m wide.
+- **Halls** (`real_halls`): a courtyard stop shows the real ground floor behind the doors and the glass, built by render/interiors with its furniture and its lamps. `halls` says how much stronger its lamps and its light lines are than in the pictures taken inside, because here the eye is used to the sun. Far halls keep only their strong lamps. This adds about 40 s of building and no noise worth naming.
+- **Cast stone, mulch and board-marked concrete** (`real_stone`): the walk makes these in shaders, which do not come out of the export, so they are made again here and found by name: Cast stone, Counter stone, Mulch, Lecture hall concrete.
+- **Wood** (`real_wood`): the same for Cedar, Oak, Walnut and Deck, with the scan of the walk (mats/wood.webp) and the grain along each piece. `walnut` still covers the older drawn walnut.
 - **Paint and steel** (`real_finish`): nothing is one flat colour. Tone and shine vary a little, and edges are rounded by 6 mm so they catch light.
 - **Colour**: a film-like curve (AgX, medium high contrast). A stop sets only its exposure.
 
@@ -45,7 +48,7 @@ The sun keeps the compass bearing of SUN in atmosphere.js and sits lower indoors
 The settings one stop can take are listed above `STOPS` in render/pano.py. Good to know:
 
 - A room needs a low sun (`sun_height` 16 to 24) or its own lamps (`pendant`, `strips`), and an exposure of about 2. Outdoors the exposure is about .55, and .85 for a front in the shade.
-- The bays of the halls are lit by their own dome pendants (`lamp`).
+- The halls bring their own lamps (`halls`). The dome pendants of the old bays are gone, so no stop needs `lamp` any more.
 - Light passes at most 14 see-through layers. Things hidden under a see-through surface use them up and the picture goes black there: cut them away instead.
 - Do not raise the glow of the light lines by day. At 1.5 they read as warm lines, at 4 as a game.
 

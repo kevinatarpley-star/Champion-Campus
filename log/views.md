@@ -465,3 +465,14 @@
 ## 2026-12-25 22:41 · Six more photo-real stops: DVI Training, Tools, the bays with the new halls, stairs, coffee bar, billiards
 - Done live with Kev. Look-around pictures made the new way so far: 20 campus entrance bridge strip trail headquarters advisor dvi owner tools pool office commons stairs garage gallery detail cafe billiards track.
 - HOLD UNTIL 00:45 ON 12-26: the live session is still making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-26 04:45 · Headquarters made again: the new ground floor stands in the picture
+- Every courtyard picture still showed the eight open bays of the old halls. This is the first with what stands there now: four shop doors, the classroom behind glass, reception, the lecture hall beyond. Same place, heading and exposure as before.
+- It could not have been made with the script as it was: it asked for mats/painted-block.jpg, which the merge took away. Fixed (mats/in/block.jpg).
+- render/pano.py, for every courtyard stop: `real_halls` builds the ground floor of all four halls from render/interiors with its lamps (`halls`). `real_stone` and `real_wood` make cast stone, mulch, board-marked concrete, cedar, oak, walnut and deck, which the walk mixes in shaders and the export leaves flat. `lay` puts a piece made with many samples into a finished picture. The old dome lamps (`lamp`, `lines`) are out.
+- pano/headquarters.jpg: 4096 wide, 9 samples, 699 s, 13 minutes in all, over the 12 allowed: take 8 next time. The hall front again with 40 samples (128 s) and laid in, so the small signs can be read.
+- Checked: first view, glass half, bays, left, right, behind, up, down and the join behind the visitor; the viewer in Chromium at 1240 x 804 and 390 x 844 with touch: opens, drags, takes the keys, goes on to the next stop and comes back.
+- Still gives it away: the glass at reception is dark by day, the RECEPTION sign hangs in front of the lettering inside, the blossom crowns are coarse up close, the LED ring round the planter is very white.
+- ASK DIRECTOR: LANES.md says no car stands anywhere, yet garages.js puts one in the first bay of each hall and lecture.js one on the stage. The picture shows what the walk shows (the nose of a red car in bay 01). Which of the two holds?
+- Not checked: a real phone or a headset. The add_repo tool was not offered: the repository was already attached and cloned.
+- Next, one a run, all still with the old halls: The Commons, Pool terrace, Stairs, Courtyard garden, The lounge, Pit Lane Coffee, Billiards. Then Campus overview (only the lecture hall is missing, small). Then the stops with no look-around picture: Food truck, Racing simulators, Electronics wall, Tool wall, Helipad. The lounge floor is lighter in the walk since 01:01 (0x59636a), so try `lounge` near 1.2 where it is close.
