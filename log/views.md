@@ -504,3 +504,12 @@
 - Done live with Kev ("Does this look real to you?").
 - advisor commons dvi office owner tools : 4096 wide, 9 samples, 10 to 12 minutes each. - render/pano.py: the upstairs stops take `halls` too, so the shops across the court are furnished and lit in the windows. The classrooms take `kelvin` 4600: under their own lamps they were yellow, now a white table is white. Service Advisor Training 1.95 and DVI Training 2.0 stops of exposure, a little less than before. - Looked at all of them the whole way round.
 - HOLD UNTIL 15:30 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-26 14:23 · The last pictures of the round: bridge entrance headquarters strip track trail 
+- Done live with Kev ("Does this look real to you?").
+- bridge entrance headquarters strip track trail : 4096 wide, 9 to 10 samples, 4 to 11 minutes each. With them every one of the 32 tour stops has a look-around picture of the campus as it stands now, made with one script. office2 and restroom have no window and stayed as they were.
+- Looked at all of them the whole way round.
+- HOLD LIFTED. The live session has landed its pictures. The hourly run goes on with the list below, whatever the HOLD lines above say.
+- Memory: one picture needs 5 GB at the end, when the grain is taken out. On a machine with 8 GB run nothing else beside it, no browser and no tests, or it is killed without a word (the log stops, no SAVED line).
+- Next, one a run: 1. Standing places between the stops, so the photo-real walk has no long jumps (LANES.md names them): halfway down the boulevard, the finish line of the drag strip, the far corner of the circuit, the rock climb, a stair landing. 2. What still gives the pictures away: petals and leaves right in front of the eye are flat cards, the lawns are one sheet of green from above, the wind sock and the lift doors are plain, and the bare cut in the hill on both sides of the road, behind the visitor at the main entrance, is smooth like a carpet (it needs rock, roots and grass). 3. A second eye for a headset, first for commons, garage and reception: no stop has one now, because every main picture is new.
+- ASK DIRECTOR (the cars): Kev was asked at 05:18 and again at 10:08 on 2026-12-26 whether the five made-up cars go. When he says yes, garage, lecture and reception are made again.
