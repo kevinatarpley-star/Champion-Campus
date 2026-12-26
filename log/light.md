@@ -26,3 +26,7 @@
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - reflections.js: every surface took its soft light from blue sky above and green grass below, indoors too. That made the navy block royal blue, the ceilings olive and the gray carpet blue. `indoors(fragment,lamps)` turns that light neutral and a little warm inside the four halls (all floors), and under canopies in the Commons it comes up off pale paving.
 - The second office floor of Headquarters now gets the warm lamp light the other floors had.
+
+## 2026-12-25 22:55 · The dome no longer shows as dots on wood and satin paint
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- reflections.js: the small picture of the dome was mirrored almost sharp on benches, counters and the lounge floor, so its lamps and letters came out as rows of dots. The rougher the surface, the softer it is now.

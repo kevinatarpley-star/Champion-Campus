@@ -97,7 +97,8 @@ export function reflections({T,scene}, onUpdate, workLight={value:0}) {
         float surface = 1.0-smoothstep(.13,.76,roughnessFactor);
         float bias = clamp((roughnessFactor-.15)*5.0,0.,3.);
         vec3 localEnv=texture2D(cuHall,equirectUv(vec3(-garageR.z,garageR.y,garageR.x)),bias).rgb;
-        vec3 domeEnv=texture2D(cuSalon,equirectUv(vec3(-R.z,R.y,R.x)),bias).rgb;
+        // The picture of the dome is small: on wood and satin paint its lamps and letters must melt, not show as dots.
+        vec3 domeEnv=texture2D(cuSalon,equirectUv(vec3(-R.z,R.y,R.x)),clamp((roughnessFactor-.05)*13.0,1.0,5.5)).rgb;
         vec3 env=mix(domeEnv*(.26+.74*atrium),localEnv,roof);
         vec3 spec=mix(vec3(.046),diffuseColor.rgb,metalnessFactor);
         spec=mix(spec,vec3(1.),edge);
