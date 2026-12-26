@@ -4,6 +4,7 @@ Kev (Kevin Tarpley, owner of Champion Tire & Automotive in Durham NC, builder of
 
 ## What Kev has said, in his words (newest first)
 
+- "Better but still looks like a20 year old video game shading and lighting it needs to be better", then "Does this look real to you?" with three pictures from his iPhone: the food truck, the bench and the block wall, each from two steps away. (2026-12-25. Two lessons. He looks on an iPhone, so judge at iPhone size: PHONE=1 in render/capture.cjs. And he walks up to things, so a surface has to hold at arm's length.)
 - "Make sure to use the correct logo when needed ... there should be questions about us living in a simulation bc of how real the campus feels. We also have space for a 4x4 area and a drag strip." (2026-12-25, sent with his real logo file. The logo is in brand/; see rule 13. The bar is a place people pay to enter: anything that looks like a game or a model is not finished.)
 - "Any tool or car cart must be 100% accurate. If not remove it. The couches and pool looked fake. The entire thing looks like a cartoon. I want it to look real." (2026-12-25, after looking round the campus. This is the standing rule for every lane. A tool, a car part or a piece of shop equipment is built from its real, published dimensions and shape, with the source named in the log, or it is not there at all. An empty bench is better than a wrong tool.)
 - "I'd like a link after each pass so I can see the changes. Putting pictures in the chat is useless." (2026-12-24. So every landing names the place where it shows, the report gives a link to that place, and nobody sends pictures. See rules 6 and 11.)
@@ -61,7 +62,7 @@ The film is at sunset and blue hour. Kev's standing direction for the campus is 
 2. **Your files only.** lanes.json lists them. A new file goes in the repository root and starts with one of your lane's names (for example `plaza-pitstop.js`), and your own module imports it. If you need a change in a file you do not own, write a line starting `ASK DIRECTOR:` in your log and build what you can without it.
 3. **Never type a version number.** Write `import {x} from './name.js'`. The landing tool stamps every `?v=`.
 4. **One real improvement per run, about 40 minutes.** Small and finished beats big and broken.
-5. **Look before you land.** Serve the folder (`python3 -m http.server 8732 --bind 127.0.0.1`) and take pictures: `PLAYWRIGHT=/opt/npm-tools/node_modules/playwright CHROME=/usr/bin/google-chrome Q='?graphics=full' CLEAN=1 node render/capture.cjs http://127.0.0.1:8732 <outDir> 1240 804 1 name=stop` (or `name=go:x,z,yaw,pitch`, or `name=aerial:turn,tilt,zoom`). Open the pictures. Judge them against the look above. If the change looks worse, more fake or less natural, do not land it.
+5. **Look before you land.** Serve the folder (`python3 -m http.server 8732 --bind 127.0.0.1`) and take pictures: `PLAYWRIGHT=/opt/npm-tools/node_modules/playwright CHROME=/usr/bin/google-chrome Q='?graphics=full' CLEAN=1 node render/capture.cjs http://127.0.0.1:8732 <outDir> 1240 804 1 name=stop` (or `name=go:x,z,yaw,pitch`, or `name=aerial:turn,tilt,zoom`). PHONE=1 in front takes them the way Kev's iPhone shows them: do that first, and once from two steps away. Open the pictures. Judge them against the look above. If the change looks worse, more fake or less natural, do not land it.
 6. **Land with the tool.** `node render/land.cjs <lane> "<one line saying what changed>" <where>`. `<where>` is the place Kev should stand to see your change, in the words you gave render/capture.cjs after `name=`: a tour stop (`foodtruck`), `go:x,z,yaw,pitch`, `aerial:turn,tilt,zoom`, or `tour:<stop>` for a look-around picture. Kev sees each change through a link made from it, so give the spot of your best check picture. `node render/see.cjs <where>` shows the link. The tool commits, checks you stayed in your lane, replays your work on top of the other lanes, stamps, runs `node render/logic.cjs` and a real-browser smoke test, and publishes. Never run `git push`, `git pull` or `git merge` yourself. Never force-push. If it prints NOT LANDED, nothing was published: fix what it names and run it again.
 7. **Keep phones working.** The smoke test prints what one frame costs at six stops and fails over the ceilings in lanes.json. The ceilings are shared by all ten lanes. Spend little: identical pieces drawn with the same geometry and material are instanced for nothing by `api.batch()`, so repeat pieces instead of making each one unique, and put fine detail in a texture, not in triangles. Canvas textures stay at 1024 pixels or less. A new picture file stays under 400 KB unless it is a look-around picture.
 8. **Motion.** `api.animate?.push((seconds,dt,eye)=>moved)` runs every frame. Return false when nothing moved so the page can rest. Anything that moves lives under a group with `userData.dynamic=true`. Shadows do not follow motion, so keep it small. `api.animate` is missing in offline exports: keep the `?.`.
@@ -152,12 +153,12 @@ Kev: "Any tool or car cart must be 100% accurate. If not remove it. The couches 
 
 ### Light and materials (`light`, minute 43)
 
-"Why does this look so fucking fake." Light is most of the answer.
+The walk has measured light now. light.js puts it on every surface: bounced light at 230,000 points (mats/bounce.webp), one sun with two shadow pictures that travel with the visitor, and reflections from fourteen places (mats/mirrors.webp). light-finish.js darkens corners, lets lamps glow and holds the film curve. The tools are render/bake-light.py, bake-mirrors.py, bake-pack.py, bake-surfaces.py and bake-lawn.py; each says how to run it.
 
-1. Re-render the two reflection pictures (mats/hall-probe.jpg and mats/salon-probe.jpg) from the current model under the spring sky, so floors stop reflecting the old strip lights and the old dusk.
-2. Soft contact shadows where furniture, lifts and planters meet the floor.
-3. Window light and lamp pools baked onto floors and walls for the walk.
-4. Wear in the materials: edges, scuffs, dust in corners.
+1. **Measure again when something big moves.** A wall, a roof, a bench row or a tree that was not there when the light was measured is lit as if the old thing still stood. `node render/export.cjs`, then `ONLY=hall python3 render/bake-light.py ...` for the four halls (ten minutes) or all of it (half an hour).
+2. Never paint light: no drawn shadows, glows or light pools. They were taken out.
+3. More places for reflections where a visitor stands close to steel or glass: the coffee bar, the second and third offices, the track's grandstand.
+4. Surfaces that do not hold at arm's length yet: wood, leather, the kerbs, the drag strip's concrete. Make them the way block-paint, stone-face and terrazzo were made.
 
 ### Classrooms and headquarters rooms (`rooms`, minute 49)
 

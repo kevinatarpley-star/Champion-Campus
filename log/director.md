@@ -82,3 +82,11 @@
 - Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
 - Fault: after a jump to a stop (map, link, headset arrow) the trees, bushes and tables near by could stay invisible until the visitor moved. three.js skips the upload of moved copies in a frame that follows a shadow pass. nearProps now says when copies changed places and campus.js draws once more.
 - Seen at the gallery stop after headquarters: planter and tables were empty. They are there now.
+
+## 2026-12-25 01:06 · The walk is lit by measured light, on phones too
+- Done live with Kev ("still looks like a20 year old video game shading and lighting it needs to be better", "Does this look real to you?").
+- His iPhone got a stripped version: no shadows, no reflections, a third of the sharpness. That is over. campus.js gives phones the same light; pace() times real frames and first lowers the sharpness, and only a device that still cannot keep up gets the lean renderer.
+- campus.js: eyes follow the measured light where the visitor stands (brighter pictures in dark rooms) and half its colour. studio.js: leaves are lit leaf by leaf and give no white sheen; every piece throws its shadow through its own list, nearest first.
+- render/capture.cjs: PHONE=1 shows what Kev sees. LANES.md: judge there first, and once from two steps away.
+- Cost: commons 466,293 (700,000), campus 727,734, entrance 697,670, garage 203,532, stairs 319,859, advisor 302,405; textures after all stops 257 (260).
+- ASK the live session or the next director: the next lane that adds a picture will meet the texture ceiling.

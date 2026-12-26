@@ -1,5 +1,4 @@
 import * as T from './three.module.js';
-import {indoors} from './reflections.js?v=a873ac0e';
 export function studio(renderer) {
  const scene=new T.Scene(), solids=[], cache=new Map(), textures=new Map(), materials=new Map(), unit=new T.BoxGeometry();
  const mat=(color,roughness=.65,metalness=.06)=>{
@@ -72,7 +71,7 @@ export function studio(renderer) {
  function shadow(parent,x,z,w,d,opacity=.55,y=.016){
    const vehicle=d>=6.2&&d<7&&w<4;
    const key=(vehicle?'car':'s')+opacity;
-   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x040608,map:vehicle?footprint:radial,opacity:vehicle?Math.min(.98,opacity+.18):opacity,transparent:true,depthWrite:false}));
+   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x040608,map:vehicle?footprint:radial,opacity:.4*(vehicle?Math.min(.98,opacity+.18):opacity),transparent:true,depthWrite:false}));
    const o=mesh(parent,plane,textures.get(key),x,y,z);o.rotation.x=-Math.PI/2;o.scale.set(w,d,1);return o
  }
  // Finished pieces with photographed surfaces: furniture, plants and trees (exhibits/props/props.json
@@ -203,18 +202,18 @@ export async function loadProps({T,scene,placed,wood=[]},sets,{coarse=false,refr
        const [map,normalMap,orm]=await Promise.all([part.color&&picture(part.color,true),!coarse&&part.bumps&&picture(part.bumps),part.orm&&picture(part.orm)]);
        const m=new T.MeshStandardMaterial({map:map||null,normalMap:normalMap||null,roughnessMap:orm||null,metalnessMap:orm||null,roughness:part.rough??1,metalness:part.metal??(orm?1:0),side:part.both?T.DoubleSide:T.FrontSide,alphaTest:part.cut||0});
        m.name='Prop '+name;
-       if(!part.cut){m.onBeforeCompile=q=>{q.fragmentShader=indoors(q.fragmentShader,1)};m.customProgramCacheKey=()=>'indoor piece'}
        // Small copies of a leaf picture lose their edges, so far crowns thinned out to bare sticks.
        // Leaf cover is given back in step with how far the picture has been shrunk.
        if(part.cut)m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',
          '#ifdef USE_MAP\n{vec2 px=vMapUv*vec2(textureSize(map,0)),a=dFdx(px),b=dFdy(px);diffuseColor.a*=1.+.32*max(0.,.5*log2(max(max(dot(a,a),dot(b,b)),1e-6)));}\n#endif\n#include <alphatest_fragment>')};
        // A crown is a cloud of leaves, not a pile of cards: every leaf is lit as part of the round crown and sits
        // darker the deeper it hangs in it.
-       if(part.far?.leaf){const cover=m.onBeforeCompile;m.customProgramCacheKey=()=>'crown';m.envMapIntensity=.3;m.roughness=1;m.color.setHex(part.tint??0xfff2c4);m.onBeforeCompile=s=>{
+       if(part.far?.leaf){const cover=m.onBeforeCompile;m.customProgramCacheKey=()=>'crown'+(part.tint===undefined);m.envMapIntensity=.3;m.roughness=1;m.color.setHex(part.tint??0xfff2c4);m.onBeforeCompile=s=>{
          cover(s);s.vertexShader=s.vertexShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
            .replace('#include <beginnormal_vertex>','vec3 objectNormal=normalize(position+vec3(0.,.35,0.));vDeep=smoothstep(.15,.95,length(position*vec3(1.,.9,1.)));');
          s.fragmentShader=s.fragmentShader.replace('#include <common>','#include <common>\nvarying float vDeep;')
-           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+           .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 crownN=normalize(vNormal),leafN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(dot(leafN,crownN)<0.)leafN=-leafN;vec3 normal=normalize(crownN*.62+leafN*.70);vec3 nonPerturbedNormal=normal;')
+           .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.12;reflectedLight.directDiffuse*=vec3('+(part.tint===undefined?'.38,.47,.20':'.74,.62,.70')+');reflectedLight.indirectDiffuse*=vec3('+(part.tint===undefined?'.52,.62,.32':'.96,.84,.92')+');')
            .replace('#include <color_fragment>','#include <color_fragment>\ndiffuseColor.rgb*=mix(.5,1.08,vDeep);')
        }}
        const card=spec.parts.some(q=>q.far?.leaf)&&cards?.spec.kinds[name],twin=light(geo,data,part),speck=part.far?.leaf&&!card?light(geo,data,part,3):twin,byZone=new Map();for(const p of placed)if(p.name===name){if(!byZone.has(p.zone))byZone.set(p.zone,[]);byZone.get(p.zone).push(p.at)}
@@ -236,11 +235,19 @@ function stand(T,scene,{name,zone,shapes,m,fit,all,half,open,coarse,until=1e9,fr
  const near=Math.max(11,half*5.2),kinds=shapes[1]?shapes[2]===shapes[1]?shapes.slice(0,2):shapes:shapes.slice(0,1);
  const weights=kinds.map((g,k)=>{
    const o=new T.InstancedMesh(g,m,n);o.instanceMatrix.array.set(places);o.instanceMatrix.setUsage(T.DynamicDrawUsage);
-   o.name='Prop '+name+' '+zone;o.castShadow=!k&&open&&!coarse;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.userData.liveInstances=true;o.visible=false;
+   o.name='Prop '+name+' '+zone;o.castShadow=false;o.receiveShadow=true;o.matrixAutoUpdate=false;o.computeBoundingSphere();o.userData.liveInstances=true;o.visible=false;
    const w={o,seen:0,order:new Int32Array(n).fill(-1),to:k===kinds.length-1?until:near*(k?2.3:1)};
-   o.onBeforeShadow=()=>{o.count=n};o.onBeforeRender=()=>{o.count=w.seen};scene.add(o);return w
+   o.onBeforeRender=()=>{o.count=w.seen};scene.add(o);return w
  });
- return {name,zone,n,places,middle,weights,from,o:weights[0].o}
+ // What throws the shadow: near the visitor the full shape of furniture and the light twin of a tree, farther off
+ // the lightest there is. These copies are drawn in the shadow pictures alone (light.js says which of them).
+ const tree=half>1.6,indoor=!/^(commons|grounds|outer|strip|trail)$/.test(zone);
+ const shades=from?[]:[false,true].filter(wide=>!wide||!indoor).map(wide=>{
+   const o=new T.InstancedMesh(kinds[wide?kinds.length-1:tree||coarse?Math.min(1,kinds.length-1):0],m,n),s={o,n,wide,places,count:0,reach:tree?22:6,d:new Float32Array(n),order:Array.from({length:n},(_,i)=>i)};
+   o.name='Shade '+name+' '+zone;o.castShadow=true;o.receiveShadow=false;o.frustumCulled=false;o.matrixAutoUpdate=false;o.userData.liveInstances=true;o.instanceMatrix.setUsage(T.DynamicDrawUsage);
+   o.onBeforeShadow=(r,q,camera,light)=>{o.count=(light.right>60)===wide?s.count:0};o.onBeforeRender=()=>{o.count=0};scene.add(o);return s
+ });
+ return {name,zone,n,places,middle,weights,from,shades,o:weights[0].o}
 }
 // One tree as three cards out of the sheet of pictures, trunk at the origin.
 function cardShape(T,{cols,rows,kinds},name){
@@ -261,6 +268,7 @@ function cardMaterial(T,map){
  const m=new T.MeshStandardMaterial({map,alphaTest:.42,side:T.DoubleSide,roughness:1,metalness:0,envMapIntensity:.3});m.name='Tree cards';m.customProgramCacheKey=()=>'tree cards';
  m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader
    .replace('#include <normal_fragment_begin>','float faceDirection=1.;vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;')
+   .replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directSpecular*=.12;reflectedLight.indirectSpecular*=.12;{float leafy=smoothstep(0.,.03,diffuseColor.g-max(diffuseColor.r*.92,diffuseColor.b));reflectedLight.directDiffuse*=mix(vec3(.60,.50,.56),vec3(.26,.33,.14),leafy);reflectedLight.indirectDiffuse*=mix(vec3(.85,.74,.82),vec3(.42,.52,.27),leafy);}')
    .replace('#include <alphatest_fragment>','{vec3 flat_=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));if(abs(dot(flat_,normalize(vViewPosition)))<.17)discard;}\ndiffuseColor.rgb*=mix(.60,1.,smoothstep(.40,1.,diffuseColor.a));\n{vec2 px=vMapUv*vec2(textureSize(map,0)),a=dFdx(px),b=dFdy(px);diffuseColor.a*=1.+.30*max(0.,.5*log2(max(max(dot(a,a),dot(b,b)),1e-6)));}\n#include <alphatest_fragment>')};
  return m
 }
@@ -302,7 +310,6 @@ export function nearProps(sets,camera){
    const [a,b,c,r,lone]=ZONES[s.zone],open=s.zone==='commons'||s.zone==='grounds';
    const shown=lone?y>30||Math.hypot(x-a,z-c)<r:!(hidden&&!open)&&Math.hypot(x-a,(y-b)*1.6,z-c)<r+(open?900:26);
    for(const w of s.weights){w.seen=0;w.moved=false}
-   let rest=s.n;const first=s.weights[0];
    // Under a roof the walls hide nearly all of the grounds: only the trees near by are drawn.
    const small=roofed&&s.zone==='outer'?.045:.0045;
    const put=(w,to,i)=>{if(w.order[to]!==i){w.order[to]=i;w.moved=true;w.o.instanceMatrix.array.set(s.places.subarray(i*16,i*16+16),to*16)}};
@@ -310,11 +317,9 @@ export function nearProps(sets,camera){
      const j=i*4;ball.center.fromArray(s.middle,j);ball.radius=s.middle[j+3];
      const dist=Math.hypot(s.middle[j]-x,s.middle[j+1]-y,s.middle[j+2]-z),seen=ball.radius>dist*small&&frustum.intersectsSphere(ball);
      const w=seen&&dist>s.from?s.weights.find(w=>dist<=w.to):null;
-     if(w)put(w,w.seen++,i);
-     // Copies the camera sees come first. The full shape keeps the others behind them, for the shadow pass alone.
-     if(w!==first)put(first,--rest,i)
+     if(w)put(w,w.seen++,i)
    }
-   for(const w of s.weights){w.o.visible=shown&&(w.seen>0||w.o.castShadow);if(w.moved){w.o.instanceMatrix.needsUpdate=true;moved=true}}
+   for(const w of s.weights){w.o.visible=shown&&w.seen>0;if(w.moved){w.o.instanceMatrix.needsUpdate=true;moved=true}}
  }
  return moved
 }

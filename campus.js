@@ -1,9 +1,11 @@
 import {recoveryMaterials} from './recovery.js?v=fc53017a';
 import {reflections} from './reflections.js?v=a873ac0e';
-import {shopFinish} from './shop-finish.js?v=394ec675';
+import {shopFinish,blockWalls} from './shop-finish.js?v=394ec675';
 import * as T from './three.module.js';
 import {hangout} from './hangout.js?v=a547bfb2';
 import {studio,cameraBatches,loadProps,nearProps} from './studio.js?v=684baa9b';
+import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.js';
+import {finisher,keepColours,realLamps,asLight} from './light-finish.js';
 import {environment} from './atmosphere.js?v=5677ac38';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
 import {buildTrack} from './track.js?v=7f1dcb81';
@@ -26,7 +28,9 @@ const graphics=typeof window.location?.search==='string'?new URLSearchParams(win
 // ?graphics=light forces the lean renderer. ?graphics=full keeps shadows and reflections on slow starts.
 const requestLight=graphics==='light',requestFull=graphics==='full';
 const renderer=new T.WebGLRenderer({canvas,antialias:!requestLight,powerPreference:'high-performance',alpha:false});
-renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=false;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFShadowMap;
+// Before anything is compiled: measured light, one travelling sun, reflections that know where they are.
+installLight(T,{small:coarse});
 // AgX holds colour back in bright light the way film does, so paint, grass and sky do not turn into
 // flat bright fills. On its own it is flat, so a print curve follows: deeper shadows, a little colour back.
 T.ShaderChunk.tonemapping_pars_fragment=T.ShaderChunk.tonemapping_pars_fragment.replace('vec3 CustomToneMapping( vec3 color ) { return color; }',
@@ -35,21 +39,22 @@ renderer.toneMapping=T.CustomToneMapping;renderer.toneMappingExposure=1.5;
 const api=studio(renderer),{scene,solids}=api;
 // Motion: a module adds api.animate.push((seconds,dt,eye)=>moved). Return false when nothing moved.
 api.animate=[];
+api.litSpace=(group,middle,half,which)=>litSpace(T,group,middle,half,which);
 const pi=Math.PI,tau=pi*2,camera=new T.PerspectiveCamera(63,1,.095,2700);
 const keys=new Set(),stick={x:0,y:0},look={id:null};
 let mode='walk',yaw=0,pitch=.074,spawn=new T.Vector3(0,1.64,9.68),zoom=1,orbit=.31,elevation=.96,dir=$('directory'),action=null,target=null,playing=!reduced,changed=true;
 let lap=0,speed=17,lapPaused=false,remaining=0,rideView='driver';
 const garageNames=['Service & Repair','Diagnostics','Performance','Restoration'];
-let pixelBudget=coarse?1200000:2500000;
-const progress=()=>{changed=true;renderer.shadowMap.needsUpdate=true};
+let pixelBudget=coarse?1700000:4200000,sunlight=null;
+const progress=()=>{changed=true;sunlight?.dirty()};
 function size(){
- let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.47:1.65,Math.sqrt(pixelBudget/(w*h))));renderer.setSize(w,h,false);
+ let w=innerWidth,h=innerHeight;renderer.setPixelRatio(Math.min(devicePixelRatio,2,Math.sqrt(pixelBudget/(w*h))));renderer.setSize(w,h,false);
  camera.aspect=w/h;camera.fov=w<h?77:61;camera.updateProjectionMatrix();changed=true
 }
 addEventListener('resize',size);size();
 await step(.12,'Preparing the grounds…');
 api.car=createCarFactory(api);
-const sunlight=environment(api,renderer);
+sunlight=environment(api,renderer);
 const {curve}=buildTrack(api),length=curve.getLength();
 await step(.3,'Opening the Commons…');
 const {hero,exhibits}=buildCommons(api);hangout(api);
@@ -65,7 +70,7 @@ const stairs=buildStairs(api,academy);
 // Raised walking surfaces: the bridge ramps and the classroom stairs.
 function surfaceAt(x,z){const a=approach.surface(x,z);if(a!==null)return a;for(const g of [strip,trail]){const b=g.surface(x,z);if(b!==null)return b}return stairs.surface(x,z)}
 let level=0,ride=null;
-const propSets=[];
+const propSets=[],shades=()=>propSets.flatMap(s=>s.shades||[]);
 const terrace=buildPavilion(api),poolTime={value:0};
 await step(.65,'Finishing the circuit…');
 const plant=buildLandscape(api)||{};
@@ -75,7 +80,7 @@ const paceCar=new T.Group();paceCar.userData.dynamic=true;scene.add(paceCar);pac
 for (const g of scene.children) if (/^Garage [A-D]$/.test(g.name)) g.userData.dynamic=true;
 const workLight={value:0};
 api.redraw=()=>{changed=true};
-const mapsReady=Promise.all([api.crestReady,shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
+const mapsReady=Promise.all([typeof createImageBitmap==='function'&&typeof fetch==='function'?Promise.all([loadBounce(()=>{changed=true}),loadMirrors(T,()=>{changed=true})]).catch(()=>{}):null,api.crestReady,shopFinish(api,()=>{changed=true}),reflections(api,()=>{changed=true},workLight)]);
 lightWater(terrace,poolTime,api.sun);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
@@ -85,19 +90,19 @@ const strip=buildStrip(api,plant);
 const trail=buildTrail(api);
 // Roofs, outer walls and wayfinding signs of the classroom buildings.
 const facades=buildFacades(api,academy,{plant,stairs,approach});
+blockWalls(api,()=>{changed=true});
 api.batch();
 const selectDetail=carDetail(api,paceCar);
 // Reduce the GPU load on devices where geometry assembly itself is slow.
-const compact=!requestFull&&(coarse||performance.now()-bootTime>2700);
-let prepareBatches=null;
+// Phones and slow starters get the same light as everyone. Only ?graphics=light asks for less; a device that
+// cannot keep up is found out by how fast it draws (pace, below), and first gives up sharpness, not shadows.
+const compact=requestLight;
+let prepareBatches=null,finish=requestLight?null:finisher(T,renderer,{small:coarse});
+if(finish)realLamps(scene);keepColours(T,scene);if(finish)api.toLight?.(asLight);
 function lightGraphics(){
  if(prepareBatches)return;
  prepareBatches=cameraBatches(scene,camera);
- renderer.shadowMap.enabled=false;
- if(performance.now()-bootTime>2700){pixelBudget=650000;size()}
- scene.environment=null;approach.softShadows.visible=true;
- const fill=new T.HemisphereLight(0xd4e3ff,0xffe2c6,1.12);
- scene.add(fill);sunlight.intensity=1.58;if(performance.now()-bootTime>2700)playing=false;
+ renderer.shadowMap.enabled=false;finish=null;api.toLight?.(null);pixelBudget=650000;size();playing=false;approach.softShadows.visible=true;
 }
 if(compact)lightGraphics();
 // A restored WebGL context has no usable frame. Redraw the existing scene
@@ -385,11 +390,17 @@ function location(){
  }
 }
 let reduceNextDraw=false,again=false;
+// One frame: straight to the screen on the lean renderer, through the finishing steps (light-finish.js) on all others.
+function draw(){
+ if(finish&&finish.draw(scene,camera,balance)!==false)return;
+ if(finish){finish=null;api.toLight?.(null)}
+ renderer.render(scene,camera)
+}
 function project(){
  if(reduceNextDraw){reduceNextDraw=false;recoverGraphics(false)}
  const fov=mode==='seat'?(camera.aspect<1?88:73):(camera.aspect<1?77:61),near=mode==='aerial'?3:.095;
  if(fov!==camera.fov||near!==camera.near){camera.fov=fov;camera.near=near;camera.updateProjectionMatrix()}
- scene.fog.density=mode==='aerial'?.0006:.0019;
+ scene.fog.density=mode==='aerial'?.0005:.0007;
  $('zoom').hidden=mode!=='aerial';
  if(mode==='walk'||mode==='inspect'||mode==='seat'){
    camera.position.copy(spawn);camera.rotation.order='YXZ';camera.rotation.set(pitch,-yaw,0,'YXZ');if(mode==='walk')location()
@@ -410,8 +421,9 @@ function project(){
    setAction(remaining===0?'Ride again':(lapPaused?'Resume lap':'Pause lap'),()=>{if(remaining===0)drive();else lapPaused=!lapPaused;changed=true})
  }
  trail.root.visible=trail.shown(camera.position);
- if(plaza.nearBy?.(camera.position))renderer.shadowMap.needsUpdate=true;
+ if(plaza.nearBy?.(camera.position))sunlight.dirty();
  again=nearProps(propSets,camera);
+ if(renderer.shadowMap.enabled&&sunlight.follow(camera.position,mode==='aerial'?0:Math.atan2(-camera.matrixWorld.elements[8],camera.matrixWorld.elements[10]),mode==='aerial',shades()))again=true;
  selectDetail(camera.position);
  prepareBatches?.(simpleMaterials);
 }
@@ -502,11 +514,24 @@ function walk(dt){
  spawn.y=height(spawn.x,spawn.z);changed=true
 }
 let last=performance.now(),lastRender=0;
-// Eyes open up indoors, the way they do when someone steps in out of the sun: 1.5 outdoors, more in a bay, most upstairs.
-let eyes=0;
+// How long a frame takes while one follows another. Too long, and the picture gets a little less sharp; if that
+// is not enough the lean renderer takes over.
+let beat=0,gaps=[];
+function pace(now){
+ const gap=now-beat;if(beat&&gap<500&&!requestFull){if(gaps.push(gap)===30){
+  // The middle one of thirty: a hitch while something loads says nothing about speed.
+  const mean=gaps.sort((a,b)=>a-b)[15];gaps=[];
+  if(mean>44&&pixelBudget>620000){pixelBudget=Math.max(600000,pixelBudget*(mean>80?.5:.7));size()}
+  else if(mean>75&&!prepareBatches){lightGraphics();recoveryMaterials(api,workLight);simpleMaterials=true}
+ }}else if(gap>=500)gaps=[];
+ beat=now
+}
+// Eyes open up indoors, the way they do when someone steps in out of the sun: as far as the measured light says.
+let eyes=0;const balance=[1,1,1];
 function adapt(dt){
- const a=Math.max(Math.abs(spawn.x),Math.abs(spawn.z)),c=Math.min(Math.abs(spawn.x),Math.abs(spawn.z));
- const want=mode==='aerial'||mode==='lap'||level===3?1.5:level?2:a>34&&a<52.6&&c<24&&spawn.y<3?1.8:1.5;
+ const at=mode==='aerial'||mode==='lap'?null:brightness(spawn.x,spawn.y,spawn.z),here=at?.much,want=!at?2.05:Math.min(11,Math.max(1.75,2.05*Math.pow(here,-.7)*(1+5*Math.max(0,.2-here))));
+ // They get used to the colour of the lamps as well, half way.
+ const white=at?.white||[1,1,1];let turning=false;for(let i=0;i<3;i++){const gap=white[i]-balance[i];if(Math.abs(gap)>.002){balance[i]+=!eyes||reduced||!dt?gap:gap*Math.min(1,dt*2.6);turning=true}}if(turning)changed=true;
  if(!eyes||reduced||!dt)eyes=want;else if(Math.abs(want-eyes)>.004)eyes+=(want-eyes)*Math.min(1,dt*2.6);else eyes=want;
  if(renderer.toneMappingExposure!==eyes){renderer.toneMappingExposure=eyes;changed=true}
 }
@@ -537,13 +562,13 @@ function frame(now){
   for(const l of lifts){
    if(l.door.step(reduced?4:Math.min(.22,elapsed),mode==='walk'&&!level?spawn:null)){
      changed=true;
-     if(l.door.clearance===0||l.door.clearance>4.65)renderer.shadowMap.needsUpdate=true
+     if(l.door.clearance===0||l.door.clearance>4.65)sunlight.dirty()
    }
    const y=l.up?1.55:0,g=l.group,remainingY=y-g.position.y;
    if(remainingY===0)continue;
    if(Math.abs(remainingY)<=travel+.00001){
     g.position.y=y;
-    renderer.shadowMap.needsUpdate=true
+    sunlight.dirty()
    }else g.position.y+=Math.sign(remainingY)*travel;
    l.shade?.(g.position.y);changed=true
   }
@@ -553,7 +578,7 @@ function frame(now){
   if(playing&&exhibits.some(e=>e.hero)&&mode==='walk'&&Math.hypot(spawn.x,spawn.z)<20){hero.rotation.y+=dt*.105;if(now-lastRender>42)changed=true}
   // Moving pieces are drawn at 30 pictures a second at most, 15 on phones.
   if(api.animate.length&&!reduced){let moved=false;for(const f of api.animate)if(f(now*.001,dt,spawn)!==false)moved=true;if(moved&&now-lastRender>(compact?66:33))changed=true}
-  adapt(dt);if(changed){project();renderer.render(scene,camera);lastRender=now;changed=again}
+  adapt(dt);if(changed){project();draw();pace(now);lastRender=now;changed=again}else beat=0;
  }
  requestAnimationFrame(frame)
 }
@@ -566,8 +591,13 @@ if(requestLight)recoverGraphics();
 export const firstStop=$('entry').dataset?.view || 'commons';
 // A report link can ask for one exact place. entry.js passes it in data-see.
 if(!($('entry').dataset?.see&&see($('entry').dataset.see)))openStop(firstStop);
-const drawStarted=performance.now();
-progress();adapt(0);project();renderer.render(scene,camera);changed=again;
+// Every shader is built side by side before the first draw, so the first steps do not stutter. They are built for
+// the light target of the finishing steps, not for the screen.
+if(finish&&renderer.compileAsync){
+ const target=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType});renderer.setRenderTarget(target);
+ try{const all=renderer.compileAsync(scene,camera);renderer.setRenderTarget(null);await Promise.race([all,new Promise(r=>setTimeout(r,12000))])}catch(e){}finally{renderer.setRenderTarget(null);target.dispose()}
+}
+progress();adapt(0);project();draw();changed=again;
 // Wait for the first complete frame before revealing the canvas.
 const context=renderer.getContext();
 // A GPU fence lets the browser keep responding to the still tour while the
@@ -585,7 +615,14 @@ if(fence){
 }
 // Keep a recoverable module even if the initial frame lost the context.
 if(context.isContextLost())$('entry').dataset.interrupted='true';
-if(!requestFull&&performance.now()-drawStarted>3500)reduceNextDraw=true;
+// The first draw is mostly the driver building its programs, which says nothing about speed. Time a second one.
+if(!requestFull&&!requestLight&&!context.isContextLost()){
+ const from=performance.now();changed=true;project();draw();const px=new Uint8Array(4),W=context.drawingBufferWidth,H=context.drawingBufferHeight;let light=0;
+ for(const [u,v] of [[.5,.5],[.2,.3],[.8,.3],[.5,.9],[.3,.7]]){context.readPixels(Math.floor(u*W),Math.floor(v*H),1,1,context.RGBA,context.UNSIGNED_BYTE,px);light+=px[0]+px[1]+px[2]}
+ // A graphics driver that cannot do the finishing steps leaves the page black. Then the picture goes straight to the screen.
+ if(finish&&light===0){finish=null;api.toLight?.(null);draw()}
+ const took=performance.now()-from;if(took>1200)reduceNextDraw=true;else if(took>160){pixelBudget*=.5;size()}
+}
 $('load').hidden=true;
 if(coarse||innerWidth<=800)$('hint').textContent='Drag to look around · Use the joystick to walk';
 setTimeout(hideHint,6200);
@@ -652,7 +689,7 @@ export function see(where){
 
 // Direct destinations for location links and render checks.
 export const guide={go,toClass,toGarage,toFloor,toBay,sky,bridge,entrance,rideElevator,
- info(){changed=true;project();renderer.render(scene,camera);changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
+ info(){changed=true;project();renderer.info.autoReset=false;renderer.info.reset();draw();renderer.info.autoReset=true;changed=false;return {triangles:renderer.info.render.triangles,calls:renderer.info.render.calls,textures:renderer.info.memory.textures,geometries:renderer.info.memory.geometries}},
  aerial(turn,tilt,scale){sky();orbit=turn;elevation=tilt;zoom=scale;changed=true},
  ride(at){drive();lap=at;lapPaused=true;changed=true},
  look(turn,tilt){yaw=turn;pitch=tilt;changed=true},
