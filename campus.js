@@ -21,7 +21,7 @@ import {buildGarages} from './garages.js?v=6e6cc029';
 import {stamp} from './rooms-plan.js?v=292cb943';
 import {buildLecture} from './lecture.js?v=ca423d93';
 import {buildHQ} from './headquarters.js?v=7fd69fe4';
-import {buildAcademy,subjects} from './academy.js?v=4800726b';
+import {buildAcademy,subjects} from './academy.js?v=df1e990b';
 import {buildPavilion,lightWater} from './pavilion.js?v=e530e9f8';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
