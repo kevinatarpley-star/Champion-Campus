@@ -5,8 +5,8 @@
 //     it, a lamp warms the wall next to it and red walls tint the floor.
 //  2. One sun for the whole campus. Two shadow pictures travel with the visitor: a fine one around him and a wide
 //     one ahead of him. A shadow is crisp where it starts and softer the farther it falls.
-//  3. Reflections that know where they are: fourteen traced pictures, all the way round, of the bays, the benches, a
-//     classroom, the offices, six places in the Commons and the boulevard (render/bake-mirrors.py). A ray is
+//  3. Reflections that know where they are: fifteen traced pictures, all the way round, of the bays, the benches, a
+//     classroom, the offices, eight places in the Commons and the boulevard (render/bake-mirrors.py). A ray is
 //     followed to the wall it meets and looked up from there, so windows and lamps lie on a polished floor where
 //     they should and move as they should. Elsewhere the sky shines, as far as that place can see it.
 // Everything is in the units of the traced scene: its sun is 4.63 strong there, `SUN` here.
@@ -85,15 +85,15 @@ bool mirrorAt(vec3 p,vec3 r,float rough,out vec3 c){
     float m=h.x-15.87*floor(h.x/15.87+.5);bool room=h.z<-40.;c=mirrorTap(2.,mirrorRay(vec3(m,h.yz),v,vec3(room?-7.8:-23.7,8.25,-52.6),vec3(room?7.8:23.7,12.3,-33.),vec3(0.,9.75,-43.5)),lod);return true;
   }
   if(d<33.&&p.y<10.){
-    vec3 at[7]=vec3[7](vec3(0.,1.2,5.4),vec3(16.,1.6,16.),vec3(21.3,1.6,21.3),vec3(-16.4,1.6,-16.4),vec3(16.4,1.6,-16.4),vec3(-15.2,1.6,15.2),vec3(0.,1.,21.5));
-    float a=0.,b=0.;int i=0,j=0;for(int k=0;k<7;k++){vec3 q=p-at[k];float n=1./(dot(q,q)+.6);n*=n;if(n>a){b=a;j=i;a=n;i=k;}else if(n>b){b=n;j=k;}}
+    vec3 at[8]=vec3[8](vec3(0.,1.2,5.4),vec3(16.,1.6,16.),vec3(21.3,1.6,21.3),vec3(-16.4,1.6,-16.4),vec3(16.4,1.6,-16.4),vec3(-15.2,1.6,15.2),vec3(0.,1.,21.5),vec3(-10.6,1.4,3.47));
+    float a=0.,b=0.;int i=0,j=0;for(int k=0;k<8;k++){vec3 q=p-at[k];float n=1./(dot(q,q)+.6);n*=n;if(n>a){b=a;j=i;a=n;i=k;}else if(n>b){b=n;j=k;}}
     vec3 lo=vec3(-32.7,min(0.,p.y),-32.7),hi=vec3(32.7,46.,32.7);c=mirrorTap(5.+float(i),mirrorRay(p,r,lo,hi,at[i]),lod);
     if(b>.02*a)c=mix(c,mirrorTap(5.+float(j),mirrorRay(p,r,lo,hi,at[j]),lod),b/(a+b));
     return true;
   }
   if(abs(p.x-46.)<27.&&p.z>108.&&p.z<470.&&p.y<24.){
     float k=smoothstep(385.,415.,p.z);vec3 lo=vec3(19.5,0.,-4000.),hi=vec3(72.5,900.,4000.);c=vec3(0.);
-    if(k<1.)c+=(1.-k)*mirrorTap(12.,mirrorRay(p,r,lo,hi,vec3(46.,1.9,clamp(p.z,140.,400.))),lod);if(k>0.)c+=k*mirrorTap(13.,mirrorRay(p,r,lo,hi,vec3(46.,1.9,436.)),lod);return true;
+    if(k<1.)c+=(1.-k)*mirrorTap(13.,mirrorRay(p,r,lo,hi,vec3(46.,1.9,clamp(p.z,140.,400.))),lod);if(k>0.)c+=k*mirrorTap(14.,mirrorRay(p,r,lo,hi,vec3(46.,1.9,436.)),lod);return true;
   }
   return false;
 }
@@ -303,7 +303,7 @@ export function sunlight(T,scene,direction,{small=false}={}){
     }}
 }
 
-// The fourteen pictures: one tall sheet, each twice as wide as it is high.
+// The fifteen pictures: one tall sheet, each twice as wide as it is high.
 export async function loadMirrors(T,done=()=>{}){
   const im=await createImageBitmap(await (await fetch('./mats/mirrors.webp')).blob(),{colorSpaceConversion:'none',premultiplyAlpha:'none'});
   const c=document.createElement('canvas');c.width=im.width;c.height=im.height;const g=c.getContext('2d',{willReadFrequently:true});g.drawImage(im,0,0);im.close?.();

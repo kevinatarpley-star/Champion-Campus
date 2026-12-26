@@ -1,4 +1,4 @@
-# What polished surfaces mirror: the traced campus, all the way round, from fourteen places. One session, one scene.
+# What polished surfaces mirror: the traced campus, all the way round, from fifteen places. One session, one scene.
 #   python3 render/bake-mirrors.py <clone> <out folder> 72 [names]        about an hour at 40
 #   python3 render/bake-pack.py mirrors <out folder> mats/mirrors.webp
 import sys,os,math,time,subprocess,glob
@@ -13,6 +13,7 @@ import numpy as np,OpenEXR
 # so that what stands there does not mirror itself.
 PLACES={'bay':((-15,1.7,-40.5),(0,-1),0),'bench':((-21,1.12,-51.72),(0,-1),0),'class':((-43.5,9.75,0),(-1,0),0),'owner':((3.2,9.6,-42.3),(0,-1),0),'office':((-10,14.3,-41.8),(0,-1),0),
  'lounge':((0,1.2,5.4),(0,-1),0),'truckin':((16.0,1.6,16.0),(0,-1),0),'truckout':((21.3,1.6,21.3),(0,-1),0),'toolwall':((-16.4,1.6,-16.4),(0,-1),0),'electronics':((16.4,1.6,-16.4),(0,-1),0),'rigs':((-15.2,1.6,15.2),(0,-1),0),'pool':((0,1.0,21.5),(0,-1),0),
+ 'bar':((-10.6,1.4,3.47),(0,-1),0),
  'street':((46,1.9,300),(0,-1),0),'gate':((46,1.9,436),(0,-1),0)}
 cam=b.data.cameras.new('Mirror');obj=b.data.objects.new('Mirror',cam);s.collection.objects.link(obj);s.camera=obj
 cam.type='PANO';cam.panorama_type='EQUIRECTANGULAR';cam.clip_start=.05;cam.clip_end=12000

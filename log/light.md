@@ -55,3 +55,9 @@
 - CROWN: leaves and petals let a part of the sun through to what hangs behind them. The dark patches in the blossom are gone.
 - The film step darkens the corners of the picture by half as much as before.
 - mats/scans/clay.webp (209 KB) for the 4x4 ground, dyed from a scan by render/bake-clay.py. The reflection pictures may now be of any size: 1024 by 512 is next.
+
+## 2026-12-26 03:51 · Sharper reflections, one more for the coffee bar, the halls measured again
+- Done live with Kev ("Does this look real to you?").
+- mats/mirrors.webp: fifteen pictures of 1024 by 512 (they were fourteen of 512 by 256), so a windscreen or a shop window mirrors shapes instead of blur. The new one stands at the coffee bar.
+- mats/bounce.webp: the four halls measured again with the light floors of the classrooms.
+- Lamp light is taken out of a room by a little more than half, as a camera does.

@@ -1,11 +1,11 @@
 # Packs what bake-light.py and bake-mirrors.py measured into two pictures the walk reads (light.js).
 #   python3 render/bake-pack.py light <folder> mats/bounce.webp      70 slices of 116 by 116 points, four numbers each, as gray planes
-#   python3 render/bake-pack.py mirrors <folder> mats/mirrors.webp   fourteen pictures of 1024 by 512, one under the other
+#   python3 render/bake-pack.py mirrors <folder> mats/mirrors.webp   fifteen pictures of 1024 by 512, one under the other
 import numpy as np,sys,os
 from PIL import Image
 what,src,out=sys.argv[1:4];W=H=116;D=70;MOST=4.;lum=np.array([.2126,.7152,.0722])
 if what=='mirrors':
- names='bay bench class owner office lounge truckin truckout toolwall electronics rigs pool street gate'.split();tiles=[]
+ names='bay bench class owner office lounge truckin truckout toolwall electronics rigs pool bar street gate'.split();tiles=[]
  for n in names:
   f=src+'/mirror-'+n+'.npy'
   if not os.path.exists(f):print('missing',n);a=np.zeros((512,1024,3))
