@@ -32,7 +32,7 @@ export function buildCommons(api){
    }
    stipple(c,w,h,17)
  },.43);
- walnut.color.setHex(0xa88874);
+ walnut.color.setHex(0x95afc4); // Takes the red out of the drawn grain: real walnut is brown.
  const granite=finish(512,512,(c,w,h)=>{
    c.fillStyle='#39383a';c.fillRect(0,0,w,h);
    for(let j=0;j<17;j++){

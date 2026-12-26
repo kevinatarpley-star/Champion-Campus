@@ -17,3 +17,7 @@
 
 ## 2026-12-25 18:20 · The last made-up stripes are gone from the Commons
 - Done live with Kev (rule 13 in LANES.md). The ring over the lounge and the coffee cups carry his real logo in place of three red stripes.
+
+## 2026-12-25 19:32 · Walnut that is brown, not red
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- commons.js: the walnut finish (benches, slats, tables, stage) had the red of mahogany. Its tint now takes the red out.
