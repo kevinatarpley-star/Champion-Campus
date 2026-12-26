@@ -124,3 +124,7 @@
 - campus.js: the stop Service Advisor Training stands on the sunny landing and looks into the classroom, so the classroom came out nearly black. ahead() reads how bright it is up to seven metres that way, as far as one could walk, and the eyes open for it. A bright spot ahead never darkens the room.
 - LANES.md: it said no car or lift stands anywhere. It now says what is there: runway lifts in 16 bays and five made-up cars, and that Kev was asked on 2026-12-26 whether the cars go.
 - render/logic.cjs passes as it was.
+
+## 2026-12-26 13:32 · Soft shadows for long things
+- Done live with Kev ("Does this look real to you?").
+- studio.js: api.shadow(parent,x,z,w,d,opacity,y,long). With `long` the shadow is dark all the way along and soft at the rim, for desks and benches. The round one was too faint at the ends of a desk to see.

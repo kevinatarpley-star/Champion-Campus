@@ -71,10 +71,15 @@ export function studio(renderer) {
    }
    c.putImageData(buf,0,0);
  });
- function shadow(parent,x,z,w,d,opacity=.55,y=.016){
+ // What a long flat thing under a lamp leaves on the floor: dark all the way along it, with a soft rim.
+ let soft=null;const board=()=>soft||=texture(128,128,(c,w,h)=>{
+   const d=c.createImageData(w,h),f=v=>{const t=Math.min(1,Math.max(0,(1-Math.abs(v))/.42));return t*t*(3-2*t)};
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++)d.data.set([255,255,255,255*f((i+.5)/w*2-1)*f((j+.5)/h*2-1)],4*(j*w+i));c.putImageData(d,0,0)
+ });
+ function shadow(parent,x,z,w,d,opacity=.55,y=.016,long=false){
    const vehicle=d>=6.2&&d<7&&w<4;
-   const key=(vehicle?'car':'s')+opacity;
-   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x040608,map:vehicle?footprint:radial,opacity:.4*(vehicle?Math.min(.98,opacity+.18):opacity),transparent:true,depthWrite:false}));
+   const key=(long?'long':vehicle?'car':'s')+opacity;
+   if(!textures.has(key))textures.set(key,new T.MeshBasicMaterial({color:0x040608,map:long?board():vehicle?footprint:radial,opacity:.4*(vehicle?Math.min(.98,opacity+.18):opacity),transparent:true,depthWrite:false}));
    const o=mesh(parent,plane,textures.get(key),x,y,z);o.rotation.x=-Math.PI/2;o.scale.set(w,d,1);return o
  }
  // Finished pieces with photographed surfaces: furniture, plants and trees (exhibits/props/props.json
