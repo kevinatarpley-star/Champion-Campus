@@ -34,7 +34,12 @@ vec3 benchLight(vec3 q,vec3 n){
   float a=mod(q.x+24.,6.)-3.;vec3 l=vec3(clamp(a,-1.74,1.74)-a,1.402-q.y,52.415-q.z);if(l.y<.0)return vec3(0.);
   float d=length(l)+.01,seen=q.y>.9?1.:smoothstep(-.05,.25,1.01*l.z-l.y);return vec3(1.,.87,.68)*.85*seen*max(dot(n,l),0.)/d*(l.y/d)/d;
 }
-vec3 bounceAt(vec3 p,vec3 n,vec3 r,out float mirror){
+// Lamps in a row, each a round pane that looks straight down: how many, how far apart, how high, how far out.
+float hangingLamps(vec3 q,vec3 n,vec4 row,float reach){
+  float sum=0.;for(int i=0;i<4;i++){if(float(i)>=row.x)break;vec3 l=vec3((float(i)-.5*(row.x-1.))*row.y,row.z,row.w)-q;float d2=dot(l,l)+.03;sum+=max(dot(n,l),0.)*max(l.y,0.)/(d2*d2);}
+  return sum*(1.-smoothstep(1.5,2.6,length(vec2(max(abs(q.x)-row.y*1.5,0.),q.z-row.w))));
+}
+vec3 bounceAt(vec3 p,vec3 n,vec3 r,out float mirror){vec3 lamps_=vec3(0.);
   // Read a little off the surface, so a wall never asks the points on its other side.
   vec3 o=p+n*vec3(.62,.42,.62);vec2 e=abs(o.xz);float d=max(e.x,e.y),w=min(e.x,e.y);bool house=o.z<-32.&&e.x<24.6;
   if(d>32.55&&d<53.1&&w<24.35&&o.y<(house?17.55:12.7)){
@@ -49,7 +54,12 @@ vec3 bounceAt(vec3 p,vec3 n,vec3 r,out float mirror){
   // of the measurement.
   vec3 k=abs((uCabin[0]*vec4(p-n*.01,1.)).xyz);if(max(k.x,max(k.y,k.z))<1.){mirror=.8;return vec3(2.5,2.25,1.8)*(.72+.28*n.y);}
   k=abs((uCabin[1]*vec4(p,1.)).xyz);if(max(k.x,max(k.y,k.z))<1.){mirror=1.4;return vec3(3.4,3.2,2.85)*(.75+.25*n.y);}
-  float near_=1.-smoothstep(52.,56.5,max(d,o.y*1.6+14.));vec3 c=vec3(0.);mirror=0.;
+  // Hanging lamps: four over the counter of the coffee bar, three over the billiards table (hangout.js places both).
+  if(o.y<2.7&&abs(p.x)<16.&&abs(p.z)<7.){
+    if(p.x<-10.2)lamps_=hangingLamps(vec3(3.47-p.z,p.y,p.x+13.29),vec3(-n.z,n.y,n.x),vec4(4.,1.0733,1.92,.782),1.)*vec3(1.,.83,.60)*.62;
+    else if(p.x>10.2)lamps_=hangingLamps(vec3(p.z+3.5,p.y,12.84-p.x),vec3(n.z,n.y,-n.x),vec4(3.,.772,2.07,0.),1.)*vec3(1.,.86,.66)*.85;
+  }
+  float near_=1.-smoothstep(52.,56.5,max(d,o.y*1.6+14.));vec3 c=lamps_*1.5966;mirror=0.;
   if(near_>0.){float m;c+=near_*bounceRead(clamp(o.xz+57.,0.,114.),clamp(log(max((o.y+.45)/2.13+1.,1.))/.2295,0.,11.),0.,12.,n,r,m);mirror+=near_*m;}
   if(near_<1.){float m;c+=(1.-near_)*bounceRead(clamp((o.xz-vec2(-210.,-130.))/6.,vec2(0.),vec2(87.,105.)),clamp(log(max((o.y-.6)/3.83+1.,1.))/.42,0.,5.),58.,6.,n,r,m);mirror+=(1.-near_)*m;}
   return c;
@@ -139,7 +149,40 @@ const handled=`
 {
   vec3 hP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,hN=abs(normalize(cross(dFdx(hP),dFdy(hP))));vec2 hU=hN.y>.6?hP.xz:hN.x>hN.z?hP.zy:hP.xy;
   float hA=texture2D(uWear,hU*.37).b,hB=texture2D(uWear,hU.yx*1.9+.3).b,hC=texture2D(uWear,hU*.083+.7).b,hS=(hA+hB*.7+hC*1.3)/3.-.715;
-  diffuseColor.rgb*=1.+uWearOn*clamp(hS*1.3,-.05,.05);roughnessFactor=clamp(roughnessFactor*(1.-uWearOn*clamp(hS*4.5,-.24,.20)),.03,1.);
+  float hM=uWearOn*(1.-.7*smoothstep(.2,.6,metalnessFactor));
+  diffuseColor.rgb*=1.+hM*clamp(hS*1.3,-.05,.05);roughnessFactor=clamp(roughnessFactor*(1.-hM*clamp(hS*4.5,-.24,.20)),.03,1.);
+}
+#endif
+`;
+// No real edge is a razor. Boxes and cylinders are bent round over their last three millimetres, so an edge catches
+// the light as it does on a table, a door or a machine. vPieceP is the place on the piece in its own metres, vPieceS
+// its size, vPieceN the way its face looks, vPieceK what studio.js marked the corner with.
+const pieces='#ifdef PIECE\nvarying vec3 vPieceP,vPieceS,vPieceN;varying float vPieceK,vPieceO;\n#endif\n';
+const measured=`
+#ifdef PIECE
+{
+  mat4 pM=modelMatrix;
+  #ifdef USE_INSTANCING
+    pM=pM*instanceMatrix;
+  #endif
+  vPieceS=vec3(length(pM[0].xyz),length(pM[1].xyz),length(pM[2].xyz));vPieceP=position*vPieceS;vPieceN=normal;vPieceK=aPiece;
+  vPieceO=fract(dot(pM[3].xyz,vec3(3.1731,7.7193,5.3371)));
+}
+#endif
+`;
+const eased=`
+#ifdef PIECE
+if(abs(vPieceK)>.01){
+  vec3 eA=abs(vPieceN),eS=vPieceS;vec2 eD;float eR=.0034;
+  if(vPieceK<0.){eD=vec2(-vPieceK*eS.x-length(vPieceP.xz),1.);eR=min(eR,.22*min(eS.x,eS.y));}
+  else if(vPieceK>1.5){eD=vec2(eS.y*.5-abs(vPieceP.y),1.);eR=min(eR,.22*min(eS.x,eS.y));}
+  else{vec3 e=eS*.5-abs(vPieceP);eD=eA.x>.5?e.yz:eA.y>.5?e.xz:e.xy;eR=min(eR,.22*min(eS.x,min(eS.y,eS.z)));}
+  vec3 eX=dFdx(vViewPosition),eY=dFdy(vViewPosition);vec2 eU=dFdx(eD),eV=dFdy(eD);float eOn=clamp(eR/max(length(eX),length(eY))-.55,0.,1.);
+  if(eOn>0.&&min(eD.x,eD.y)<eR){
+    vec2 k=.7071*clamp(1.-eD/eR,0.,1.),g=eOn*k/sqrt(1.-k*k);
+    vec3 a=cross(eY,normal),b=cross(normal,eX);float d=dot(eX,a);
+    if(abs(d)>1e-14)normal=normalize(abs(d)*normal+sign(d)*(dot(g,eU)*a+dot(g,eV)*b));
+  }
 }
 #endif
 `;
@@ -168,7 +211,9 @@ export function installLight(T,{small=false}={}){
     const worn=new T.DataTexture(new Uint8Array([128,128,182,255]),1,1);worn.needsUpdate=true;worn.clone=()=>worn;wear.value=worn;
   const box=[0,1].map(()=>new T.Matrix4().makeTranslation(0,1e6,0));cabin.value=box;
   Object.assign(lib.uniforms,{uCabin:{value:box},uWear:{value:worn},uBounce:{value:map},uMirror:{value:seen},uBounceFlag:{value:flag},uSunReach:{value:reach.value}});
-  lib.fragmentShader=lib.fragmentShader
+  lib.vertexShader=pieces.replace('#ifdef PIECE','#ifdef PIECE\nattribute float aPiece;')+lib.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+measured);
+  lib.fragmentShader=pieces+lib.fragmentShader
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+eased)
     .replace('#include <shadowmap_pars_fragment>','#include <shadowmap_pars_fragment>\n#define SUN_FEEL '+(small?5:8)+'\n#define SUN_TAPS '+(small?9:18)+'\n'+shade)
     .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\n'+mirror+declare.replace('uniform float uBounceOn;','uniform vec2 uBounceFlag;\n#define uBounceOn uBounceFlag.x\n'))
     .replace('#include <lights_physical_pars_fragment>','#include <lights_physical_pars_fragment>\nuniform sampler2D uWear;\n#define uWearOn uBounceFlag.x\n')

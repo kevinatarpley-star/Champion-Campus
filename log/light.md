@@ -40,3 +40,10 @@
 
 ## 2026-12-25 01:09 · Old reflection pictures and block pictures deleted
 - Nothing loads hall-probe, salon-probe, painted-block or block-height any more.
+
+## 2026-12-26 02:11 · Edges that are not razors, lamps over the bar, a scan of walnut
+- Done live with Kev ("Does this look real to you?"): the campus has to hold from arm's length on his iPhone.
+- light.js: boxes and cylinders are bent round over their last 3 mm, so an edge catches the light (studio.js marks the corners, materials from mat() ask for it with the define PIECE). It costs nothing farther off, where 3 mm is less than a dot.
+- The four lamps over the coffee bar and the three over the billiards table light what hangs under them. Their places are written in light.js: if hangout.js moves the bar or the table, change both.
+- Metal keeps an even shine: the faint wear made dark steel blotchy from below.
+- mats/wood.webp (270 KB) with render/bake-wood.py: one walnut scan, only its light and dark, for every wood on the campus.
