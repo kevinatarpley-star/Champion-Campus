@@ -105,3 +105,7 @@
 - studio.js: cyl() gives every post, table and cup enough sides to look round from arm's length.
 - LANES.md: a table of the finishes every module can use (wood, stone, mulch, slabs, cladding), so nobody draws wood on a canvas again. A lower sun was tried in traced pictures and is worse; noted there.
 - The smoke test needs the machine to itself: a second browser or a render next to it ran the memory out tonight.
+
+## 2026-12-26 04:17 · The five pictures are back in LANES.md
+- At 04:04 this lane copied LANES.md over the version that had just landed with the new halls, and took out the part on Kev's five pictures, the ground floor rooms and the 16 bays. It is all back, word for word. Nothing else of that work was touched.
+- Lesson for a long session: fetch and merge before every landing, never copy a whole file over one that others also change.
