@@ -174,7 +174,7 @@ async function launch(){
      for(const file of ['three.module.js','cars.js?v=483ba1de','vehicle-surfaces.js?v=95af61fd','studio.js?v=afebfb94','garages.js?v=4631fe65','headquarters.js?v=16759072','academy.js?v=ee1ce580','approach.js?v=1f3d993f','plaza.js?v=a1f98331','stairs.js?v=6d3272f5','facades.js?v=917ca7ce','pavilion.js?v=8e09a21f']){
        const link=document.createElement('link');link.rel='modulepreload';link.href='./'+file;document.head.append(link)
      }
-     app=await import('./campus.js?v=7a453076');
+     app=await import('./campus.js?v=76248d4e');
    }
    if(entry.dataset.interrupted){
      delete entry.dataset.interrupted;
