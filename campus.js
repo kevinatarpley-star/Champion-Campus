@@ -19,7 +19,7 @@ import {buildStairs} from './stairs.js?v=6d3272f5';
 import {buildFacades} from './facades.js?v=917ca7ce';
 import {buildGarages} from './garages.js?v=d1f17a79';
 import {buildHQ} from './headquarters.js?v=16759072';
-import {buildAcademy,subjects} from './academy.js?v=ee1ce580';
+import {buildAcademy,subjects} from './academy.js?v=43e7cdb6';
 import {buildPavilion,lightWater} from './pavilion.js?v=47c4b617';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const step=async(p,t)=>{document.querySelector('progress').value=p;document.querySelector('#load small').textContent=t;await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))};
