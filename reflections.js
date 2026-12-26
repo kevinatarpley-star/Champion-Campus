@@ -1,3 +1,24 @@
+// Inside a building the light comes off walls, lamps and floors. The sky and the grass light the open air only:
+// without this, navy walls turn royal blue and dark ceilings olive. Under a canopy the light comes up off pale
+// paving, not off a lawn. `lamps` adds the warm room light for pieces that do not get it from reflections().
+export const indoors=(fragment,lamps=0)=>fragment.replace('#include <common>',`#include <common>
+float cuIndoor(vec3 p){
+  vec2 e=abs(p.xz);float a=max(e.x,e.y),c=min(e.x,e.y),hq=step(p.z,-32.)*step(e.x,24.6);
+  return smoothstep(32.4,33.1,a)*(1.-smoothstep(52.7,53.2,a))*(1.-smoothstep(23.7,24.3,c))*(1.-smoothstep(mix(12.35,17.25,hq),mix(12.6,17.5,hq),p.y));
+}`).replace('#include <lights_fragment_maps>',`#include <lights_fragment_maps>
+{
+  vec3 cuP=cameraPosition-(vec4(vViewPosition,0.)*viewMatrix).xyz,cuN=inverseTransformDirection(normal,viewMatrix);
+  float room=cuIndoor(cuP),paved=(1.-smoothstep(54.,60.,max(abs(cuP.x),abs(cuP.z))))*smoothstep(.1,-.6,cuN.y),calm=max(room,paved);
+  const vec3 grey=vec3(.3,.5,.2);
+  #if defined(RE_IndirectDiffuse)
+    irradiance=mix(irradiance,dot(irradiance,grey)*vec3(1.06,1.,.91),calm);
+    iblIrradiance=mix(iblIrradiance,dot(iblIrradiance,grey)*vec3(1.06,1.,.91),calm);
+    ${lamps?'irradiance+=vec3(2.7,2.1,1.45)*room*clamp(.62+.42*cuN.y,0.,1.)*'+(+lamps).toFixed(2)+';':''}
+  #endif
+  #if defined(USE_ENVMAP)&&defined(RE_IndirectSpecular)
+    radiance=mix(radiance,dot(radiance,grey)*vec3(1.04,1.,.93),room*.6);
+  #endif
+}`);
 // Two 360-degree reflection captures from the actual campus geometry. The probes are
 // static. The reflected direction and Fresnel response follow the visitor and the car.
 export function reflections({T,scene}, onUpdate, workLight={value:0}) {
@@ -23,12 +44,12 @@ export function reflections({T,scene}, onUpdate, workLight={value:0}) {
     // Standard shading and the physical clearcoat lobe remain intact. Reintroduce
     // local highlights even when a small GPU cannot afford a prefiltered sky map.
     const block=m.name==='Champion cinderblock';
-    m.customProgramCacheKey=()=>block?'campus-masonry-2':shiny?'campus-finish-3':'campus-matte-3';
+    m.customProgramCacheKey=()=>block?'campus-masonry-3':shiny?'campus-finish-4':'campus-matte-4';
     m.onBeforeCompile=shader=>{
       if(shiny)Object.assign(shader.uniforms,{cuHall:hall,cuSalon:salon});
       shader.uniforms.cuWorkLight=workLight;
       shader.fragmentShader='uniform float cuWorkLight;\n'+(shiny?'uniform sampler2D cuHall;uniform sampler2D cuSalon;\n':'')+
-        shader.fragmentShader.replace('#include <opaque_fragment>',`
+        indoors(shader.fragmentShader).replace('#include <opaque_fragment>',`
         vec3 roomP = cameraPosition - (vec4(vViewPosition, 0.0) * viewMatrix).xyz;
         vec3 roomN = inverseTransformDirection(normal, viewMatrix);
         vec2 extent = abs(roomP.xz);
@@ -43,7 +64,7 @@ export function reflections({T,scene}, onUpdate, workLight={value:0}) {
         float wash = (.42+.58*row)*(.5+.5*cos(bayX*1.047));
         // Classroom floors above the halls share the same warm lamps.
         float upper = smoothstep(32.6,33.3,along) * (1.0-smoothstep(52.5,53.1,along))
-                    * (1.0-smoothstep(23.5,24.3,across)) * smoothstep(8.0,8.3,roomP.y) * (1.0-smoothstep(12.25,12.6,roomP.y));
+                    * (1.0-smoothstep(23.5,24.3,across)) * smoothstep(8.0,8.3,roomP.y) * (1.0-smoothstep(roomP.z<-32.0?17.2:12.25,roomP.z<-32.0?17.5:12.6,roomP.y));
         float dome = exp(-.12*abs(length(roomP.xz)-4.7))*atrium;
         float up = clamp(.66+.46*roomN.y,0.0,1.0);
         outgoingLight *= 1.0-.28*roof-.095*atrium;

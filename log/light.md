@@ -21,3 +21,8 @@
 
 ## 2026-12-25 21:09 · Champion Circuit for the simulator screens
 - mats/circuit.webp (86 KB): three views side by side of Champion Circuit from the front row of the grid, 42.1 by 24.4 degrees each and 43 degrees apart, traced by render/pano.py (the pose circuit).
+
+## 2026-12-25 22:31 · Rooms are lit like rooms
+- Done live with Kev ("the entire thing looks like a cartoon, I want it to look real").
+- reflections.js: every surface took its soft light from blue sky above and green grass below, indoors too. That made the navy block royal blue, the ceilings olive and the gray carpet blue. `indoors(fragment,lamps)` turns that light neutral and a little warm inside the four halls (all floors), and under canopies in the Commons it comes up off pale paving.
+- The second office floor of Headquarters now gets the warm lamp light the other floors had.
