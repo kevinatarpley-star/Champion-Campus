@@ -494,3 +494,8 @@
 - Done live with Kev ("Does this look real to you?").
 - billiards detail gallery garage lobby pool : 4096 wide, 9 samples in the courtyard, 11 in the rooms, 11 to 14 minutes each. - garage and lobby are the first two rooms made with render/pano.py: through the open door, the glass and the rear windows stand the real sky, the woods and the courtyard as it is now. The made-up car on the first lift is still in the picture, as in the walk, until Kev answers. - Looked at all of them the whole way round.
 - HOLD UNTIL 14:00 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
+
+## 2026-12-26 11:44 · Pictures for the last stops without one, and the rooms with the real campus outside: electronics lecture lesson reception roof simulators toolwall waiting 
+- Done live with Kev ("Does this look real to you?").
+- electronics lecture lesson reception roof simulators toolwall waiting : 4096 wide, 9 samples in the courtyard, 10 to 11 elsewhere, 5 to 14 minutes each. - Electronics wall, Racing simulators, Tool wall and Helipad had no look-around picture. With them every stop of the tour has one. - waiting, lesson, reception, lecture: made with render/pano.py, so the sky, the woods and the courtyard outside are the real ones. The made-up car on the stage of the lecture hall is still in the picture, as in the walk, until Kev answers. - Looked at all of them the whole way round.
+- HOLD UNTIL 15:30 ON 12-26: the live session is making the other pictures and lands them itself. An hourly run that starts before then changes nothing, lands nothing and ends.
