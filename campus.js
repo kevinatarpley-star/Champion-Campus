@@ -16,7 +16,7 @@ import {buildPlaza} from './plaza.js?v=ad944709';
 import {buildStairs} from './stairs.js?v=6d3272f5';
 import {buildFacades} from './facades.js?v=917ca7ce';
 import {buildGarages} from './garages.js?v=335533b1';
-import {buildHQ} from './headquarters.js?v=8196f0d4';
+import {buildHQ} from './headquarters.js?v=16759072';
 import {buildAcademy,subjects} from './academy.js?v=1fe40209';
 import {buildPavilion,lightWater} from './pavilion.js?v=8e09a21f';
 const $=id=>document.getElementById(id),canvas=$('world'),coarse=matchMedia('(pointer:coarse)').matches,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
