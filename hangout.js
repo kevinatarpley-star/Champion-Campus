@@ -5,7 +5,9 @@ export function hangout(api){
  const pi=Math.PI,navy=mat(0x0b1c29,.43,.22),
        chrome=mat(0xb3b5b9,.23,.86),dark=mat(0x131c24,.49,.35),
        white=mat(0xede6cf,.35,.05),red=mat(0xb51825,.32,.38),
-       strip=new T.MeshBasicMaterial({color:0xffdaa0}),bean=mat(0x402011,.62,.03);
+       strip=new T.MeshBasicMaterial({color:0xffdaa0}),lamp=strip.clone(),bean=mat(0x402011,.62,.03);
+ // The discs under the hanging shades: real lamps in the look-around pictures (render/pano.py), light.js in the walk.
+ lamp.name='LED warm hanging';
  const bar=new T.Group();scene.add(bar);bar.rotation.y=pi/2;bar.position.set(-13.29,0,3.47);
  block(bar,0,0,4.74,2.16);shadow(bar,0,0,7.2,4.9,.66,.017);
  box(bar,0,1.32,-.91,4.83,2.64,.25,navy);
@@ -108,7 +110,7 @@ export function hangout(api){
    cyl(bar,x,2.548,.782,.073,.073,.052,brass);
    cyl(bar,x,2.114,.782,.026,.046,.091,dark);
    mesh(bar,shade,brass,x,2.014,.782);
-   cyl(bar,x,1.930,.782,.195,.195,.013,strip,48);
+   cyl(bar,x,1.930,.782,.195,.195,.013,lamp,48);
    cyl(bar,x,1.932,.782,.206,.208,.014,navy,48);
    cyl(bar,x,.368,1.808,.047,.071,.69,brass);cyl(bar,x,.062,1.808,.213,.26,.074,dark);
    mesh(bar,cushion,leather,x,.67,1.808);
@@ -215,6 +217,6 @@ export function hangout(api){
    cyl(pool,x,2.286,0,.036,.036,.186,brass,12);
    cyl(pool,x,2.197,0,.104,.261,.204,navy,48);
    cyl(pool,x,2.099,0,.261,.265,.021,brass,48);
-   cyl(pool,x,2.083,0,.242,.242,.016,strip,48);
+   cyl(pool,x,2.083,0,.242,.242,.016,lamp,48);
  }
 }

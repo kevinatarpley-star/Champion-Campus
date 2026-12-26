@@ -49,3 +49,7 @@
 ## 2026-12-26 03:54 · The food truck has pressed headlamp glass
 - Done live with Kev ("Does this look real to you?").
 - plaza-truck.js: his picture of the nose showed white plates where the headlamps are. They are sealed beams of 200 by 142 mm now, silvered, with fields of flutes pressed in the glass; the turn signals are ribbed amber.
+
+## 2026-12-26 06:06 · The lamps over the bar have a name
+- Done live with Kev ("Does this look real to you?").
+- hangout.js: the glowing discs under the hanging shades of the coffee bar and the billiards table are a material of their own, LED warm hanging. The walk looks the same. In the look-around pictures they are real lamps now and light the counter, the shelves and the cloth.
