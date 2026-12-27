@@ -550,6 +550,11 @@ def real_grass():
  blade=b.data.materials.new('Grass blades');g=Nodes(blade);who=g.node('ObjectInfo').outputs['Random'];isle=g.where.outputs['Random Per Island']
  col=g.mix(g.span(isle,0,1,0,1),(.042,.085,.014,1),(.115,.150,.036,1));col=g.mix(g.span(isle,.86,.9,0,.85),col,(.24,.20,.09,1));mid=g.noise(.32,4.,.6,(9,4,0));col=g.mix(g.span(mid,.46,.7,0,.5,True),col,(.15,.14,.05,1))
  g.set(Base_Color=col,Roughness=.5);tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.vec('SCALE',col,scale=1.3));both=g.node('MixShader');both.inputs[0].default_value=.35;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0])
+ # The wood on the hills is 12,000 trees, and a ray sent down to find the lawn was tried against every one of them: 18 ms
+ # a ray, three and a half minutes for one lawn. No tuft grows under that wood (the hills are not turf), so it stands
+ # aside while the lawn is measured and comes back after.
+ woods=[o for o in b.data.objects if o.name.startswith(('Forest ','Far forest '))]
+ for o in woods:o.hide_viewport=True
  eye=pos(*stop['eye']);dep=b.context.evaluated_depsgraph_get();im=picture(base+'/render/exported/trail-where.png',True);w_,h_=im.size;bare=np.empty(w_*h_*4,np.float32);im.pixels.foreach_get(bare);bare=bare.reshape(h_,w_,4)[...,:3].max(2)
  def tread(p):
   return bare[min(h_-1,max(0,int((p.y+379)/172*h_))),min(w_-1,max(0,int((p.x-213)/74*w_)))]>.12
@@ -571,6 +576,7 @@ def real_grass():
   V=np.stack([np.stack([at[:,0]+sx*c-sy*q,at[:,1]+sx*q+sy*c,at[:,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
   o=stand(mesh_of('Grass places %d'%ring,V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
   t=stand(tuft('Tuft %d'%ring,blades,half,tall),blade);t.parent=o;print('GRASS',len(at),'tufts to',r1,'m',flush=True)
+ for o in woods:o.hide_viewport=False
 
 def real_walks():
  # The sidewalks come out of the export as flat ribbons that lie in one another where two meet, at the very same
