@@ -870,6 +870,162 @@ def real_wood():
   g.set(Base_Color=g.vec('SCALE',g.vec('MULTIPLY',tuple(col[:3]),p.outputs[0]),scale=tone),Roughness=g.math('ADD',.44+.3*worn-.12,g.math('MULTIPLY',g.math('SUBTRACT',1.2,v),.14)),Metallic=0.,Normal=g.bump(near,.10+.35*worn,.0015))
   print('WOOD',m.name,faces,'faces',flush=True)
 
+def real_railing():
+ # The steel railing of the bridge, the ramps and the overlook (railing() in approach.js). The walk draws it with boxes:
+ # a flat bar on top, three thin bars, square posts that end on a plain kerb. On the bridge a visitor stands a hand from
+ # it, and boxes do not hold there. Here it is built the way a fabricator builds one, at the same places and heights:
+ #   top rail   HSS 3-1/2 x 2-1/2 x 3/16 laid flat (88.9 x 63.5 mm, outside corner radius twice the wall, AISC Manual
+ #              Table 1-11), in lengths of three bays with a 6 mm field splice over a sleeve
+ #   posts      HSS 2-1/2 x 2-1/2 x 3/16 (63.5 mm square), plumb, on a 6 x 6 x 1/2 in base plate over 20 mm of grout,
+ #              held by four 5/8 in galvanized anchor rods with hex nuts (15/16 in across flats) and washers (1-5/16 in)
+ #   rails      1 in Schedule 40 pipe (33.4 mm outside, ASME B36.10) between the posts, a fillet weld round every end
+ #   kerb       cast concrete, 300 x 260 mm, 20 mm chamfers, a sealed 12 mm joint in every second bay
+ # Black paint with dust on what faces up, a rubbed top where hands slide, chips and rust low down, and rust and rain
+ # marks down the kerb under each base plate. Nuts and welds are left out further than `far` metres from the eye.
+ if 'railing' in os.getenv('WITHOUT',''):return
+ BAR,THIN,POST,KERB=(.06,.09),(.025,.03),(.06,.06,.86),(.26,.30);far=env('RAIL_NEAR',45.)
+ def boxes(o):
+  # Every box in a mesh the export has merged. Corners are joined by place first, then what hangs together is one part.
+  # Two bars laid end to end share a face and come out as one part with a section in the middle.
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+  me.calc_loop_triangles();t=len(me.loop_triangles);tri=np.empty(t*3,np.int32);me.loop_triangles.foreach_get('vertices',tri);tri=tri.reshape(-1,3);face=np.empty(t,np.int32);me.loop_triangles.foreach_get('polygon_index',face)
+  key,inv=np.unique(np.round(co,4),axis=0,return_inverse=True);inv=inv.ravel();lab=np.arange(len(key));q=inv[tri]
+  while True:
+   new=lab.copy();low=lab[q].min(1)
+   for k in range(3):np.minimum.at(new,q[:,k],low)
+   new=new[new]
+   if (new==lab).all():break
+   lab=new
+  tl=lab[q[:,0]];order=np.argsort(tl,kind='stable');_,starts,counts=np.unique(tl[order],return_index=True,return_counts=True)
+  for st,cn in zip(starts,counts):
+   if cn%12:continue
+   pick=order[st:st+cn];T=co[tri[pick]];P=np.unique(np.round(T.reshape(-1,3),4),axis=0)
+   if len(P)%4 or len(P)<8:continue
+   E=T[:,[1,2,0]]-T;L=np.linalg.norm(E,axis=2);leg=np.ones_like(L,bool);leg[np.arange(len(L)),L.argmax(1)]=False;E,L=E[leg],L[leg]
+   u=E[L.argmax()]/L.max();side=np.abs(E@u)<.05*L+1e-4;E,L=E[side],L[side]
+   if not len(E):continue
+   v=E[L.argmax()]/L.max();d1=float(L.max());rest=np.abs(E@v)<.05*L+1e-4
+   if not rest.any():continue
+   d0=float(L[rest].max());along=P@u;by=np.argsort(along);cut=np.concatenate([[0],np.cumsum(np.diff(along[by])>.005)])
+   if (np.bincount(cut)!=4).any():continue
+   mid=[P[by[cut==k]].mean(0) for k in range(cut[-1]+1)]
+   yield tuple(sorted((d0,d1))),[(mid[k],mid[k+1]) for k in range(len(mid)-1)],face[pick]
+ same=lambda a,c:all(abs(x-y)<.003 for x,y in zip(a,c))
+ runs=[];gone=0;kerb_skin=None
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(('Finish 0d1116','Cast stone b4b1a8')):continue
+  steel=o.data.materials[0].name.startswith('Finish');drop=[]
+  for dims,spans,faces in boxes(o):
+   long=max(np.linalg.norm(c-a) for a,c in spans)
+   if steel and same(dims,BAR) and long>1.:runs+=spans;drop.append(faces)
+   elif steel and (same(dims,THIN) and long>1. or same(dims,POST[:2]) and abs(long-POST[2])<.003):drop.append(faces)
+   elif not steel and same(dims,KERB) and long>1.:drop.append(faces);kerb_skin=o.data.materials[0]
+  if drop:
+   bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();out={int(i) for i in np.concatenate(drop)};gone+=len(out)
+   bmesh.ops.delete(bm,geom=[bm.faces[i] for i in out],context='FACES');bm.to_mesh(o.data);bm.free()
+ if not runs or kerb_skin is None:print('RAILING none found: railing() in approach.js has changed, so it stays as the walk draws it',flush=True);return
+ # ---- Shapes. A part is points, their facings, where it lies along its member (u) and what it is (v), and faces.
+ bins={}
+ def add(skin,P,Q,faces,u=0.,v=0.):
+  V,N,U,F,n=bins.setdefault(skin,[[],[],[],[],0]);P=np.asarray(P,float);k=len(P);V.append(P);N.append(np.broadcast_to(np.asarray(Q,float),(k,3)))
+  uv=np.empty((k,2));uv[:,0]=u;uv[:,1]=v;U.append(uv);F+=[tuple(i+n for i in f) for f in faces];bins[skin][4]=n+k
+ unit=lambda a:a/np.linalg.norm(a)
+ def bar(skin,p0,p1,ax,prof,nor=None,v=0.,ends=True,u=None):
+  # One cross-section from p0 to p1. `prof` runs anticlockwise seen from p1; with `nor` the sides are round, without flat.
+  d=unit(p1-p0);ay=np.cross(d,ax);k=len(prof);ring=prof[:,:1]*ax+prof[:,1:]*ay;uu=(0.,float(np.linalg.norm(p1-p0))) if u is None else u
+  if nor is not None:
+   q=nor[:,:1]*ax+nor[:,1:]*ay;add(skin,np.concatenate([p0+ring,p1+ring]),np.concatenate([q,q]),[(i,(i+1)%k,(i+1)%k+k,i+k) for i in range(k)],np.repeat(uu,k),v)
+  else:
+   for i in range(k):
+    j=(i+1)%k;add(skin,[p0+ring[i],p0+ring[j],p1+ring[j],p1+ring[i]],unit(np.cross(ring[j]-ring[i],d)),[(0,1,2,3)],[uu[0],uu[0],uu[1],uu[1]],v)
+  if ends:add(skin,p0+ring,-d,[tuple(range(k-1,-1,-1))],uu[0],v);add(skin,p1+ring,d,[tuple(range(k))],uu[1],v)
+ def tube(wide,high,r,seg=5):
+  a=np.concatenate([q*math.pi/2+np.arange(seg+1)*math.pi/2/seg for q in range(4)]);cx=np.repeat([wide/2-r,-wide/2+r,-wide/2+r,wide/2-r],seg+1);cy=np.repeat([high/2-r,high/2-r,-high/2+r,-high/2+r],seg+1)
+  n=np.stack([np.cos(a),np.sin(a)],1);return np.stack([cx,cy],1)+r*n,n
+ def round_(r,n=20,turn=0.):
+  a=turn+np.arange(n)*2*math.pi/n;n_=np.stack([np.cos(a),np.sin(a)],1);return n_*r,n_
+ def seam(skin,at,out,up,size,rnd,v=0.):
+  # A fillet weld along a closed line in a corner: `out` and `up` are the two legs of the corner at each point.
+  k=len(at);mid=at.mean(0)
+  if np.cross(at-mid,np.roll(at,-1,0)-mid).sum(0)@up.mean(0)<0:at,out,up=at[::-1],out[::-1],up[::-1]
+  size=size*(1+rnd.uniform(-.22,.22,k));a=np.linspace(0,math.pi/2,4);rows=[at+out*(size*math.cos(t))[:,None]+up*(size*math.sin(t))[:,None] for t in a]
+  P=np.concatenate(rows);Q=np.concatenate([out*math.cos(t)+up*math.sin(t) for t in a]);add(skin,P,Q,[(i+j*k,(i+1)%k+j*k,(i+1)%k+(j+1)*k,i+(j+1)*k) for j in range(3) for i in range(k)],0.,v)
+ # ---- The pieces of one run.
+ Z=np.array((0.,0.,1.));eye=np.array(pos(*stop['eye']));rnd=np.random.default_rng(29);in_=25.4e-3
+ top_p,top_n=tube(3.5*in_,2.5*in_,2*.174*in_);post_p,post_n=tube(2.5*in_,2.5*in_,2*.174*in_,4);pipe_p,pipe_n=round_(1.315*in_/2,18)
+ sq=lambda half:np.array([(half,half),(-half,half),(-half,-half),(half,-half)])
+ kerb_p=np.array([(.15,0.),(.15,.24),(.13,.26),(-.13,.26),(-.15,.24),(-.15,0.)]);placed=[];counts=dict(posts=0,near=0,splices=0,joints=0)
+ runs=[(a,c) if (round(a[1],2),-round(a[0],2))>=(round(c[1],2),-round(c[0],2)) else (c,a) for a,c in runs];runs.sort(key=lambda r:(round(-r[0][1],2),round(r[0][0],2)))
+ for k,(a,c) in enumerate(runs):
+  a=a-Z*(1.12-.0007*k);c=c-Z*(1.12-.0007*k)   # The line the walk gives railing(): the foot of the kerb. Each run a hair higher, so no two lie in one plane.
+  u=unit(c-a);flat=np.array((u[0],u[1],0.));run=float(np.linalg.norm((c-a)[:2]));uh=unit(flat);h=np.cross(Z,uh);w=np.cross(u,h);n=max(1,round(run/2.4));step=float(np.linalg.norm(c-a))/n
+  # Kerb: lengths with a joint between them in every second bay, half-way between two posts. u counts posts, v is the drop below the top.
+  cuts=[-.15]+[(i+.5)*step for i in range(0,n,2) if n>1]+[n*step+.15];drops=np.array([.26,.02,0.,0.,.02,.26])
+  for i in range(len(cuts)-1):
+   p0=a+u*(cuts[i]+(.006 if i else 0.));p1=a+u*(cuts[i+1]-(.006 if i<len(cuts)-2 else 0.))
+   ring=kerb_p[:,:1]*h+kerb_p[:,1:]*w
+   for j in range(5):
+    add('kerb',[p0+ring[j],p0+ring[j+1],p1+ring[j+1],p1+ring[j]],unit(np.cross(ring[j+1]-ring[j],u)),[(0,1,2,3)],[cuts[i]/step,cuts[i]/step,cuts[i+1]/step,cuts[i+1]/step],[drops[j],drops[j+1],drops[j+1],drops[j]])
+   add('kerb',p0+ring,-u,[(5,4,3,2,1,0)],cuts[i]/step,.1);add('kerb',p1+ring,u,[(0,1,2,3,4,5)],cuts[i+1]/step,.1)
+   if i<len(cuts)-2:bar('filler',p1-u*.001,p1+u*.013,h,np.array([(.145,0.),(.145,.238),(.128,.255),(-.128,.255),(-.145,.238),(-.145,0.)]),ends=False);counts['joints']+=1
+  # Top rail: three bays to a length, a splice 150 mm past the post.
+  cuts=[-.04]+[i*step+.15 for i in range(3,n,3)]+[n*step+.04]
+  for i in range(len(cuts)-1):
+   bar('paint',a+Z*1.12+u*(cuts[i]+(.003 if i else 0.)),a+Z*1.12+u*(cuts[i+1]-(.003 if i<len(cuts)-2 else 0.)),h,top_p,top_n,1.,u=(cuts[i],cuts[i+1]))
+   if i<len(cuts)-2:bar('paint',a+Z*1.12+u*(cuts[i+1]-.05),a+Z*1.12+u*(cuts[i+1]+.05),h,top_p*np.array([(3.5*in_-.0096)/(3.5*in_),(2.5*in_-.0096)/(2.5*in_)]),top_n,4.,ends=False);counts['splices']+=1
+  for y in (.5,.72,.94):bar('paint',a+Z*y,c+Z*y,h,pipe_p,pipe_n,0.)
+  for i in range(n+1):
+   foot=a+u*(i*step)
+   if any(np.linalg.norm(foot-q)<.05 for q in placed):continue   # Two runs that meet end to end share a post.
+   placed.append(foot);counts['posts']+=1;near=np.linalg.norm(foot-eye)<far;counts['near']+=near
+   seat=foot+Z*(.26/w[2]);plate=seat+w*.02;base_=plate+w*.5*in_;post0=foot+Z*((.28+.5*in_)/w[2]);head=foot+Z*(1.12-1.25*in_)
+   # Grout with a sloped shoulder, the base plate, the post.
+   lo,hi=sq(.1),sq(.079);g0=seat+lo[:,:1]*u+lo[:,1:]*h;g1=plate+hi[:,:1]*u+hi[:,1:]*h
+   for j in range(4):
+    j1=(j+1)%4;add('grout',[g0[j],g0[j1],g1[j1],g1[j]],unit(np.cross(g0[j1]-g0[j],g1[j]-g0[j])),[(0,1,2,3)])
+   bar('paint',plate,base_,u,sq(3*in_),None,3.);bar('paint',post0-Z*.004,head+Z*.03,uh,post_p,post_n,2.,ends=False)
+   if not near:continue
+   ring=post_p[:,:1]*uh+post_p[:,1:]*h;out=post_n[:,:1]*uh+post_n[:,1:]*h
+   seam('paint',post0+ring,out,np.tile(Z,(len(ring),1)),.006,rnd,3.);seam('paint',head+ring,out,np.tile(-Z,(len(ring),1)),.005,rnd,2.)
+   for y in (.5,.72,.94):
+    for way in (-1.,1.):
+     if (i==0 and way<0) or (i==n and way>0):continue
+     at=foot+Z*y+uh*way*(1.25*in_);rim=pipe_n[:,:1]*h+pipe_n[:,1:]*np.cross(uh,h)
+     seam('paint',at+rim*(1.315*in_/2),rim,np.tile(uh*way,(len(rim),1)),.004,rnd,0.)
+   for sx in (-1,1):
+    for sy in (-1,1):
+     at=base_+u*(sx*2*in_)+h*(sy*2*in_);tall=rnd.uniform(.008,.024);turn=rnd.uniform(0,math.pi/3)
+     wp,wn=round_(1.3125*in_/2,14);bar('zinc',at,at+w*.095*in_,u,wp,wn,0.);hp,_=round_(15/16*in_/math.sqrt(3),6,turn);bar('zinc',at+w*.095*in_,at+w*(.095+35/64)*in_,u,hp,None,1.)
+     tp,tn=round_(5/16*in_,10);bar('zinc',at+w*(.095+35/64)*in_,at+w*((.095+35/64)*in_+tall),u,tp,tn,2.)
+ # ---- Skins.
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ paint,g=skin_of('Railing paint');uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);part=uv.outputs[1];up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+ top=g.span(up.outputs[2],.25,.9,0.,1.,True);cloud=g.noise(2.6,4.,.6,(4,1,7));fine=g.noise(55.,3.,.6,(2,5,3));hand=g.math('MULTIPLY',g.span(part,.5,.9,0.,1.),g.math('MULTIPLY',g.span(part,1.1,1.5,1.,0.),top))
+ dust=g.math('MULTIPLY',g.math('MULTIPLY',top,g.span(cloud,.3,.72,.3,1.,True)),g.math('SUBTRACT',1.,g.math('MULTIPLY',hand,.7)))
+ low=g.span(part,1.5,2.6,0.,1.);chip=g.math('MULTIPLY',g.span(g.noise(210.,2.,.5,(8,3,1)),.70,.74,0.,1.,True),g.span(g.noise(9.,3.,.6,(1,6,2)),.52,.66,0.,1.,True))
+ chip=g.math('MULTIPLY',chip,g.math('ADD',.25,g.math('MULTIPLY',low,.75)));rust=g.mix(g.span(g.noise(30.,2.,.5,(5,5,9)),.4,.6,0.,1.,True),(.085,.078,.072,1),(.115,.040,.016,1))
+ col=g.vec('SCALE',(.0135,.0165,.0215),scale=g.math('MULTIPLY',g.span(cloud,.3,.7,.86,1.14),g.span(fine,.3,.7,.95,1.05)));col=g.mix(g.math('MULTIPLY',dust,.40),col,(.150,.140,.122,1));col=g.mix(chip,col,rust)
+ rough=g.math('ADD',g.math('ADD',g.span(cloud,.3,.7,.24,.34),g.math('MULTIPLY',dust,.38)),g.math('SUBTRACT',g.math('MULTIPLY',chip,.4),g.math('MULTIPLY',hand,.07)))
+ g.set(Base_Color=col,Roughness=rough,Metallic=0.,Normal=g.bump(g.math('SUBTRACT',g.math('MULTIPLY',g.noise(420.,2.,.5),.25),chip),.25,.0004));g.bs.inputs['Specular IOR Level'].default_value=.5
+ zinc,g=skin_of('Railing anchors');cloud=g.noise(26.,3.,.6,(3,3,8));age=g.span(g.noise(7.,3.,.6,(6,2,2)),.5,.75,0.,1.,True)
+ g.set(Base_Color=g.mix(g.math('MULTIPLY',age,.7),g.vec('SCALE',(.42,.43,.44),scale=g.span(cloud,.3,.7,.8,1.15)),(.16,.075,.035,1)),Metallic=g.math('SUBTRACT',1.,g.math('MULTIPLY',age,.8)),Roughness=g.span(cloud,.3,.7,.42,.62))
+ grout,g=skin_of('Railing grout');g.set(Base_Color=g.vec('SCALE',(.36,.35,.33),scale=g.span(g.noise(40.,3.,.6),.3,.7,.85,1.12)),Roughness=.92,Normal=g.bump(g.noise(260.,2.,.5),.5,.001));g.bs.inputs['Specular IOR Level'].default_value=.2
+ filler,g=skin_of('Railing joint filler');g.set(Base_Color=g.vec('SCALE',(.075,.070,.064),scale=g.span(g.noise(90.,2.,.5),.3,.7,.7,1.3)),Roughness=.95);g.bs.inputs['Specular IOR Level'].default_value=.1
+ # The kerb keeps the cast stone it had (real_stone has run) and takes the marks of the posts: rust and rain down both
+ # faces under every base plate, wet dirt along the foot, and a little soot on top.
+ kerb=kerb_skin.copy();kerb.name='Railing kerb';g=Nodes(kerb);old=g.colour();uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);along,drop=uv.outputs[0],uv.outputs[1]
+ off=g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',g.math('FRACT',g.math('ADD',along,.5)),.5)),2.4);wob=g.noise(5.,3.,.6,(1,9,4));thin_=g.noise(70.,2.,.5,(7,1,3))
+ run_=g.math('MULTIPLY',g.span(g.math('ADD',off,g.math('MULTIPLY',g.math('SUBTRACT',wob,.5),.12)),.035,.105,1.,0.,True),g.math('MULTIPLY',g.span(drop,.004,.03,0.,1.,True),g.span(drop,.03,.26,1.,.35)))
+ run_=g.math('MULTIPLY',run_,g.span(thin_,.25,.75,.45,1.));foot=g.math('MULTIPLY',g.span(drop,.16,.26,0.,1.,True),g.span(wob,.3,.7,.35,1.))
+ stain=g.mix(g.math('MULTIPLY',run_,.78),(1.,1.,1.,1),(.50,.36,.24,1));stain=g.vec('SCALE',stain,scale=g.math('SUBTRACT',1.,g.math('MULTIPLY',foot,.34)))
+ g.set(Base_Color=g.vec('MULTIPLY',old if isinstance(old,b.types.NodeSocket) else tuple(old[:3]),stain))
+ skins=dict(paint=paint,zinc=zinc,grout=grout,filler=filler,kerb=kerb);faces=0
+ for name,(V,N,U,F,n) in bins.items():
+  me=b.data.meshes.new('Railing '+name);me.from_pydata(np.concatenate(V).tolist(),[],F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));U=np.concatenate(U)
+  ix=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',ix);me.uv_layers.new(name='UV').data.foreach_set('uv',U[ix].astype(np.float32).ravel());me.update()
+  me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Railing '+name);faces+=len(F)
+ print('RAILING',len(runs),'runs,',counts['posts'],'posts,',int(counts['near']),'of them near with nuts and welds,',counts['splices'],'splices,',counts['joints'],'kerb joints,',faces,'faces for',gone,'taken out',flush=True)
+
 clock=time.time()
 def lap_(what):
  global clock
@@ -878,7 +1034,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_wood,real_paving,real_walks,real_ground,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_wood,real_paving,real_walks,real_ground,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
