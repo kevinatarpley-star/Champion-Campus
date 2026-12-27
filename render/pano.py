@@ -89,13 +89,31 @@ def pair(stop):
  elif np.percentile(shift[seen],98)<1:why.append('nothing shifts, so there is no depth (the same picture twice?)')
  print('PAIR OK' if not why else 'PAIR SUSPECT: '+'; '.join(why)+'. Open render/'+stop+'-pair-leftover.jpg and look where it is bright.')
  sys.exit(1 if why else 0)
+def lay_published(stop,out):
+ # No whole picture was made in this run, so the piece goes into the published one, pano/<stop>.jpg, in its finished
+ # colours, with the same fading edge. That is right when one thing has changed since that picture was made and the
+ # piece holds all of it: the rest of the campus, the export and the stop's settings must be the same, or the edge of
+ # the piece shows. The picture keeps its own JPEG tables, so what lies outside the piece stays as it was.
+ from PIL import Image, JpegImagePlugin
+ src=Image.open(base+'/pano/'+stop+'.jpg');tables,sampling=src.quantization,JpegImagePlugin.get_sampling(src)
+ whole=np.asarray(src.convert('RGB')).astype(np.float32);part=np.asarray(Image.open(out+'-piece.jpg').convert('RGB')).astype(np.float32)
+ H,W=whole.shape[:2];left,_,_,top=[float(v) for v in os.environ['PIECE'].split(',')];h,w=part.shape[:2];x,y=round(left*W),H-round(top*H);best=None
+ for dy in range(max(-2,-y),min(2,H-h-y)+1):
+  for dx in range(max(-2,-x),min(2,W-w-x)+1):
+   e=float(np.abs(whole[y+dy:y+dy+h,x+dx:x+dx+w]-part).mean());best=min(best,(e,dy,dx)) if best else (e,dy,dx)
+ y+=best[1];x+=best[2];ramp=lambda n:np.clip((np.minimum(np.arange(n),np.arange(n)[::-1])+.5)/24,0,1);m=(ramp(h)[:,None]*ramp(w)[None])[...,None]
+ whole[y:y+h,x:x+w]=whole[y:y+h,x:x+w]*(1-m)+part*m
+ Image.fromarray(np.clip(whole+.5,0,255).astype(np.uint8)).save(out+'.jpg',qtables=tables,subsampling=sampling)
+ print('LAID',w,'x',h,'at',x,y,'into pano/'+stop+'.jpg: the piece is',round(best[0],2),'grey levels from what lay there. Saved',out+'.jpg');sys.exit(0)
 def lay(stop):
  # A piece rendered again with many samples (PIECE, see below) goes into the stop's picture, in light, not in the
  # finished JPEG, with an edge that fades over 24 pixels. Use it where small lettering or a dim room came out soft.
  import OpenEXR
  def read(path):
   with OpenEXR.File(path) as f:return np.asarray(f.channels()['RGB'].pixels,np.float32).copy()
- out=base+'/render/'+stop+'-pano';whole,part=read(out+'.exr'),read(out+'-piece.exr');H,W=whole.shape[:2];left,_,_,top=[float(v) for v in os.environ['PIECE'].split(',')]
+ out=base+'/render/'+stop+'-pano'
+ if not os.path.exists(out+'.exr'):lay_published(stop,out)
+ whole,part=read(out+'.exr'),read(out+'-piece.exr');H,W=whole.shape[:2];left,_,_,top=[float(v) for v in os.environ['PIECE'].split(',')]
  h,w=part.shape[:2];x,y=round(left*W),H-round(top*H);best=None
  for dy in range(-2,3):
   for dx in range(-2,3):
@@ -1106,6 +1124,21 @@ def real_railing():
   me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Railing '+name);faces+=len(F)
  print('RAILING',len(runs),'runs,',counts['posts'],'posts,',int(counts['near']),'of them near with nuts and welds,',counts['splices'],'splices,',counts['joints'],'kerb joints,',faces,'faces for',gone,'taken out',flush=True)
 
+def parts_of(o):
+ # What hangs together in a mesh the export has merged: its corners low and high, and its faces.
+ me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ me.calc_loop_triangles();t=len(me.loop_triangles);tri=np.empty(t*3,np.int32);me.loop_triangles.foreach_get('vertices',tri);tri=tri.reshape(-1,3);face=np.empty(t,np.int32);me.loop_triangles.foreach_get('polygon_index',face)
+ key,inv=np.unique(np.round(co,4),axis=0,return_inverse=True);inv=inv.ravel();lab=np.arange(len(key));q=inv[tri]
+ while True:
+  new=lab.copy();low=lab[q].min(1)
+  for k in range(3):np.minimum.at(new,q[:,k],low)
+  new=new[new]
+  if (new==lab).all():break
+  lab=new
+ tl=lab[q[:,0]];order=np.argsort(tl,kind='stable');_,starts,counts=np.unique(tl[order],return_index=True,return_counts=True)
+ for st,cn in zip(starts,counts):
+  pick=order[st:st+cn];P=key[np.unique(q[pick])];yield P.min(0),P.max(0),face[pick]
+
 def real_lamps():
  # The street lamps of the boulevard and the parking fields (pole() in approach.js). The walk draws one as a ten-sided
  # stick on a cone, with flat bars for arms and a lit cream plate for a lamp, and the bars of its banners end a hand
@@ -1124,20 +1157,7 @@ def real_lamps():
  # its foot. `WITHOUT=streetlight` leaves the lamps of the walk, to compare.
  if 'streetlight' in os.getenv('WITHOUT',''):return
  in_=25.4e-3;Z=np.array((0.,0.,1.));unit=lambda a:np.asarray(a,float)/np.linalg.norm(a);same=lambda a,c:all(abs(x-y)<.004 for x,y in zip(a,c))
- def parts(o):
-  # What hangs together in a mesh the export has merged: its corners low and high, and its faces.
-  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
-  me.calc_loop_triangles();t=len(me.loop_triangles);tri=np.empty(t*3,np.int32);me.loop_triangles.foreach_get('vertices',tri);tri=tri.reshape(-1,3);face=np.empty(t,np.int32);me.loop_triangles.foreach_get('polygon_index',face)
-  key,inv=np.unique(np.round(co,4),axis=0,return_inverse=True);inv=inv.ravel();lab=np.arange(len(key));q=inv[tri]
-  while True:
-   new=lab.copy();low=lab[q].min(1)
-   for k in range(3):np.minimum.at(new,q[:,k],low)
-   new=new[new]
-   if (new==lab).all():break
-   lab=new
-  tl=lab[q[:,0]];order=np.argsort(tl,kind='stable');_,starts,counts=np.unique(tl[order],return_index=True,return_counts=True)
-  for st,cn in zip(starts,counts):
-   pick=order[st:st+cn];P=key[np.unique(q[pick])];yield P.min(0),P.max(0),face[pick]
+ parts=parts_of
  found=[];poles=[]
  for o in list(b.data.objects):
   if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(('Finish 0d1116','LED warm street')):continue
@@ -1267,6 +1287,146 @@ def real_lamps():
   ix=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',ix);me.uv_layers.new(name='UV').data.foreach_set('uv',U[ix].astype(np.float32).ravel());me.update()
   me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Street lamp '+name);faces+=len(F)
  print('STREET LAMPS',len(poles),'poles,',heads,'heads,',rods,'banner rods,',faces,'faces for',gone,'taken out',flush=True)
+
+def real_kerb():
+ # The kerb round the median of the boulevard. The walk builds the median as one box 22 cm high with the lawn laid on
+ # it (approach.js), so its kerb is a pale band 20 cm wide with a knife edge, 178 m long without a joint. At
+ # `boulevard` it lies 1.75 m from the visitor. Here it is cast the way a kerb is cast, on the same line and to the
+ # same height:
+ #   section  8 in wide at the foot; the face leans back 1 in; the front edge is rounded to 1 in; the top stands 19 cm
+ #            above the road, as the walk has it
+ #   joints   a contraction joint about every 10 ft and an expansion joint with a 1/2 in filler board about every
+ #            90 ft; none is sealed, because this kerb has no gutter cast on it
+ #   finish   a light broom finish with the brush marks along the kerb line, a smooth band where the edger ran, a
+ #            formed face with blow holes; the line wavers a few millimetres, within 1/4 in under a 10 ft straightedge
+ #   wear     road spray and tire rubber on the face, rain streaks under the top edge, dirt in the joints and under
+ #            them, a hair crack across one piece in five, soil where the lawn lies against it and silt at its foot
+ # The round noses of the median are cast with it. WITHOUT=median leaves the box of the walk, to compare.
+ if 'median' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;LEAN,EDGE,PITCH,EVERY,GROOVE,LIP=1*in_,1*in_,120*in_,9,1.5*in_,.003;HALF={'g':.0025,'x':.25*in_}
+ Z=np.array((0.,0.,1.));rnd=np.random.default_rng(53);box=lawn=None
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(('Cast stone','Mown lawn')):continue
+  stone=o.data.materials[0].name.startswith('Cast')
+  for lo,hi,faces in parts_of(o):
+   d=hi-lo
+   if d[1]<60.:continue
+   if stone and abs(d[0]-6.)<.02 and abs(d[2]-.22)<.004:box=(o,lo,hi,faces)
+   if not stone and abs(d[0]-5.6)<.02 and abs(d[2]-.03)<.004:lawn=(lo,hi)
+ if not box or not lawn:print('MEDIAN KERB none found: the median of the boulevard in approach.js has changed, so it stays as the walk draws it',flush=True);return
+ o,lo,hi,faces=box;bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();gone={int(i) for i in faces}
+ bmesh.ops.delete(bm,geom=[bm.faces[i] for i in gone],context='FACES');bm.to_mesh(o.data);bm.free()
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get()
+ X0,X1,TOP=float(lo[0]),float(hi[0]),float(hi[2]);R=(X1-X0)/2;XC=(X0+X1)/2;YS,YN=float(lo[1])+R,float(hi[1])-R;BAND=float(lawn[0][0])-X0;LAWN=float(lawn[1][2]);BACK=BAND+.012
+ hit,loc,*_=s.ray_cast(dep,Vector((X1+.3,(YS+YN)/2,TOP+.3)),Vector((0,0,-1)));ROAD=float(loc.z) if hit and 0.<loc.z<TOP-.1 else .03;H=TOP-ROAD
+ # The line of the kerb, once round: the east side northward, the north nose, the west side southward, the south nose.
+ LS=YN-YS;LA=math.pi*R
+ runs=[('line',np.array((X1,YS,0.)),np.array((0.,1.,0.)),np.array((1.,0.,0.)),LS),('arc',np.array((XC,YN,0.)),0.,R,LA),
+       ('line',np.array((X0,YN,0.)),np.array((0.,-1.,0.)),np.array((-1.,0.,0.)),LS),('arc',np.array((XC,YS,0.)),math.pi,R,LA)]
+ def along_(run,S):
+  # Points on the foot of the kerb face, the way the kerb runs there and the way out to the road.
+  S=np.atleast_1d(np.asarray(S,float))
+  if run[0]=='line':return run[1]+np.outer(S,run[2]),np.tile(run[2],(len(S),1)),np.tile(run[3],(len(S),1))
+  a=run[2]+S/run[3];n=np.stack([np.cos(a),np.sin(a),np.zeros(len(S))],1);return run[1]+n*run[3],np.stack([-np.sin(a),np.cos(a),np.zeros(len(S))],1),n
+ ph=rnd.uniform(0,6.28,6)
+ def waver(S):
+  # No kerb is laid to a ruler: a few millimetres out and in, up and down, slowly.
+  S=np.asarray(S,float);return .003*np.sin(S*.86+ph[0])+.0015*np.sin(S*2.17+ph[1])+.0006*np.sin(S*7.9+ph[2]),.0025*np.sin(S*.71+ph[3])+.0012*np.sin(S*2.6+ph[4])+.0005*np.sin(S*9.3+ph[5])
+ # The section: points (out from the foot of the face, up), their facings, and how far each lies from the front edge
+ # (unrolled: below zero on top, above zero down the face).
+ tilt=math.atan2(LEAN,H-EDGE);arc=np.linspace(0.,math.pi/2-tilt,7);tc=-LEAN-EDGE;nf=np.array((math.cos(tilt),math.sin(tilt)))
+ E=np.array((tc+EDGE*nf[0],TOP-EDGE+EDGE*nf[1]));down=np.array((0.,ROAD))-E;down/=np.linalg.norm(down);B=np.array((0.,ROAD))+down*(.05/abs(down[1]))
+ P0=np.array([(-BACK,TOP-.03),(-BACK,TOP),(-BACK,TOP)]+[(tc+EDGE*math.sin(x),TOP-EDGE+EDGE*math.cos(x)) for x in arc]+[tuple(B)])
+ N0=np.array([(-1.,0.),(-1.,0.),(0.,1.)]+[(math.sin(x),math.cos(x)) for x in arc]+[tuple(nf)])
+ Q0=np.array([-(tc+BACK)-.03,-(tc+BACK),-(tc+BACK)]+[EDGE*x for x in arc]+[EDGE*arc[-1]+float(np.linalg.norm(B-E))]);K=len(P0);QUADS=[i for i in range(K-1) if i!=1]
+ def ring(sink):
+  P=P0-N0*sink
+  if sink>EDGE*.8:
+   e=E-nf*sink;P[3:3+len(arc)]=e+down*((TOP-sink-e[1])/down[1])   # Deep in a joint the rounded edge has closed to a corner.
+  return P
+ bins={k:[[],[],[],[],0] for k in ('kerb','filler','soil','silt')}
+ def add(skin,P,Q,A,faces):
+  V,N,U,F,n=bins[skin];P=np.asarray(P,float).reshape(-1,3);V.append(P);N.append(np.asarray(Q,float).reshape(-1,3));U.append(np.asarray(A,float).reshape(len(P),-1));F.extend(tuple(i+n for i in f) for f in faces);bins[skin][4]=n+len(P)
+ def rows_(run,soff,stations,pour,crack,s0):
+  # Sections one after the other. A station: where, how far sunk, which way its facing leans, metres to the nearest joint.
+  S=np.array([st[0] for st in stations]);C,T,Nn=along_(run,S);dn,dz=waver(soff+S);out=[]
+  for j,(at,sink,lean,near) in enumerate(stations):
+   P=ring(sink);X=C[j]+np.outer(P[:,0]+dn[j],Nn[j])+np.outer(P[:,1]+dz[j],Z);Q=np.outer(N0[:,0],Nn[j])+np.outer(N0[:,1],Z)
+   if lean:Q=Q+T[j]*lean;Q=Q/np.linalg.norm(Q,axis=1)[:,None]
+   out.append((X,Q,np.column_stack([Q0,np.full(K,soff+at),np.full(K,near),np.full(K,pour),P0[:,0]+BAND,P0[:,1]-ROAD,np.full(K,at-s0),np.full(K,crack)]),T[j]))
+  return out
+ def length_(skin,rows):
+  for (Xa,Qa,Aa,_),(Xb,Qb,Ab,_) in zip(rows,rows[1:]):add(skin,np.concatenate([Xa,Xb]),np.concatenate([Qa,Qb]),np.concatenate([Aa,Ab]),[(i,i+1,i+1+K,i+K) for i in QUADS])
+ def cap(row,way):
+  X,Q,A,t=row;keep=[0,1]+list(range(3,K));pts=np.vstack([X[keep],(X[0]-Z*(H+.02))[None]]);m=len(pts);order=list(range(m))
+  if float(sum(np.cross(pts[i],pts[(i+1)%m]) for i in range(m))@t)*way<0:order.reverse()
+  add('kerb',pts,np.tile(t*way,(m,1)),np.vstack([A[keep],A[:1]]),[tuple(order)])
+ count=dict(pieces=0,grooves=0,boards=0,cracks=0);soff=0.
+ for r,run in enumerate(runs):
+  L=run[4];m=max(1,round(L/PITCH));step=.75 if run[0]=='line' else .2;first=(5,0,2,0)[r];pour=rnd.random()
+  marks=[(L*j/m,'x' if run[0]=='line' and j%EVERY==first else 'g') for j in range(m)]+[(L,'g')]
+  for (sa,ka),(sb,kb) in zip(marks,marks[1:]):
+   if ka=='x':pour=rnd.random()
+   a0,a1=sa+HALF[ka],sb-HALF[kb];crack=rnd.random();near=lambda at:min(at-a0,a1-at)
+   st=[(a0,LIP,-1.,0.)]+[(at,0.,0.,near(at)) for at in np.linspace(a0+LIP,a1-LIP,max(2,int(math.ceil((a1-a0)/step))+1))]+[(a1,LIP,1.,0.)]
+   rows=rows_(run,soff,st,pour,crack,a0);length_('kerb',rows);cap(rows[0],-1.);cap(rows[-1],1.);count['pieces']+=1;count['cracks']+=crack<.2
+   # The bottom of a groove, and in an expansion joint the filler board, 6 mm down.
+   if ka=='g':length_('kerb',rows_(run,soff,[(sa-HALF['g']-.001,GROOVE,0.,0.),(sa+HALF['g']+.001,GROOVE,0.,0.)],.5,1.,sa));count['grooves']+=1
+   else:length_('filler',rows_(run,soff,[(sa-HALF['x']-.001,.006,0.,0.),(sa+HALF['x']+.001,.006,0.,0.)],.5,1.,sa));count['boards']+=1
+  if run[0]=='line':
+   # Soil and thatch where the lawn lies against the back of the kerb: the turf stands 2 cm above the concrete.
+   S=np.arange(.2,L-.2,.04);n=len(S);C,T,Nn=along_(run,S);dn,dz=waver(soff+S);knots=np.arange(0.,L+.2,.13);wide=np.interp(S,knots,.006+.034*rnd.random(len(knots))**1.5);lift=TOP+dz+(LAWN-TOP)*np.interp(S,knots,rnd.uniform(.5,.9,len(knots)))
+   P=np.stack([C-Nn*(BAND+.015)+Z*(LAWN-.003),C+Nn*(.35*wide-BAND)[:,None]+np.outer(lift,Z),C+Nn*(wide-BAND)[:,None]+np.outer(TOP+dz+.0004,Z)],1)
+   Q=np.stack([np.tile(Z,(n,1)),Nn*.45+Z*.9,Nn*.8+Z*.6],1);Q/=np.linalg.norm(Q,axis=2)[...,None]
+   add('soil',P,Q,np.zeros((n*3,8)),[(j*3+i,j*3+i+1,j*3+i+4,j*3+i+3) for j in range(n-1) for i in (0,1)])
+   # Silt and grit in patches at the foot of the face, where the sweeper does not reach.
+   S=np.arange(0.,L,.05);n=len(S);C,T,Nn=along_(run,S);dn,dz=waver(soff+S);knots=np.arange(0.,L+.5,.4);wide=np.interp(S,knots,.004+.055*np.clip((rnd.random(len(knots))-.35)*1.6,0.,1.)**1.3);tall=np.minimum(.007,wide*.22)
+   P=np.stack([C+Nn*(dn-.004)[:,None]+np.outer(ROAD+tall,Z),C+Nn*(dn+wide*.45)[:,None]+np.outer(ROAD+tall*.45+.0006,Z),C+Nn*(dn+wide)[:,None]+np.outer(np.full(n,ROAD+.0006),Z)],1)
+   Q=np.stack([Nn*.3+Z,Nn*.25+Z,np.tile(Z,(n,1))],1);Q/=np.linalg.norm(Q,axis=2)[...,None]
+   add('silt',P,Q,np.zeros((n*3,8)),[(j*3+i,j*3+i+1,j*3+i+4,j*3+i+3) for j in range(n-1) for i in (0,1)])
+  soff+=L
+ # The noses are paved inside the kerb, a little under its top.
+ for C_,a0,way in ((np.array((XC,YN,0.)),0.,1.),(np.array((XC,YS,0.)),math.pi,-1.)):
+  a=a0+np.linspace(0.,math.pi,41);rc=R-BAND-.006;end=float(lawn[1][1])-.03 if way>0 else float(lawn[0][1])+.03
+  P=np.concatenate([C_+np.stack([np.cos(a),np.sin(a),np.zeros(41)],1)*rc,[(XC-way*rc,end,0.),(XC+way*rc,end,0.)]])+Z*(TOP-.006)
+  add('kerb',P,np.tile(Z,(43,1)),np.column_stack([np.full(43,-.12),P[:,0],np.full(43,9.),np.full(43,.5),np.full(43,.5),np.full(43,H),np.zeros(43),np.ones(43)]),[tuple(range(43))])
+ # ---- Skins. The concrete knows of a point: how far it is from the front edge and along the kerb (UV), how far from
+ # the nearest joint and which pour it is (Joint), how far from the lawn and how high above the road (Back), and
+ # where in its piece it lies, with a number that says whether the piece has cracked (Piece).
+ kerb=b.data.materials.new('Median kerb');g=Nodes(kerb)
+ def pair_(name):
+  n=g.node('UVMap');n.uv_map=name;x=g.node('SeparateXYZ');g.L.new(n.outputs[0],x.inputs[0]);return x.outputs[0],x.outputs[1]
+ def weave(a,ka,c,kc,detail=2.,rough=.5):
+  comb=g.node('CombineXYZ');g.put(comb,0,g.math('MULTIPLY',a,ka));g.put(comb,1,g.math('MULTIPLY',c,kc));n=g.node('TexNoise');g.put(n,'Scale',1.);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(comb.outputs[0],n.inputs['Vector']);return n.outputs[0]
+ q,along=pair_('UV');near,pour=pair_('Joint');back,high=pair_('Back');sl,crk=pair_('Piece')
+ big=g.noise(.7,4.,.6,(3,8,1));mid=g.noise(6.,3.,.6,(6,1,4));fine=g.noise(140.,2.,.5,(2,2,9));wob=g.noise(8.,3.,.6,(5,5,2))
+ face=g.span(q,.012,.04,0.,1.,True);smooth=g.math('MAXIMUM',g.span(near,.03,.045,1.,0.,True),g.span(q,-.04,-.024,0.,1.,True))   # the formed face; where the jointer and the edger ran
+ spray=g.math('MULTIPLY',g.span(high,0.,.11,1.,0.,True),g.span(wob,.3,.7,.5,1.))
+ rubber=g.math('MULTIPLY',g.math('MULTIPLY',g.span(weave(along,.8,q,26.,3.,.6),.66,.76,0.,1.,True),g.span(q,0.,.02,0.,1.,True)),g.span(q,.07,.13,1.,0.,True))
+ streak=g.math('MULTIPLY',g.span(weave(along,45.,q,2.),.55,.78,0.,1.,True),face)
+ corner=g.math('MULTIPLY',g.span(g.math('ADD',back,g.math('MULTIPLY',g.math('SUBTRACT',wob,.5),.06)),0.,.075,1.,0.,True),g.span(g.noise(1.9,3.,.6,(9,2,6)),.3,.7,.45,1.,True))
+ seam=g.span(near,0.,.012,1.,0.,True);drip=g.math('MULTIPLY',face,g.span(g.math('ADD',near,g.math('MULTIPLY',g.math('SUBTRACT',wob,.5),.03)),0.,.045,1.,0.,True))
+ stain=g.math('MULTIPLY',g.span(g.noise(1.1,4.,.65,(11,3,5)),.54,.7,0.,1.,True),g.math('SUBTRACT',1.,face))
+ holes=g.math('MULTIPLY',g.span(g.noise(150.,2.,.5,(4,4,6)),.73,.79,0.,1.,True),face)
+ wander=g.math('MULTIPLY',g.math('SUBTRACT',weave(q,28.,pour,60.,3.,.6),.5),.07)
+ crack=g.math('MULTIPLY',g.span(g.math('ABSOLUTE',g.math('SUBTRACT',g.math('ADD',sl,wander),g.span(pour,0.,1.,.9,2.2))),.0005,.0017,1.,0.),g.span(crk,.2,.21,1.,0.))
+ tone=g.math('MULTIPLY',g.math('MULTIPLY',g.span(big,.38,.62,.84,1.12),g.span(mid,.35,.65,.92,1.07)),g.math('MULTIPLY',g.span(fine,.25,.75,.93,1.07),g.span(pour,0.,1.,.9,1.08)))
+ for mark,share in ((smooth,.06),(stain,.2),(spray,.3),(streak,.2),(drip,.18),(seam,.45),(holes,.35),(crack,.6)):tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share)))
+ col=g.mix(g.math('MULTIPLY',spray,.3),g.vec('SCALE',(.40,.39,.365),scale=tone),(.15,.13,.105,1));col=g.mix(g.math('MULTIPLY',rubber,.6),col,(.024,.024,.026,1));col=g.mix(g.math('MULTIPLY',corner,.8),col,(.075,.066,.052,1))
+ lines=weave(q,330.,along,5.);height=g.math('SUBTRACT',g.math('ADD',g.math('MULTIPLY',lines,g.math('SUBTRACT',1.,smooth)),g.math('MULTIPLY',g.noise(520.,2.,.5,(1,4,4)),.35)),g.math('ADD',g.math('MULTIPLY',holes,1.5),g.math('MULTIPLY',crack,2.)))
+ g.set(Base_Color=col,Roughness=g.math('ADD',g.math('SUBTRACT',.84,g.math('MULTIPLY',smooth,.14)),g.math('MULTIPLY',corner,.1)),Metallic=0.,Normal=g.bump(height,.8,.002));g.bs.inputs['Specular IOR Level'].default_value=.35
+ board=b.data.materials.new('Kerb joint filler');g=Nodes(board);g.set(Base_Color=g.vec('SCALE',(.05,.047,.043),scale=g.span(g.noise(90.,2.,.5),.3,.7,.7,1.3)),Roughness=.95);g.bs.inputs['Specular IOR Level'].default_value=.1
+ soil=b.data.materials.new('Kerb soil');g=Nodes(soil);g.set(Base_Color=g.mix(g.span(g.noise(60.,3.,.6,(2,6,1)),.3,.7,0.,1.,True),(.028,.022,.015,1),(.072,.058,.040,1)),Roughness=.95,Normal=g.bump(g.noise(170.,3.,.6,(5,1,8)),.9,.004));g.bs.inputs['Specular IOR Level'].default_value=.1
+ silt=b.data.materials.new('Kerb silt');g=Nodes(silt);grit=g.span(g.noise(260.,2.,.5,(1,7,3)),.62,.72,0.,1.,True)
+ g.set(Base_Color=g.mix(g.math('MULTIPLY',grit,.6),g.vec('SCALE',(.20,.18,.15),scale=g.span(g.noise(40.,3.,.6,(3,1,2)),.3,.7,.75,1.2)),(.05,.042,.033,1)),Roughness=.95,Normal=g.bump(g.noise(300.,2.,.5,(4,4,1)),.7,.002));g.bs.inputs['Specular IOR Level'].default_value=.15
+ skins=dict(kerb=kerb,filler=board,soil=soil,silt=silt);total=0
+ for name,(V,N,U,F,n) in bins.items():
+  if not F:continue
+  me=b.data.meshes.new('Median kerb '+name);me.from_pydata(np.concatenate(V).tolist(),[],F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));U=np.concatenate(U)
+  ix=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',ix)
+  for j,layer in enumerate(('UV','Joint','Back','Piece')):me.uv_layers.new(name=layer).data.foreach_set('uv',U[ix][:,2*j:2*j+2].astype(np.float32).ravel())
+  me.update();me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Median kerb '+name);total+=len(F)
+ print('MEDIAN KERB',count['pieces'],'pieces,',count['grooves'],'grooves,',count['boards'],'joints with a board,',int(count['cracks']),'hair cracks, %.0f mm above the road,'%(H*1000),total,'faces for',len(gone),'taken out',flush=True)
 
 def real_deck():
  # The raised walks of the bridge and of its two ramps. The walk only paints them on the asphalt (pavement('deck') in
@@ -1413,7 +1573,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_wood,real_paving,real_walks,real_ground,real_deck,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_ground,real_deck,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
