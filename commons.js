@@ -6,7 +6,9 @@ export function buildCommons(api){
  silver=mat(0xb0b7bc,.26,.86),brass=mat(0xcaa56a,.24,1),
  dark=mat(0x191d1e,.47,.22),
  red=mat(0xc41e2d,.31,.35),glass=new T.MeshStandardMaterial({color:0x7399ae,metalness:.31,roughness:.1,transparent:true,opacity:.26,side:T.DoubleSide,depthWrite:false}),
- led=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),white=new T.MeshBasicMaterial({color:0xfffbeb,toneMapped:false});
+ led=new T.MeshBasicMaterial({color:0xffdfac,toneMapped:false}),
+   // By day the light line down each column is a recessed strip, lit but no brighter than the sunlit stone round it.
+   reveal=new T.MeshStandardMaterial({color:0x2b2a28,roughness:.5,emissive:0xffdfac,emissiveIntensity:.55}),white=new T.MeshBasicMaterial({color:0xfffbeb,toneMapped:false});
  // Grain, pores and seams in material space, shared by the café and gallery.
  let seed=215611;
  const random=()=>((seed=(1664525*seed+1013904223)>>>0)/4294967296);
@@ -139,7 +141,7 @@ export function buildCommons(api){
    shadow(p,0,16.55,4,4,.68,.015);block(p,0,16.55,.61,.73);
    box(p,0,2.865,16.55,.51,5.73,.665,navy);
    box(p,0,.152,16.55,.72,.304,.85,steel);
-   box(p,0,2.951,16.211,.047,5.18,.02,led);
+   box(p,0,2.951,16.211,.047,5.18,.02,reveal);
    box(p,0,.312,16.55,.752,.04,.877,brass);
    box(p,0,4.23,16.19,.57,.64,.061,steel);
    box(p,0,4.23,16.15,.05,.54,.025,brass);
@@ -156,7 +158,7 @@ export function buildCommons(api){
  for(let i=0;i<9;i++){
    let r=15.01+i*.338;const o=ring(r,r+.302,7.645,oakRing);o.material.side=T.DoubleSide;
  }
- for(let r of [14.97,17.8])ring(r,r+.069,7.622,led);
+ for(let r of [14.97,17.8])ring(r,r+.069,7.622,reveal);
  for(let i=0;i<4;i++){
    let p=pivot(i*pi/2);box(p,0,7.92,17.975,11.7,1.21,.34,navy);
    for(const side of [-1,1]){
