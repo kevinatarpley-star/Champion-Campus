@@ -625,15 +625,94 @@ def real_walks():
  gaps=np.array(gaps);worst=int(np.argmax(gaps));w=rims[worst][0]
  print('WALKS',len(rims),'rim edges got a face down to the ground;',int((gaps>.02).sum()),'hung more than 2 cm up, the highest %.3f m at x %.1f z %.1f'%(gaps[worst],w.x,-w.y),flush=True)
 
+STONE=env('STONE',125.)   # stones to a metre: a 9.5 mm surface course shows stones of 5 to 10 mm
+OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPEN=.5 opens them everywhere
 def real_ground():
- # Asphalt with stone in it, under the painted lines the walk already has.
+ # The road under the feet. Out of the walk it comes as one small picture, 256 dots across the whole road: a dot
+ # of grey is 3 cm wide and a painted line four dots, so from standing height a road was soft blotches under blurred
+ # lines. Here it is a dense-graded surface course (NCDOT S9.5B and S9.5C: 9.5 mm stone at the largest): stones under
+ # a film of binder, a tone apart from stone to stone, about one in seven worn bare and pale, dark mastic between
+ # them and a millimetre of relief. Tires leave two darker, smoother tracks in a lane and oil drips between them,
+ # silt lies against the lawn, and cracks are a few millimetres wide and wander. The painted lines keep the places
+ # the walk gives them, with a sharp edge that wavers a few millimetres, the 90 mil (2.3 mm) of thermoplastic,
+ # dust on them and stone showing where they are worn. WITHOUT=asphalt leaves the road as it was, to compare.
+ names=('Road two','Road deck','Road lanes','Road plain','Parking surface','Road edge','Strip asphalt')
+ lanes_of={'Road two':((.27,.73),.10),'Road lanes':((.265,.735),.12),'Road edge':((.5,),.15),'Road deck':((.33,.67),.08)}   # lane middles and half a car's track, as shares of the width
+ made=0
  for m in b.data.materials:
-  if not m.name.startswith(('Road two','Road deck','Road lanes','Road plain','Parking surface','Road edge','Strip asphalt')) or not m.use_nodes:continue
-  g=Nodes(m);old=g.colour();grit=g.scan(SCAN+'/asphalt.jpg',2.4);big=g.noise(.09,4.,.6);tone=g.math('MULTIPLY',g.span(big,.3,.7,.86,1.16),g.span(g.noise(1.4,3.,.6,(5,1,0)),.3,.7,.94,1.06))
-  bw=g.node('RGBToBW');g.L.new(grit,bw.inputs[0]);tone=g.math('MULTIPLY',tone,g.span(bw.outputs[0],.03,.09,.72,1.28))
-  crack=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(crack,'Scale',.16);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=1.6)),crack.inputs['Vector']);seam=g.math('MULTIPLY',g.span(crack.outputs[0],.0012,.004,1.,0.,True),g.span(big,.5,.62,0.,1.,True))
-  tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',seam,.55)))
-  g.set(Base_Color=g.vec('SCALE',old,scale=tone),Roughness=g.span(big,.3,.7,.78,.94),Normal=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.7))
+  if not m.name.startswith(names) or not m.use_nodes:continue
+  g=Nodes(m);old=g.colour();big=g.noise(.09,4.,.6);kind=next(k for k in names if m.name.startswith(k))
+  pic=old.node if isinstance(old,b.types.NodeSocket) else None
+  while pic is not None and pic.type!='TEX_IMAGE':
+   link=next((i.links[0] for i in pic.inputs if i.is_linked),None);pic=link.from_node if link else None
+  if pic is None or kind=='Strip asphalt' or 'asphalt' in os.getenv('WITHOUT',''):
+   # The drag strip keeps its own picture, with its rubber, under the scan.
+   grit=g.scan(SCAN+'/asphalt.jpg',2.4);tone=g.math('MULTIPLY',g.span(big,.3,.7,.86,1.16),g.span(g.noise(1.4,3.,.6,(5,1,0)),.3,.7,.94,1.06))
+   bw=g.node('RGBToBW');g.L.new(grit,bw.inputs[0]);tone=g.math('MULTIPLY',tone,g.span(bw.outputs[0],.03,.09,.72,1.28))
+   crack=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(crack,'Scale',.16);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=1.6)),crack.inputs['Vector']);seam=g.math('MULTIPLY',g.span(crack.outputs[0],.0012,.004,1.,0.,True),g.span(big,.5,.62,0.,1.,True))
+   tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',seam,.55)))
+   g.set(Base_Color=g.vec('SCALE',old,scale=tone),Roughness=g.span(big,.3,.7,.78,.94),Normal=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.7));continue
+  P=g.spot;made+=1
+  # Everything is worked out flat, on the plan of the road: a third of the work of the same thing in space.
+  def cells(scale,feature,at=None):
+   n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',scale);g.L.new(at if at is not None else P,n.inputs['Vector']);return n
+  def fog(scale,detail=2.,rough=.5,shift=(0,0,0)):
+   n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',scale);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(g.vec('ADD',P,shift),n.inputs['Vector']);return n.outputs[0]
+  def xy(x,y):
+   n=g.node('CombineXYZ');g.put(n,0,x);g.put(n,1,y);return n.outputs[0]
+  def times(*v):
+   out=v[0]
+   for x in v[1:]:out=g.math('MULTIPLY',out,x)
+   return out
+  less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+  sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+  src=pic.inputs['Vector'].links[0].from_socket if pic.inputs['Vector'].is_linked else g.node('UVMap').outputs[0]
+  uv=g.node('SeparateXYZ');g.L.new(src,uv.inputs[0]);u=uv.outputs[0]
+  # The stones: crushed, so each is its cell drawn in by its own measure, with mastic in what is left between them.
+  stone=g.node('SeparateXYZ');g.L.new(cells(STONE,'F1').outputs['Color'],stone.inputs[0]);r1,r2,r3=stone.outputs[0],stone.outputs[1],stone.outputs[2]
+  body=g.span(g.math('SUBTRACT',cells(STONE,'DISTANCE_TO_EDGE').outputs['Distance'],g.math('ADD',.02,g.math('MULTIPLY',r3,.16))),0.,.045,0.,1.,True)
+  gap=g.math('SUBTRACT',1.,body);bare=g.math('MULTIPLY',g.span(r2,.8,.9,0.,1.,True),body)
+  # Where tires run and where oil drips, from the lanes of the road.
+  wheel=oil=0.
+  if kind in lanes_of:
+   mids,half=lanes_of[kind]
+   for mid in mids:
+    off=g.math('ABSOLUTE',g.math('SUBTRACT',u,mid));w_=g.span(g.math('ABSOLUTE',g.math('SUBTRACT',off,half)),.018,.065,1.,0.,True);o_=g.span(off,.004,.04,1.,0.,True)
+    wheel=w_ if isinstance(wheel,float) else g.math('MAXIMUM',wheel,w_);oil=o_ if isinstance(oil,float) else g.math('MAXIMUM',oil,o_)
+   wheel=g.math('MULTIPLY',wheel,g.span(fog(.11,0.,.5,(8,3,2)),.3,.7,.5,1.,True))
+   oil=times(oil,g.span(fog(7.,2.,.65,(3,8,6)),.5,.68,0.,1.,True),g.span(fog(.2,0.,.5,(1,1,9)),.35,.6,.3,1.,True))
+  tone=times(g.span(fog(.09,2.,.6),.3,.7,.9,1.1),g.span(fog(1.4,2.,.6,(5,1,0)),.3,.7,.95,1.05),g.span(fog(26.,1.,.5,(1,6,3)),.3,.7,.94,1.06),less(wheel,.12),less(oil,.2))
+  col=g.vec('SCALE',(.053,.054,.057),scale=times(g.span(r1,0.,1.,.62,1.4),less(gap,.48)))
+  col=g.mix(g.math('MULTIPLY',bare,.44),col,g.vec('SCALE',(.24,.225,.2),scale=g.span(r1,0.,1.,.75,1.2)));col=g.vec('SCALE',col,scale=tone)
+  if kind in ('Road two','Road lanes','Road edge'):
+   # Silt and clippings washed off the lawn lie against the edge, in patches.
+   rim=g.math('ADD',g.math('MINIMUM',u,g.math('SUBTRACT',1.,u)),sway(fog(2.2,2.,.6,(2,9,4)),.02))
+   silt=g.math('MULTIPLY',g.span(rim,.002,.024,1.,0.,True),g.span(fog(.6,1.,.6,(7,7,1)),.3,.65,.25,1.,True));col=g.mix(g.math('MULTIPLY',silt,.6),col,(.085,.072,.052,1))
+  # The painted lines, read from the walk's picture at a place that wavers a few millimetres. Yellow has almost no blue.
+  waver=g.math('ADD',sway(fog(22.,1.,.5,(4,1,7)),.0009),sway(fog(1.5,0.,.5,(9,5,3)),.0016))
+  look=g.node('TexImage');look.image=pic.image;look.extension=pic.extension;g.L.new(g.vec('ADD',src,xy(waver,waver)),look.inputs['Vector'])
+  seen=g.node('SeparateColor');g.L.new(look.outputs[0],seen.inputs[0]);lum=g.node('RGBToBW');g.L.new(look.outputs[0],lum.inputs[0])
+  paint=g.span(lum.outputs[0],.2,.26,0.,1.,True);yellow=g.math('LESS_THAN',g.math('MULTIPLY',seen.outputs[2],2.2),seen.outputs[0])
+  worn=g.math('MULTIPLY',g.span(fog(13.,2.,.6,(5,8,2)),.65,.77,0.,1.,True),g.span(r3,.3,.6,0.,1.,True));on=g.math('MULTIPLY',paint,less(worn,.85))
+  hue=g.mix(yellow,(.70,.69,.63,1),(.62,.345,.028,1))
+  if kind=='Road deck':hue=g.mix(g.math('GREATER_THAN',g.math('ABSOLUTE',g.math('SUBTRACT',u,.5)),.368),hue,old)   # its painted walks lie under the slabs of real_deck
+  hue=g.vec('SCALE',hue,scale=g.math('MULTIPLY',g.span(fog(3.,2.,.6,(6,6,1)),.3,.7,.84,1.04),less(gap,.14)));col=g.mix(on,col,hue)
+  # Cracks: the edges of cells some seven metres wide, looked up at a place that wanders, so no line is straight
+  # and no two meet in a clean corner. They open only here and there.
+  jit=g.math('ADD',sway(fog(5.,1.,.5,(6,2,8)),.06),sway(fog(40.,0.,.5,(1,9,5)),.004))
+  wander=g.vec('ADD',P,xy(g.math('ADD',sway(fog(.3,2.,.5,(3,3,1)),1.8),jit),g.math('ADD',sway(fog(.3,2.,.5,(31,17,1)),1.8),jit)))
+  far=cells(.14,'DISTANCE_TO_EDGE',wander).outputs['Distance'];open_=g.math('MULTIPLY',g.span(fog(.05,1.,.5,(4,4,6)),.5-OPEN,.58-OPEN,0.,1.,True),g.span(fog(.8,1.,.5,(9,1,2)),.38,.5,0.,1.,True))
+  crack=g.math('MULTIPLY',g.span(far,.00035,.0007,1.,0.,True),open_);damp=g.math('MULTIPLY',g.span(far,.001,.0045,1.,0.,True),open_)
+  if kind in ('Road two','Road lanes','Road deck'):
+   # The joint between the two passes of the paver, down the middle of the road, open in stretches.
+   mid=g.math('ABSOLUTE',g.math('ADD',g.math('SUBTRACT',u,.5),sway(fog(1.1,2.,.6,(3,5,9)),.004)))
+   crack=g.math('MAXIMUM',crack,g.math('MULTIPLY',g.span(mid,.00022,.00045,1.,0.,True),g.span(fog(.25,0.,.5,(2,2,7)),.44,.56,0.,1.,True)))
+  col=g.vec('SCALE',col,scale=g.math('MULTIPLY',less(crack,.8),less(damp,.13)))
+  # A millimetre of relief from stone to mastic, less under the paint, and the 2.3 mm of the paint itself.
+  height=g.math('ADD',g.math('MULTIPLY',g.math('MULTIPLY',body,.0011),less(paint,.55)),g.math('MULTIPLY',paint,.0023))
+  rough=g.math('SUBTRACT',g.span(r3,0.,1.,.8,.95),g.math('MULTIPLY',wheel,.12));rough=g.math('ADD',g.math('MULTIPLY',rough,less(on,1.)),g.math('MULTIPLY',on,.6))
+  g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.,under=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.5)))
+ if made:print('ASPHALT',made,'road surfaces: stones of %.1f mm, lines with a sharp edge, cracks that wander'%(1000./STONE),flush=True)
 
 def real_pool():
  # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
