@@ -144,8 +144,8 @@ def pos(x,y,z):return Vector((x,-z,y))
 #   paving (under the dome) and plaza (outside it): how far apart in tone two slabs may be, how dark the dirt
 #     beside the joints is and how much smoother the stone is where people walk
 #   grass: real blades, out to how many metres and how far apart the near tufts stand
-#   flowers: cherry and dogwood blossom in flowers, not in sheets: how much lighter the petals are, and how far a
-#     flower leans from its card. Only `span` has it so far: try it from close up before every stop takes it
+#   flowers: white blossom in flowers, not in sheets: how much lighter the petals are, and how far a flower leans
+#     from its card. Every stop of the grounds has it. Pink crowns are left as they were: see finished()
 #   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
 #   hall: the visitor stands in this hall (0 to 3, 4 is the lecture hall). It keeps every lamp, and the sun comes in
 #     from the front left, as it does in the walk (render/interiors/bake.py)
@@ -158,7 +158,7 @@ COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),paving=(.05,.22,.08),plaza=(.06,.22,.
 INSIDE=dict(COURT,halls=(2.,1.2))
 ROOM=dict(ceiling=12.,kelvin=4600.,halls=(5.,1.3))
 OFFICE=dict(halls=(5.,1.3),sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
-GROUNDS=dict(exposure=.55,grass=(26.,.24))
+GROUNDS=dict(exposure=.55,grass=(26.,.24),flowers=(1.3,5.))
 STOPS={
  'campus':dict(eye=(66,66,146),ahead=(26,66,40),like=SHOP,exposure=.5,far_forest=(1100.,46.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),like=GROUNDS),
@@ -168,7 +168,7 @@ STOPS={
  'roundabout':dict(eye=(32,1.64,230),ahead=(39.0711,1.64,222.9289),like=GROUNDS),
  # The third: up on the bridge, on its west sidewalk at the railing, over the middle of the main straight and half-way
  # between two railing posts. It faces west, down the straight to the start gantry. The deck is 6 m up.
- 'span':dict(eye=(41.4,7.64,95.55),ahead=(31.4,7.64,95.55),like=GROUNDS,flowers=(1.3,5.)),
+ 'span':dict(eye=(41.4,7.64,95.55),ahead=(31.4,7.64,95.55),like=GROUNDS),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),like=GROUNDS),
  'strip':dict(eye=(-136.575,1.64,381.4),ahead=(-137.474,1.64,371.44),exposure=.35,grass=(30.,.28)),
  'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
@@ -368,6 +368,9 @@ def finished(name,tone=None):
  if key in made:return made[key]
  sp=pieces_list[name];raw=open(base+'/exhibits/props/'+sp.get('bin',name+'.bin'),'rb').read();out=[]
  tree=name in ('oak','oak-2','ash','pine','pine-2','cherry','dogwood','bush','bush-rich');bloom=name in ('cherry','dogwood')
+ # `flowers` is for white crowns only. A pink cherry seen from 8 m turned paler and greyer with it and kept its
+ # sheets (tried at `boulevard` on 2026-12-27, full-size pieces with and without), so a pink crown stays as it was.
+ flowers=stop.get('flowers') if name=='dogwood' or tone=='white' else None
  for k,p in enumerate(sp['parts']):
   n=p['v'];P=np.frombuffer(raw,np.int16,n*4,p['position']).reshape(-1,4)[:,:3]/32767.*sp['half']+np.array(sp['mid'])
   Q=np.frombuffer(raw,np.int8,n*4,p['normal']).reshape(-1,4)[:,:3]/127.;U=np.frombuffer(raw,np.float32,n*2,p['uv']).reshape(-1,2)
@@ -388,7 +391,7 @@ def finished(name,tone=None):
     tint={'white':(1.,1.,.97),'pink':(1.,.88,.92)}.get(tone,(1.,1.,.97) if name=='dogwood' else (1.,.93,.95))
     grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' and name=='cherry' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
     col=g.vec('SCALE',col,scale=g.span(clump,.3,.7,.9,1.08))
-    if stop.get('flowers'):col=g.vec('MINIMUM',g.vec('SCALE',col,scale=stop['flowers'][0]),(.96,.96,.96))
+    if flowers:col=g.vec('MINIMUM',g.vec('SCALE',col,scale=flowers[0]),(.96,.96,.96))
    else:
     hue=g.node('HueSaturation');g.put(hue,'Color',col);g.put(hue,'Hue',g.math('ADD',.495,g.math('MULTIPLY',g.math('SUBTRACT',who,.5),.05)))
     g.put(hue,'Saturation',g.span(g.math('FRACT',g.math('MULTIPLY',who,3.77)),0.,1.,.55,.84));g.put(hue,'Value',g.math('MULTIPLY',g.span(g.math('FRACT',g.math('MULTIPLY',who,7.31)),0.,1.,.74,1.22),g.span(clump,.3,.7,.82,1.16)))
@@ -396,12 +399,12 @@ def finished(name,tone=None):
    g.set(Base_Color=col,Roughness=.55);g.bs.inputs['Specular IOR Level'].default_value=.35
    tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if not bloom else (1.,.95,.92,1),'MULTIPLY'))
    both=g.node('MixShader');both.inputs[0].default_value=.52 if bloom else .36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
-   if bloom and stop.get('flowers'):
+   if bloom and flowers:
     # A blossom card is half a metre wide, carries some sixty flowers and took the sun as one flat sheet, so a white
     # crown read as crumpled paper. With `flowers` the facing wanders over the card, a hand's width at a time, the way
     # flowers that each look their own way take the light. The card itself stays where it is.
     wave=g.node('TexNoise');g.put(wave,'Scale',7.);g.put(wave,'Detail',1.5);g.put(wave,'Roughness',.5);g.L.new(g.spot,wave.inputs['Vector'])
-    facing=g.vec('NORMALIZE',g.vec('ADD',g.where.outputs['Normal'],g.vec('SCALE',g.vec('SUBTRACT',wave.outputs[1],(.5,.5,.5)),scale=stop['flowers'][1])))
+    facing=g.vec('NORMALIZE',g.vec('ADD',g.where.outputs['Normal'],g.vec('SCALE',g.vec('SUBTRACT',wave.outputs[1],(.5,.5,.5)),scale=flowers[1])))
     g.set(Normal=facing);g.put(tr,'Normal',facing)
   else:
    g.set(Base_Color=col,Roughness=float(p.get('rough',1.)),Metallic=float(p.get('metal') if p.get('metal') is not None else (1. if p.get('orm') else 0.)))
