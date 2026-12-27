@@ -162,6 +162,8 @@ STOPS={
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),like=GROUNDS),
  # A standing place between two tour stops (spots in around.js): halfway down the boulevard, in the lane beside the median.
  'boulevard':dict(eye=(50.75,1.64,343),ahead=(50.75,1.64,333),like=GROUNDS),
+ # The next one: on the walk round the roundabout, 20 m south-west of the tower, facing its corner. The sun is on the left face.
+ 'roundabout':dict(eye=(32,1.64,230),ahead=(39.0711,1.64,222.9289),like=GROUNDS),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),like=GROUNDS),
  'strip':dict(eye=(-136.575,1.64,381.4),ahead=(-137.474,1.64,371.44),exposure=.35,grass=(30.,.28)),
  'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
@@ -521,6 +523,26 @@ def real_grass():
   o=stand(mesh_of('Grass places %d'%ring,V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
   t=stand(tuft('Tuft %d'%ring,blades,half,tall),blade);t.parent=o;print('GRASS',len(at),'tufts to',r1,'m',flush=True)
 
+def real_walks():
+ # The sidewalks come out of the export as flat ribbons that lie in one another where two meet, at the very same
+ # height, and a traced picture shows that patch as a dark smear. Each ribbon gets a height of its own, a millimetre
+ # apart, the ring round the tower on top, so one walk ends cleanly under the edge of the other.
+ for o in b.data.objects:
+  if o.type!='MESH' or not any(sl.material and sl.material.name.startswith('Walk paving') for sl in o.material_slots):continue
+  bm=bmesh.new();bm.from_mesh(o.data);left=set(bm.verts);parts=[];up=o.matrix_world.inverted().to_3x3()@Vector((0,0,1))
+  while left:
+   part=[left.pop()];k=0
+   while k<len(part):
+    for e in part[k].link_edges:
+     w=e.other_vert(part[k])
+     if w in left:left.remove(w);part.append(w)
+    k+=1
+   parts.append(part)
+  parts.sort(key=lambda part:(len(part),round(sum(v.co.x for v in part),3),round(sum(v.co.y for v in part),3)))
+  for k,part in enumerate(parts):
+   for v in part:v.co+=up*(.001*k)
+  bm.to_mesh(o.data);bm.free();print('WALKS',len(parts),'ribbons, each a millimetre higher than the last',flush=True)
+
 def real_ground():
  # Asphalt with stone in it, under the painted lines the walk already has.
  for m in b.data.materials:
@@ -774,7 +796,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_wood,real_paving,real_ground,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_wood,real_paving,real_walks,real_ground,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):

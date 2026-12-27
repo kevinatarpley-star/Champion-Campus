@@ -6,7 +6,8 @@
 // Environment: CLEAN=1 also saves the view without the interface (the source of the stop's
 // still in views/), REDUCED=1 asks for reduced motion so the view holds its first heading,
 // TAG names the pictures, PLAYWRIGHT and CHROME override paths. ARROW="Boulevard" BACK="Main entrance" first takes the
-// arrow with that name to a standing place, saves a picture there, and comes back by the arrow named in BACK.
+// arrow with that name to a standing place, saves a picture there, and comes back by the arrow named in BACK. Several
+// arrows one after the other: ARROW="Boulevard>Roundabout" BACK="Boulevard>Main entrance".
 const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
 (async()=>{
   const [base,out,w,h,scale,stop='advisor',touch='0']=process.argv.slice(2);
@@ -40,8 +41,8 @@ const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
       console.log('arrived at',await page.textContent('#stopName'),'; ways on from here:',await ways())
     };
     console.log('ways at first sight:',await ways());
-    await take(process.env.ARROW);await page.screenshot({path:out+'/'+tag+'-arrow.png'});
-    if(process.env.BACK)await take(process.env.BACK)
+    let n=0;for(const name of process.env.ARROW.split('>')){await take(name.trim());await page.screenshot({path:out+'/'+tag+'-arrow'+(n++?n:'')+'.png'})}
+    if(process.env.BACK)for(const name of process.env.BACK.split('>'))await take(name.trim())
   }
   // Drag across the middle of the screen: the room should follow the pointer.
   const y=Math.round(h*.45);
