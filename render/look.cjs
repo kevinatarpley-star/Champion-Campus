@@ -5,7 +5,8 @@
 // keys, leaves for the next stop and comes back. Saves a picture at each step.
 // Environment: CLEAN=1 also saves the view without the interface (the source of the stop's
 // still in views/), REDUCED=1 asks for reduced motion so the view holds its first heading,
-// TAG names the pictures, PLAYWRIGHT and CHROME override paths.
+// TAG names the pictures, PLAYWRIGHT and CHROME override paths. ARROW="Boulevard" BACK="Main entrance" first takes the
+// arrow with that name to a standing place, saves a picture there, and comes back by the arrow named in BACK.
 const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
 (async()=>{
   const [base,out,w,h,scale,stop='advisor',touch='0']=process.argv.slice(2);
@@ -26,6 +27,21 @@ const {chromium}=require(process.env.PLAYWRIGHT||'playwright');
   if(process.env.CLEAN==='1'){
     const style=await page.addStyleTag({content:'#entry:before,.introline,.tourbar,#lookHint{display:none!important}'});
     await page.waitForTimeout(300);await page.screenshot({path:out+'/'+tag+'-clean.png'});await style.evaluate(n=>n.remove());
+  }
+  if(process.env.ARROW){
+    // A standing place between two stops has no link of its own: a visitor comes to it by an arrow on the ground.
+    const ways=()=>page.evaluate(()=>[...document.querySelectorAll('#ways button')].map(b=>b.textContent.trim()+(b.hidden?' (off screen)':'')).join(' ; '));
+    const take=async name=>{
+      const on=n=>[...document.querySelectorAll('#ways button')].some(b=>b.textContent.trim()===n&&!b.hidden),t=Date.now();
+      for(let i=0;i<60&&!await page.evaluate(on,name);i++){if(i>12)await page.keyboard.press('d');await page.waitForTimeout(350)}
+      console.log('arrow "'+name+'" on screen after',Date.now()-t,'ms');
+      await page.evaluate(n=>[...document.querySelectorAll('#ways button')].find(b=>b.textContent.trim()===n).click(),name);
+      await page.waitForFunction(n=>document.getElementById('stopName').textContent===n,name,{timeout:60000});await page.waitForTimeout(2500);
+      console.log('arrived at',await page.textContent('#stopName'),'; ways on from here:',await ways())
+    };
+    console.log('ways at first sight:',await ways());
+    await take(process.env.ARROW);await page.screenshot({path:out+'/'+tag+'-arrow.png'});
+    if(process.env.BACK)await take(process.env.BACK)
   }
   // Drag across the middle of the screen: the room should follow the pointer.
   const y=Math.round(h*.45);

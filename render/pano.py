@@ -160,6 +160,8 @@ GROUNDS=dict(exposure=.55,grass=(26.,.24))
 STOPS={
  'campus':dict(eye=(66,66,146),ahead=(26,66,40),like=SHOP,exposure=.5,far_forest=(1100.,46.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),like=GROUNDS),
+ # A standing place between two tour stops (spots in around.js): halfway down the boulevard, in the lane beside the median.
+ 'boulevard':dict(eye=(50.75,1.64,343),ahead=(50.75,1.64,333),like=GROUNDS),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),like=GROUNDS),
  'strip':dict(eye=(-136.575,1.64,381.4),ahead=(-137.474,1.64,371.44),exposure=.35,grass=(30.,.28)),
  'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
@@ -589,7 +591,7 @@ def real_paving():
  flat={sl.material for o in court for sl in o.material_slots if sl.material}
  for m in list(b.data.materials):
   round_=m.name.startswith('Terrazzo')
-  if not (round_ or m in flat) or not m.use_nodes:continue
+  if not (round_ or m in flat or m.name.startswith('Walk paving')) or not m.use_nodes:continue
   g=Nodes(m);far=g.node('CameraData').outputs['View Distance'];near=g.span(far,2.,7.,1.,0.,True)
   chip=g.node('TexVoronoi');g.put(chip,'Scale',150.);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=.004)),chip.inputs['Vector'])
   sep=g.node('SeparateColor');g.L.new(chip.outputs['Color'],sep.inputs[0]);pick,tone=sep.outputs[0],sep.outputs[1]
@@ -1084,7 +1086,8 @@ if stop.get('paving'):
   nt.links.new(rough,bs.inputs['Roughness'])
   print('PAVING',m.name,'slabs',shade,'apart, dirt',grime,'along 56 strips and',len(rings),'rings, walked stone smoother by',wear,flush=True)
 
-if stop.get('plaza'):
+walks=[m for m in b.data.materials if m.name.startswith('Walk paving') and m.use_nodes]
+if stop.get('plaza') or walks:
  # The paving outside the dome is one picture of sixteen slabs, repeated every six metres: the
  # same sixteen tones over and over, every slab clean to its edge and equally dull, and the joints
  # a soft grey line where the picture is stretched near the feet. Its joints are known: a square
@@ -1095,10 +1098,14 @@ if stop.get('plaza'):
  # water marks stay, the joints are cut sharp and sit a little low, and the band people walk round
  # the dome and some loose paths between the halls are a little paler and more polished.
  # The mesh is found by its shape (flat, at ground height, as wide as the court), not by its number.
- shade,grime,wear=stop['plaza'];size=1.5;line=6./512.
- court=[o for o in b.data.objects if o.type=='MESH' and o.name.startswith('Surface') and 100.<o.dimensions.x<120. and 100.<o.dimensions.y<120. and o.dimensions.z<.01 and abs(o.bound_box[0][2])<.01]
- for m in {sl.material for o in court for sl in o.material_slots if sl.material}:
+ # The sidewalks of the grounds (Walk paving) are the same cast slabs in the walk (api.slabs, 1.5 m), and out of the
+ # export they come as one pale sheet with a line every 3.5 m. Every stop gives them the slabs, the joints and the dirt.
+ shade,grime,wear=stop.get('plaza',(.06,.22,.14));size=1.5;line=6./512.
+ court=[o for o in b.data.objects if o.type=='MESH' and o.name.startswith('Surface') and 100.<o.dimensions.x<120. and 100.<o.dimensions.y<120. and o.dimensions.z<.01 and abs(o.bound_box[0][2])<.01] if stop.get('plaza') else []
+ for m in list({sl.material for o in court for sl in o.material_slots if sl.material})+walks:
   nt=m.node_tree;bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
+  if bs is not None and m in walks:
+   one=nt.nodes.new('ShaderNodeRGB');one.outputs[0].default_value=(.47,.46,.432,1.);nt.links.new(one.outputs[0],bs.inputs['Base Color'])
   if bs is None or not bs.inputs['Base Color'].is_linked:continue
   def put(n,k,v):
    if isinstance(v,b.types.NodeSocket):nt.links.new(v,n.inputs[k])
