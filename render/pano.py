@@ -543,7 +543,8 @@ def real_walks():
  # The sidewalks come out of the export as flat ribbons that lie in one another where two meet, at the very same
  # height, and a traced picture shows that patch as a dark smear. Each ribbon gets a height of its own, a millimetre
  # apart, the ring round the tower on top, so one walk ends cleanly under the edge of the other.
- for o in b.data.objects:
+ rims=[]
+ for o in list(b.data.objects):
   if o.type!='MESH' or not any(sl.material and sl.material.name.startswith('Walk paving') for sl in o.material_slots):continue
   bm=bmesh.new();bm.from_mesh(o.data);left=set(bm.verts);parts=[];up=o.matrix_world.inverted().to_3x3()@Vector((0,0,1))
   while left:
@@ -557,7 +558,33 @@ def real_walks():
   parts.sort(key=lambda part:(len(part),round(sum(v.co.x for v in part),3),round(sum(v.co.y for v in part),3)))
   for k,part in enumerate(parts):
    for v in part:v.co+=up*(.001*k)
+  M=o.matrix_world;paving=next(sl.material for sl in o.material_slots if sl.material and sl.material.name.startswith('Walk paving'))
+  rims+=[(M@e.verts[0].co,M@e.verts[1].co,paving) for e in bm.edges if e.is_boundary]
   bm.to_mesh(o.data);bm.free();print('WALKS',len(parts),'ribbons, each a millimetre higher than the last',flush=True)
+ # A sidewalk is a slab, not a sheet. The valley floor is one flat turf and everything lies on it in layers: the
+ # sidewalks 10 cm up, the mown strip beside the boulevard 3 cm up. So every rim hung in the air with a black gap under
+ # it: the end of the boulevard sidewalk at the roundabout, and a thin black line across the lawn where the mown strip
+ # begins. Every rim gets a face down to the ground under it and 3 cm into it, and where no ground is near (on a
+ # deck) the face of a slab 10 cm thick. WITHOUT=slab leaves the faces out, to compare.
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Mown lawn'):continue
+  if max((o.matrix_world@Vector(c)).z for c in o.bound_box)>.1:continue   # The lawn of the median sits in its own stone kerb.
+  bm=bmesh.new();bm.from_mesh(o.data);M=o.matrix_world;rims+=[(M@e.verts[0].co,M@e.verts[1].co,o.data.materials[0]) for e in bm.edges if e.is_boundary];bm.free()
+ if not rims or 'slab' in os.getenv('WITHOUT',''):return
+ dep=b.context.evaluated_depsgraph_get();seen={}
+ def foot(p):
+  key=(round(p.x,3),round(p.y,3),round(p.z,3))
+  if key not in seen:
+   hit,loc,_,_,_,_=s.ray_cast(dep,p-Vector((0,0,.004)),Vector((0,0,-1)),distance=.6);seen[key]=(p.z-loc.z) if hit else None
+  return seen[key]
+ gaps=[];faces={}
+ for a,c,skin in rims:
+  da,dc=foot(a),foot(c);gaps.append(max(da or 0.,dc or 0.))
+  faces.setdefault(skin,[]).append((a,c,c-Vector((0,0,dc+.03 if dc is not None else .1)),a-Vector((0,0,da+.03 if da is not None else .1))))
+ for skin,quads in faces.items():
+  stand(mesh_of('Rim of '+skin.name,np.array([tuple(v) for q in quads for v in q]),np.arange(len(quads)*4).reshape(-1,4)),skin,None,'Rim of '+skin.name)
+ gaps=np.array(gaps);worst=int(np.argmax(gaps));w=rims[worst][0]
+ print('WALKS',len(rims),'rim edges got a face down to the ground;',int((gaps>.02).sum()),'hung more than 2 cm up, the highest %.3f m at x %.1f z %.1f'%(gaps[worst],w.x,-w.y),flush=True)
 
 def real_ground():
  # Asphalt with stone in it, under the painted lines the walk already has.
