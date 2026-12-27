@@ -101,7 +101,7 @@ vec3 lawnAt(vec2 p){
  let g=mesh(scene,base,grass,0,-.06,0);g.rotation.x=-Math.PI/2;
  let shape=new T.Shape();shape.moveTo(-56,-56);shape.lineTo(56,-56);shape.lineTo(56,56);shape.lineTo(-56,56);shape.closePath();
  let hole=new T.Path();hole.absarc(0,0,7.8,0,Math.PI*2,true);shape.holes.push(hole);
- let geo=new T.ShapeGeometry(shape,96);let plaza=mesh(scene,geo,api.slabs(paving([150,149,142],1/6,true)),0,0,0);plaza.rotation.x=-Math.PI/2;
+ let geo=new T.ShapeGeometry(shape,96);let plaza=mesh(scene,geo,api.slabs(paving([150,149,142],1/6,true),{tint:[.345,.338,.318]}),0,0,0);plaza.rotation.x=-Math.PI/2;
  // Keep the terrain outside the recessed lounge.
  
  let ground=new T.Shape();ground.moveTo(-2600,-2600);ground.lineTo(2600,-2600);ground.lineTo(2600,2600);ground.lineTo(-2600,2600);ground.closePath();
