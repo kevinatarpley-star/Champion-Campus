@@ -625,15 +625,94 @@ def real_walks():
  gaps=np.array(gaps);worst=int(np.argmax(gaps));w=rims[worst][0]
  print('WALKS',len(rims),'rim edges got a face down to the ground;',int((gaps>.02).sum()),'hung more than 2 cm up, the highest %.3f m at x %.1f z %.1f'%(gaps[worst],w.x,-w.y),flush=True)
 
+STONE=env('STONE',125.)   # stones to a metre: a 9.5 mm surface course shows stones of 5 to 10 mm
+OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPEN=.5 opens them everywhere
 def real_ground():
- # Asphalt with stone in it, under the painted lines the walk already has.
+ # The road under the feet. Out of the walk it comes as one small picture, 256 dots across the whole road: a dot
+ # of grey is 3 cm wide and a painted line four dots, so from standing height a road was soft blotches under blurred
+ # lines. Here it is a dense-graded surface course (NCDOT S9.5B and S9.5C: 9.5 mm stone at the largest): stones under
+ # a film of binder, a tone apart from stone to stone, about one in seven worn bare and pale, dark mastic between
+ # them and a millimetre of relief. Tires leave two darker, smoother tracks in a lane and oil drips between them,
+ # silt lies against the lawn, and cracks are a few millimetres wide and wander. The painted lines keep the places
+ # the walk gives them, with a sharp edge that wavers a few millimetres, the 90 mil (2.3 mm) of thermoplastic,
+ # dust on them and stone showing where they are worn. WITHOUT=asphalt leaves the road as it was, to compare.
+ names=('Road two','Road deck','Road lanes','Road plain','Parking surface','Road edge','Strip asphalt')
+ lanes_of={'Road two':((.27,.73),.10),'Road lanes':((.265,.735),.12),'Road edge':((.5,),.15),'Road deck':((.33,.67),.08)}   # lane middles and half a car's track, as shares of the width
+ made=0
  for m in b.data.materials:
-  if not m.name.startswith(('Road two','Road deck','Road lanes','Road plain','Parking surface','Road edge','Strip asphalt')) or not m.use_nodes:continue
-  g=Nodes(m);old=g.colour();grit=g.scan(SCAN+'/asphalt.jpg',2.4);big=g.noise(.09,4.,.6);tone=g.math('MULTIPLY',g.span(big,.3,.7,.86,1.16),g.span(g.noise(1.4,3.,.6,(5,1,0)),.3,.7,.94,1.06))
-  bw=g.node('RGBToBW');g.L.new(grit,bw.inputs[0]);tone=g.math('MULTIPLY',tone,g.span(bw.outputs[0],.03,.09,.72,1.28))
-  crack=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(crack,'Scale',.16);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=1.6)),crack.inputs['Vector']);seam=g.math('MULTIPLY',g.span(crack.outputs[0],.0012,.004,1.,0.,True),g.span(big,.5,.62,0.,1.,True))
-  tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',seam,.55)))
-  g.set(Base_Color=g.vec('SCALE',old,scale=tone),Roughness=g.span(big,.3,.7,.78,.94),Normal=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.7))
+  if not m.name.startswith(names) or not m.use_nodes:continue
+  g=Nodes(m);old=g.colour();big=g.noise(.09,4.,.6);kind=next(k for k in names if m.name.startswith(k))
+  pic=old.node if isinstance(old,b.types.NodeSocket) else None
+  while pic is not None and pic.type!='TEX_IMAGE':
+   link=next((i.links[0] for i in pic.inputs if i.is_linked),None);pic=link.from_node if link else None
+  if pic is None or kind=='Strip asphalt' or 'asphalt' in os.getenv('WITHOUT',''):
+   # The drag strip keeps its own picture, with its rubber, under the scan.
+   grit=g.scan(SCAN+'/asphalt.jpg',2.4);tone=g.math('MULTIPLY',g.span(big,.3,.7,.86,1.16),g.span(g.noise(1.4,3.,.6,(5,1,0)),.3,.7,.94,1.06))
+   bw=g.node('RGBToBW');g.L.new(grit,bw.inputs[0]);tone=g.math('MULTIPLY',tone,g.span(bw.outputs[0],.03,.09,.72,1.28))
+   crack=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(crack,'Scale',.16);g.L.new(g.vec('ADD',g.spot,g.vec('SCALE',g.node('TexNoise').outputs[1],scale=1.6)),crack.inputs['Vector']);seam=g.math('MULTIPLY',g.span(crack.outputs[0],.0012,.004,1.,0.,True),g.span(big,.5,.62,0.,1.,True))
+   tone=g.math('MULTIPLY',tone,g.math('SUBTRACT',1.,g.math('MULTIPLY',seam,.55)))
+   g.set(Base_Color=g.vec('SCALE',old,scale=tone),Roughness=g.span(big,.3,.7,.78,.94),Normal=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.7));continue
+  P=g.spot;made+=1
+  # Everything is worked out flat, on the plan of the road: a third of the work of the same thing in space.
+  def cells(scale,feature,at=None):
+   n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',scale);g.L.new(at if at is not None else P,n.inputs['Vector']);return n
+  def fog(scale,detail=2.,rough=.5,shift=(0,0,0)):
+   n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',scale);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(g.vec('ADD',P,shift),n.inputs['Vector']);return n.outputs[0]
+  def xy(x,y):
+   n=g.node('CombineXYZ');g.put(n,0,x);g.put(n,1,y);return n.outputs[0]
+  def times(*v):
+   out=v[0]
+   for x in v[1:]:out=g.math('MULTIPLY',out,x)
+   return out
+  less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+  sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+  src=pic.inputs['Vector'].links[0].from_socket if pic.inputs['Vector'].is_linked else g.node('UVMap').outputs[0]
+  uv=g.node('SeparateXYZ');g.L.new(src,uv.inputs[0]);u=uv.outputs[0]
+  # The stones: crushed, so each is its cell drawn in by its own measure, with mastic in what is left between them.
+  stone=g.node('SeparateXYZ');g.L.new(cells(STONE,'F1').outputs['Color'],stone.inputs[0]);r1,r2,r3=stone.outputs[0],stone.outputs[1],stone.outputs[2]
+  body=g.span(g.math('SUBTRACT',cells(STONE,'DISTANCE_TO_EDGE').outputs['Distance'],g.math('ADD',.02,g.math('MULTIPLY',r3,.16))),0.,.045,0.,1.,True)
+  gap=g.math('SUBTRACT',1.,body);bare=g.math('MULTIPLY',g.span(r2,.8,.9,0.,1.,True),body)
+  # Where tires run and where oil drips, from the lanes of the road.
+  wheel=oil=0.
+  if kind in lanes_of:
+   mids,half=lanes_of[kind]
+   for mid in mids:
+    off=g.math('ABSOLUTE',g.math('SUBTRACT',u,mid));w_=g.span(g.math('ABSOLUTE',g.math('SUBTRACT',off,half)),.018,.065,1.,0.,True);o_=g.span(off,.004,.04,1.,0.,True)
+    wheel=w_ if isinstance(wheel,float) else g.math('MAXIMUM',wheel,w_);oil=o_ if isinstance(oil,float) else g.math('MAXIMUM',oil,o_)
+   wheel=g.math('MULTIPLY',wheel,g.span(fog(.11,0.,.5,(8,3,2)),.3,.7,.5,1.,True))
+   oil=times(oil,g.span(fog(7.,2.,.65,(3,8,6)),.5,.68,0.,1.,True),g.span(fog(.2,0.,.5,(1,1,9)),.35,.6,.3,1.,True))
+  tone=times(g.span(fog(.09,2.,.6),.3,.7,.9,1.1),g.span(fog(1.4,2.,.6,(5,1,0)),.3,.7,.95,1.05),g.span(fog(26.,1.,.5,(1,6,3)),.3,.7,.94,1.06),less(wheel,.12),less(oil,.2))
+  col=g.vec('SCALE',(.053,.054,.057),scale=times(g.span(r1,0.,1.,.62,1.4),less(gap,.48)))
+  col=g.mix(g.math('MULTIPLY',bare,.44),col,g.vec('SCALE',(.24,.225,.2),scale=g.span(r1,0.,1.,.75,1.2)));col=g.vec('SCALE',col,scale=tone)
+  if kind in ('Road two','Road lanes','Road edge'):
+   # Silt and clippings washed off the lawn lie against the edge, in patches.
+   rim=g.math('ADD',g.math('MINIMUM',u,g.math('SUBTRACT',1.,u)),sway(fog(2.2,2.,.6,(2,9,4)),.02))
+   silt=g.math('MULTIPLY',g.span(rim,.002,.024,1.,0.,True),g.span(fog(.6,1.,.6,(7,7,1)),.3,.65,.25,1.,True));col=g.mix(g.math('MULTIPLY',silt,.6),col,(.085,.072,.052,1))
+  # The painted lines, read from the walk's picture at a place that wavers a few millimetres. Yellow has almost no blue.
+  waver=g.math('ADD',sway(fog(22.,1.,.5,(4,1,7)),.0009),sway(fog(1.5,0.,.5,(9,5,3)),.0016))
+  look=g.node('TexImage');look.image=pic.image;look.extension=pic.extension;g.L.new(g.vec('ADD',src,xy(waver,waver)),look.inputs['Vector'])
+  seen=g.node('SeparateColor');g.L.new(look.outputs[0],seen.inputs[0]);lum=g.node('RGBToBW');g.L.new(look.outputs[0],lum.inputs[0])
+  paint=g.span(lum.outputs[0],.2,.26,0.,1.,True);yellow=g.math('LESS_THAN',g.math('MULTIPLY',seen.outputs[2],2.2),seen.outputs[0])
+  worn=g.math('MULTIPLY',g.span(fog(13.,2.,.6,(5,8,2)),.65,.77,0.,1.,True),g.span(r3,.3,.6,0.,1.,True));on=g.math('MULTIPLY',paint,less(worn,.85))
+  hue=g.mix(yellow,(.70,.69,.63,1),(.62,.345,.028,1))
+  if kind=='Road deck':hue=g.mix(g.math('GREATER_THAN',g.math('ABSOLUTE',g.math('SUBTRACT',u,.5)),.368),hue,old)   # its painted walks lie under the slabs of real_deck
+  hue=g.vec('SCALE',hue,scale=g.math('MULTIPLY',g.span(fog(3.,2.,.6,(6,6,1)),.3,.7,.84,1.04),less(gap,.14)));col=g.mix(on,col,hue)
+  # Cracks: the edges of cells some seven metres wide, looked up at a place that wanders, so no line is straight
+  # and no two meet in a clean corner. They open only here and there.
+  jit=g.math('ADD',sway(fog(5.,1.,.5,(6,2,8)),.06),sway(fog(40.,0.,.5,(1,9,5)),.004))
+  wander=g.vec('ADD',P,xy(g.math('ADD',sway(fog(.3,2.,.5,(3,3,1)),1.8),jit),g.math('ADD',sway(fog(.3,2.,.5,(31,17,1)),1.8),jit)))
+  far=cells(.14,'DISTANCE_TO_EDGE',wander).outputs['Distance'];open_=g.math('MULTIPLY',g.span(fog(.05,1.,.5,(4,4,6)),.5-OPEN,.58-OPEN,0.,1.,True),g.span(fog(.8,1.,.5,(9,1,2)),.38,.5,0.,1.,True))
+  crack=g.math('MULTIPLY',g.span(far,.00035,.0007,1.,0.,True),open_);damp=g.math('MULTIPLY',g.span(far,.001,.0045,1.,0.,True),open_)
+  if kind in ('Road two','Road lanes','Road deck'):
+   # The joint between the two passes of the paver, down the middle of the road, open in stretches.
+   mid=g.math('ABSOLUTE',g.math('ADD',g.math('SUBTRACT',u,.5),sway(fog(1.1,2.,.6,(3,5,9)),.004)))
+   crack=g.math('MAXIMUM',crack,g.math('MULTIPLY',g.span(mid,.00022,.00045,1.,0.,True),g.span(fog(.25,0.,.5,(2,2,7)),.44,.56,0.,1.,True)))
+  col=g.vec('SCALE',col,scale=g.math('MULTIPLY',less(crack,.8),less(damp,.13)))
+  # A millimetre of relief from stone to mastic, less under the paint, and the 2.3 mm of the paint itself.
+  height=g.math('ADD',g.math('MULTIPLY',g.math('MULTIPLY',body,.0011),less(paint,.55)),g.math('MULTIPLY',paint,.0023))
+  rough=g.math('SUBTRACT',g.span(r3,0.,1.,.8,.95),g.math('MULTIPLY',wheel,.12));rough=g.math('ADD',g.math('MULTIPLY',rough,less(on,1.)),g.math('MULTIPLY',on,.6))
+  g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.,under=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.5)))
+ if made:print('ASPHALT',made,'road surfaces: stones of %.1f mm, lines with a sharp edge, cracks that wander'%(1000./STONE),flush=True)
 
 def real_pool():
  # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
@@ -1027,6 +1106,168 @@ def real_railing():
   me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Railing '+name);faces+=len(F)
  print('RAILING',len(runs),'runs,',counts['posts'],'posts,',int(counts['near']),'of them near with nuts and welds,',counts['splices'],'splices,',counts['joints'],'kerb joints,',faces,'faces for',gone,'taken out',flush=True)
 
+def real_lamps():
+ # The street lamps of the boulevard and the parking fields (pole() in approach.js). The walk draws one as a ten-sided
+ # stick on a cone, with flat bars for arms and a lit cream plate for a lamp, and the bars of its banners end a hand
+ # short of the pole. Here each one is a pole a maker lists, standing on its own foundation at the same place:
+ #   pole      Hapco RTS30B80-4, a 30 ft round tapered steel pole: 8.0 in at the butt, 3.8 in at the top (.14 in to the
+ #             foot), an 11 in square base plate, an 11 to 12 in bolt circle, a 4 x 6-1/2 in handhole with a cover and
+ #             one stainless screw (its middle 18 in up, as Current's RTS-A sheet has it), welded to the plate all round
+ #   anchors   four 1 in galvanized anchor bolts that stand 4-7/8 in out of the concrete, each with two hex nuts (1-1/2 in
+ #             across flats, 55/64 in high, ASME B18.2.2) and two 2 in washers: the plate rides on the lower nuts
+ #   pier      a cast foundation 24 in across that stands 4 in out of the lawn, its rim chamfered 3/4 in
+ #   arms      NPS 2 pipe (2-3/8 in outside, ASME B36.10) both ways from a sleeve of NPS 4 pipe over the pole top
+ #   heads     Lithonia D-Series Size 0 on its mast arm adapter: 26.18 x 14.06 in, 2.26 in high at the rim, 7.59 in at
+ #             the arm, 32.17 in long with the adapter, 40 LEDs. They are dark: a street lamp is off at noon
+ #   banners   each bar is a 1 in rod from a bracket on the pole, held by two steel bands
+ # Black powder coat with dust on what faces up, dirt and chips low down, zinc that has dulled, concrete with soil at
+ # its foot. `WITHOUT=streetlight` leaves the lamps of the walk, to compare.
+ if 'streetlight' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;Z=np.array((0.,0.,1.));unit=lambda a:np.asarray(a,float)/np.linalg.norm(a);same=lambda a,c:all(abs(x-y)<.004 for x,y in zip(a,c))
+ def parts(o):
+  # What hangs together in a mesh the export has merged: its corners low and high, and its faces.
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+  me.calc_loop_triangles();t=len(me.loop_triangles);tri=np.empty(t*3,np.int32);me.loop_triangles.foreach_get('vertices',tri);tri=tri.reshape(-1,3);face=np.empty(t,np.int32);me.loop_triangles.foreach_get('polygon_index',face)
+  key,inv=np.unique(np.round(co,4),axis=0,return_inverse=True);inv=inv.ravel();lab=np.arange(len(key));q=inv[tri]
+  while True:
+   new=lab.copy();low=lab[q].min(1)
+   for k in range(3):np.minimum.at(new,q[:,k],low)
+   new=new[new]
+   if (new==lab).all():break
+   lab=new
+  tl=lab[q[:,0]];order=np.argsort(tl,kind='stable');_,starts,counts=np.unique(tl[order],return_index=True,return_counts=True)
+  for st,cn in zip(starts,counts):
+   pick=order[st:st+cn];P=key[np.unique(q[pick])];yield P.min(0),P.max(0),face[pick]
+ found=[];poles=[]
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(('Finish 0d1116','LED warm street')):continue
+  led=o.data.materials[0].name.startswith('LED')
+  for lo,hi,faces in parts(o):
+   d=hi-lo;mid=(lo+hi)/2;size=(*sorted(d[:2]),d[2])
+   kind=('led' if same(size,(.22,.6,.026)) else None) if led else 'pole' if same(size[:2],(.48,.48)) and d[2]>6. else 'arm' if same(size,(.08,1.58,.07)) else 'head' if same(size,(.3,.72,.07)) else 'bar' if same(size,(.07,.98,.06)) else None
+   if kind=='pole':poles.append(mid[:2])
+   if kind:found.append((kind,o,mid,faces))
+ if not poles:print('STREET LAMPS none found: pole() in approach.js has changed, so they stay as the walk draws them',flush=True);return
+ at=np.array(poles);drop={};mine=[dict(arms=[],bars=[]) for _ in poles]
+ for kind,o,mid,faces in found:
+  k=int(np.argmin(np.linalg.norm(at-mid[:2],axis=1)));off=mid[:2]-at[k];far=float(np.linalg.norm(off))
+  if far>2.2:continue
+  drop.setdefault(o.name,[]).append(faces)
+  if kind=='arm':mine[k]['arms'].append(np.array((*unit(off),0.)))
+  if kind=='bar':mine[k]['bars'].append((np.array((*unit(off),0.)),far+.49,float(mid[2])))
+ gone=0
+ for name,fs in drop.items():
+  o=b.data.objects[name];bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();out={int(i) for i in np.concatenate(fs)};gone+=len(out)
+  bmesh.ops.delete(bm,geom=[bm.faces[i] for i in out],context='FACES');bm.to_mesh(o.data);bm.free()
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get()
+ # ---- Shapes. A part is points, their facings, a height for the dirt (v) and faces.
+ bins={}
+ def add(skin,P,Q,faces,v=0.,u=0.):
+  V,N,U,F,n=bins.setdefault(skin,[[],[],[],[],0]);P=np.asarray(P,float).reshape(-1,3);k=len(P);V.append(P);N.append(np.broadcast_to(np.asarray(Q,float),(k,3)))
+  uv=np.empty((k,2));uv[:,0]=u;uv[:,1]=v;U.append(uv);F+=[tuple(i+n for i in f) for f in faces];bins[skin][4]=n+k
+ def frame(w):
+  w=unit(w);ax=unit(np.cross(w,Z if abs(w[2])<.9 else (1.,0.,0.)));return w,ax,np.cross(w,ax)
+ def spin(skin,c,w,rows,n=32,v=None,cap=0):
+  # Rows of (radius, how far along the axis, facing out, facing along) joined into a skin turned round the axis w.
+  w,ax,ay=frame(w);a=np.arange(n)*2*math.pi/n;rad=np.outer(np.cos(a),ax)+np.outer(np.sin(a),ay);P=[];Q=[];H=[]
+  for r,h,qo,qa in rows:
+   q=math.hypot(qo,qa);P.append(c+w*h+rad*r);Q.append(rad*(qo/q)+w*(qa/q));H.append(np.full(n,h))
+  F=[(j*n+i,j*n+(i+1)%n,(j+1)*n+(i+1)%n,(j+1)*n+i) for j in range(len(rows)-1) if abs(rows[j][0]-rows[j+1][0])+abs(rows[j][1]-rows[j+1][1])>1e-7 for i in range(n)]
+  add(skin,np.concatenate(P),np.concatenate(Q),F,np.concatenate(H) if v is None else v)
+  if cap:r,h=rows[-1][:2];add(skin,c+w*h+rad*r,w,[tuple(range(n))],h if v is None else v)
+ def nut(c,af,h,turn):
+  r=af/math.sqrt(3);a=turn+np.arange(6)*math.pi/3;ring=np.stack([np.cos(a)*r,np.sin(a)*r,np.zeros(6)],1)
+  for i in range(6):
+   j=(i+1)%6;add('zinc',[c+ring[i],c+ring[j],c+ring[j]+Z*h,c+ring[i]+Z*h],unit(ring[i]+ring[j]),[(0,1,2,3)])
+  add('zinc',c+Z*h+ring,Z,[tuple(range(6))])
+ def box(skin,c,ax,ay,az,hx,hy,hz,v=0.):
+  for d0,d1,d2,h0,h1,h2 in ((ax,ay,az,hx,hy,hz),(ay,az,ax,hy,hz,hx),(az,ax,ay,hz,hx,hy)):
+   for sgn in (1.,-1.):
+    p=c+d0*h0*sgn;e1=d1*h1*sgn;e2=d2*h2;add(skin,[p-e1-e2,p+e1-e2,p+e1+e2,p-e1+e2],d0*sgn,[(0,1,2,3)],v)
+ def prism(skin,c,ax,ay,az,line,h0,h1,v=0.,flat=False):
+  # An outline in (ax, ay), anticlockwise seen from az, pushed from h0 to h1 along az. Round sides unless `flat`.
+  line=np.asarray(line,float);k=len(line);ring=np.outer(line[:,0],ax)+np.outer(line[:,1],ay)
+  if flat:
+   for i in range(k):
+    j=(i+1)%k;e=line[j]-line[i];add(skin,[c+ring[i]+az*h0,c+ring[j]+az*h0,c+ring[j]+az*h1,c+ring[i]+az*h1],unit(ax*e[1]-ay*e[0]),[(0,1,2,3)],v)
+  else:
+   e=np.roll(line,-1,0)-np.roll(line,1,0);q=np.outer(e[:,1],ax)-np.outer(e[:,0],ay);q/=np.linalg.norm(q,axis=1)[:,None]
+   add(skin,np.concatenate([c+ring+az*h0,c+ring+az*h1]),np.concatenate([q,q]),[(i,(i+1)%k,(i+1)%k+k,i+k) for i in range(k)],v)
+  add(skin,c+ring+az*h1,az,[tuple(range(k))],v);add(skin,c+ring+az*h0,-az,[tuple(range(k-1,-1,-1))],v)
+ def rrect(hx,hy,r,seg=4):
+  a=np.concatenate([q*math.pi/2+np.arange(seg+1)*math.pi/2/seg for q in range(4)]);cx=np.repeat([hx-r,-hx+r,-hx+r,hx-r],seg+1);cy=np.repeat([hy-r,hy-r,-hy+r,-hy+r],seg+1)
+  return np.stack([cx+r*np.cos(a),cy+r*np.sin(a)],1)
+ rnd=np.random.default_rng(31);LONG=30*12*in_;heads=rods=0;rad=lambda h:4*in_-.07/12*(h-in_)   # The shaft's radius, h above the underside of the plate.
+ for k,(x,y) in enumerate(poles):
+  hit,loc,*_=s.ray_cast(dep,Vector((x,y,1.2)),Vector((0,0,-1)));ground=float(loc.z) if hit and -.5<loc.z<1. else 0.
+  arms=mine[k]['arms'] or [np.array((1.,0.,0.))];d=arms[0]*(1. if arms[0][0]+arms[0][1]>0 else -1.);sd=np.cross(Z,d);G=np.array((x,y,ground));top=4*in_;B=G+Z*(top+1.284*in_)
+  # The pier, the anchors, the plate, the shaft with its weld and its handhole.
+  spin('pier',G,Z,[(12*in_,-.08,1,0),(12*in_,top-.019,1,0),(12*in_,top-.019,1,1),(12*in_-.019,top,1,1)],48,cap=1)
+  for sx in (-1,1):
+   for sy in (-1,1):
+    c=G+Z*top+(d*sx+sd*sy)*(11.5/2/math.sqrt(2)*in_);lift=.3*in_
+    spin('zinc',c,Z,[(.5*in_,0.,1,0),(.5*in_,4.875*in_,1,0)],14,cap=1);nut(c+Z*lift,1.5*in_,55/64*in_,rnd.uniform(0,1.05))
+    spin('zinc',c+Z*(lift+55/64*in_),Z,[(1*in_,0.,1,0),(1*in_,.125*in_,1,0)],18,cap=1);spin('zinc',c+Z*(2.284*in_),Z,[(1*in_,0.,1,0),(1*in_,.125*in_,1,0)],18,cap=1)
+    nut(c+Z*(2.409*in_),1.5*in_,55/64*in_,rnd.uniform(0,1.05))
+  box('paint',B+Z*.5*in_,d,sd,Z,5.5*in_,5.5*in_,.5*in_,0.)
+  spin('paint',B,Z,[(rad(in_),in_,1,.0058),(rad(in_+LONG),in_+LONG,1,.0058)],40)
+  spin('paint',B,Z,[(4*in_+.009,in_,.5,.87),(4*in_+.0042,in_+.0042,.71,.71),(4*in_,in_+.009,.87,.5)],40)
+  z0,hw,hh,rows,cols=18*in_,2.3*in_,3.55*in_,15,7;P=[];Q=[];H=[];edge=[]
+  for j in range(rows):
+   zz=(-.985+1.97*j/(rows-1))*hh;e=abs(zz)-(hh-hw);sw=hw if e<=0 else math.sqrt(max(hw*hw-e*e,1e-8));r=rad(z0+zz)+.007
+   for i in range(cols):
+    th=(-1+2*i/(cols-1))*sw/r;q=d*math.cos(th)+sd*math.sin(th);P.append(B+q*r+Z*(z0+zz));Q.append(q);H.append(z0+zz)
+    if i in (0,cols-1):
+     t=(sd*math.cos(th)-d*math.sin(th))*(1 if i else -1);edge.append((B+q*r+Z*(z0+zz),B+q*(r-.009)+Z*(z0+zz),unit(t*(sw/hw)+Z*(math.copysign(max(e,0.),zz)/hw)),z0+zz))
+  add('paint',P,Q,[(j*cols+i,j*cols+i+1,(j+1)*cols+i+1,(j+1)*cols+i) for j in range(rows-1) for i in range(cols-1)],np.array(H),1.)
+  for side in (0,1):
+   run=edge[side::2]
+   for (a0,a1,n0,h0),(c0,c1,n1,h1) in zip(run,run[1:]):add('paint',[a0,a1,c1,c0] if side else [a1,a0,c0,c1],[n0,n0,n1,n1],[(0,1,2,3)],[h0,h0,h1,h1])
+  spin('zinc',B+d*(rad(z0)+.007)+Z*z0,d,[(.0075,0.,1,0),(.0075,.004,1,0)],10,cap=1)
+  # The sleeve over the pole top, and from it an arm, an adapter and a head each way the walk has one.
+  T=B+Z*(in_+LONG);A=T-Z*3*in_;spin('paint',T,Z,[(1.95*in_,-6*in_,0,-1),(2.25*in_,-6*in_,0,-1),(2.25*in_,-6*in_,1,0),(2.25*in_,.006,1,0)],28,v=9.,cap=1)
+  for a in arms:
+   w=np.cross(Z,a);low,rim,high=-.1368,-.0794,.056;heads+=1
+   spin('paint',A,a,[(1.1875*in_,2.1*in_,1,0),(1.1875*in_,1.02,1,0)],20,v=9.);box('paint',A+a*1.044,a,w,Z,.076,.046,.056,9.)
+   prism('paint',A,a,Z,-w,[(1.12,rim-.002),(1.42,rim-.002),(1.235,high),(1.12,high)],-.089,.089,9.,flat=True)
+   prism('paint',A+a*1.4525,a,w,Z,rrect(.3325,.1786,.03),low,rim,9.)
+   for side in (-1,1):
+    c=A+a*1.506+w*side*.0737+Z*(low-.0006);add('lens',[c-a*.0508-w*.0635,c-a*.0508+w*.0635,c+a*.0508+w*.0635,c+a*.0508-w*.0635],-Z,[(0,1,2,3)],[0,0,4,4],[0,5,5,0])
+  # A banner hangs between two rods. Each rod runs from a bracket on the pole, and two bands hold the brackets of a pair.
+  banded=set()
+  for a,reach,z in mine[k]['bars']:
+   z=z-.035 if z>7 else z+.035;h=z-B[2];c=np.array((x,y,z));r=rad(h);rods+=1
+   spin('paint',c,a,[(.5*in_,r-.004,1,0),(.5*in_,reach,1,0)],14,v=9.,cap=1);box('paint',c+a*(r+.018),a,np.cross(Z,a),Z,.025,.032,.076,9.)
+   if round(z,2) not in banded:
+    banded.add(round(z,2))
+    for up in (-.05,.05):spin('zinc',c+Z*up,Z,[(rad(h+up)+.0015,-.0095,1,0),(rad(h+up)+.0015,.0095,1,0)],40)
+ # ---- Skins.
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ paint,g=skin_of('Street lamp paint');uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);high=uv.outputs[1];up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+ top=g.span(up.outputs[2],.25,.9,0.,1.,True);cloud=g.noise(2.6,4.,.6,(4,1,7));fine=g.noise(55.,3.,.6,(2,5,3));low=g.span(high,.02,.6,1.,0.,True)
+ dust=g.math('MAXIMUM',g.math('MULTIPLY',top,g.span(cloud,.3,.72,.3,1.,True)),g.math('MULTIPLY',low,g.span(g.noise(14.,3.,.6,(5,2,8)),.3,.75,.1,.75,True)))
+ chip=g.math('MULTIPLY',g.math('MULTIPLY',g.span(g.noise(210.,2.,.5,(8,3,1)),.70,.74,0.,1.,True),g.span(g.noise(9.,3.,.6,(1,6,2)),.5,.66,0.,1.,True)),g.span(high,0.,.4,1.,0.))
+ rust=g.mix(g.span(g.noise(30.,2.,.5,(5,5,9)),.4,.6,0.,1.,True),(.085,.078,.072,1),(.115,.040,.016,1))
+ col=g.vec('SCALE',(.0135,.0165,.0215),scale=g.math('MULTIPLY',g.math('MULTIPLY',g.span(cloud,.3,.7,.86,1.14),g.span(fine,.3,.7,.95,1.05)),g.span(uv.outputs[0],0.,1.,1.,1.45)));col=g.mix(g.math('MULTIPLY',dust,.42),col,(.150,.140,.122,1));col=g.mix(chip,col,rust)
+ rough=g.math('ADD',g.math('ADD',g.span(cloud,.3,.7,.26,.36),g.math('MULTIPLY',dust,.38)),g.math('MULTIPLY',chip,.4));e=g.node('Bevel',samples=2);e.inputs[0].default_value=.0025
+ g.set(Base_Color=col,Roughness=rough,Metallic=0.,Normal=g.bump(g.math('SUBTRACT',g.math('MULTIPLY',g.noise(420.,2.,.5),.25),chip),.25,.0004,under=e.outputs[0]));g.bs.inputs['Specular IOR Level'].default_value=.5
+ zinc,g=skin_of('Street lamp anchors');cloud=g.noise(26.,3.,.6,(3,3,8));age=g.span(g.noise(7.,3.,.6,(6,2,2)),.5,.75,0.,1.,True)
+ g.set(Base_Color=g.mix(g.math('MULTIPLY',age,.45),g.vec('SCALE',(.42,.43,.44),scale=g.span(cloud,.3,.7,.8,1.15)),(.16,.075,.035,1)),Metallic=g.math('SUBTRACT',1.,g.math('MULTIPLY',age,.6)),Roughness=g.span(cloud,.3,.7,.42,.62))
+ pier,g=skin_of('Street lamp pier');uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);cloud=g.noise(3.,4.,.6,(2,9,4));fine=g.noise(60.,3.,.6,(7,3,1));holes=g.span(g.noise(140.,2.,.5,(4,4,6)),.72,.78,0.,1.,True)
+ foot=g.math('MULTIPLY',g.span(uv.outputs[1],.0,.05,1.,0.,True),g.span(g.noise(9.,3.,.6,(3,1,5)),.25,.7,.35,1.,True))
+ col=g.vec('SCALE',(.40,.39,.365),scale=g.math('MULTIPLY',g.span(cloud,.3,.7,.8,1.14),g.span(fine,.3,.7,.93,1.07)));col=g.mix(g.math('MULTIPLY',foot,.6),col,(.15,.12,.08,1));col=g.mix(g.math('MULTIPLY',holes,.5),col,(.2,.2,.19,1))
+ g.set(Base_Color=col,Roughness=.9,Normal=g.bump(g.math('SUBTRACT',g.math('MULTIPLY',fine,.4),holes),.5,.0012));g.bs.inputs['Specular IOR Level'].default_value=.25
+ # The lens sheet of a head: a pale board, a yellow LED under each clear dome, four rows of five to a side.
+ lens,g=skin_of('Street lamp lens');uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);fu=g.math('SUBTRACT',g.math('FRACT',uv.outputs[0]),.5);fv=g.math('SUBTRACT',g.math('FRACT',uv.outputs[1]),.5)
+ far=g.math('SQRT',g.math('ADD',g.math('MULTIPLY',fu,fu),g.math('MULTIPLY',fv,fv)));led=g.span(g.math('MAXIMUM',g.math('ABSOLUTE',fu),g.math('ABSOLUTE',fv)),.08,.11,1.,0.);dome=g.span(far,.3,.46,1.,0.,True)
+ g.set(Base_Color=g.mix(led,(.56,.57,.56,1),(.78,.60,.10,1)),Roughness=g.math('SUBTRACT',.5,g.math('MULTIPLY',dome,.4)),Metallic=0.,Normal=g.bump(dome,.8,.004));g.bs.inputs['Coat Weight'].default_value=.6;g.bs.inputs['Coat Roughness'].default_value=.05
+ skins=dict(paint=paint,zinc=zinc,pier=pier,lens=lens);faces=0
+ for name,(V,N,U,F,n) in bins.items():
+  me=b.data.meshes.new('Street lamp '+name);me.from_pydata(np.concatenate(V).tolist(),[],F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));U=np.concatenate(U)
+  ix=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',ix);me.uv_layers.new(name='UV').data.foreach_set('uv',U[ix].astype(np.float32).ravel());me.update()
+  me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Street lamp '+name);faces+=len(F)
+ print('STREET LAMPS',len(poles),'poles,',heads,'heads,',rods,'banner rods,',faces,'faces for',gone,'taken out',flush=True)
+
 def real_deck():
  # The raised walks of the bridge and of its two ramps. The walk only paints them on the asphalt (pavement('deck') in
  # approach.js: the outer 13 % of the ribbon on each side, pale, flush with the road, a line every 2 m). At `span` a
@@ -1172,7 +1413,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_wood,real_paving,real_walks,real_ground,real_deck,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_wood,real_paving,real_walks,real_ground,real_deck,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
