@@ -145,7 +145,10 @@ def pos(x,y,z):return Vector((x,-z,y))
 #     beside the joints is and how much smoother the stone is where people walk
 #   grass: real blades, out to how many metres and how far apart the near tufts stand
 #   flowers: white blossom in flowers, not in sheets: how much lighter the petals are, and how far a flower leans
-#     from its card. Every stop of the grounds has it. Pink crowns are left as they were: see finished()
+#     from its card. Every stop of the grounds has it. `pink` is the same pair for pink crowns: lighter with the
+#     pink kept, and no lean (see finished())
+#   sprays: every blossom card cut into so many pieces a side, each turned its own way by up to so many radians, so
+#     a crown is bunches of flowers and not a heap of paper sheets (see sprays()). Every stop of the grounds has it
 #   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
 #   hall: the visitor stands in this hall (0 to 3, 4 is the lecture hall). It keeps every lamp, and the sun comes in
 #     from the front left, as it does in the walk (render/interiors/bake.py)
@@ -158,7 +161,7 @@ COURT=dict(SHOP,exposure=.6,halls=(5.,1.3),paving=(.05,.22,.08),plaza=(.06,.22,.
 INSIDE=dict(COURT,halls=(2.,1.2))
 ROOM=dict(ceiling=12.,kelvin=4600.,halls=(5.,1.3))
 OFFICE=dict(halls=(5.,1.3),sun_height=22,navy=(3.8,3.8,5.2),carpet=(.5,.05,.08),panels=(4.15/3,2.4,.012))
-GROUNDS=dict(exposure=.55,grass=(26.,.24),flowers=(1.3,5.))
+GROUNDS=dict(exposure=.55,grass=(26.,.24),flowers=(1.3,5.),pink=(1.25,0.),sprays=(3,.8))
 STOPS={
  'campus':dict(eye=(66,66,146),ahead=(26,66,40),like=SHOP,exposure=.5,far_forest=(1100.,46.)),
  'entrance':dict(eye=(46,1.64,447),ahead=(42.4773,1.64,437.641),like=GROUNDS),
@@ -210,9 +213,12 @@ stop=dict(STOPS[name]);stop={**stop.pop('like',{}),**stop}
 if stop.get('rooms'):
  import subprocess
  sys.exit(subprocess.call([sys.executable,base+'/render/interiors/around.py',name,str(W),str(spp)]))
-# To try a setting: WITHOUT=plaza,lamp leaves settings out, to compare. PIECE=left,right,bottom,top (shares of
-# the picture, 0 to 1, top is 1) renders only that piece at full size and saves render/<stop>-pano-piece.jpg.
+# To try a setting: WITHOUT=plaza,lamp leaves settings out, to compare, and WITH='pink=1.25,0;sprays=3,.8' gives
+# settings for this one run. PIECE=left,right,bottom,top (shares of the picture, 0 to 1, top is 1) renders only that
+# piece at full size and saves render/<stop>-pano-piece.jpg: a minute and a half for a tree, with WITHOUT=grass.
 for k in os.getenv('WITHOUT','').split(','):stop.pop(k,None)
+for kv in filter(None,os.getenv('WITH','').split(';')):
+ k,v=kv.split('=');v=[float(x) for x in v.split(',')];stop[k]=tuple(v) if len(v)>1 else v[0]
 piece=[float(v) for v in os.getenv('PIECE').split(',')] if os.getenv('PIECE') else None
 
 b.ops.wm.read_factory_settings(use_empty=True)
@@ -360,6 +366,27 @@ def real_sky():
  out=N.new('ShaderNodeOutputWorld');L.new(bg.outputs[0],out.inputs[0]);s.world.cycles.sampling_method='MANUAL';s.world.cycles.sample_map_resolution=1024
  print('SKY sun',[round(float(v),2) for v in beam*lift],'sky',[round(float(v),2) for v in skylight*lift],'turned',round(math.degrees(turn)),flush=True)
 
+def sprays(P,U,I,file,n,turn,seed=3):
+ # A blossom card is half a metre wide and flat, with a whole spray of flowers drawn on it, so from ten metres a crown
+ # of such cards reads as a heap of paper sheets. Here each card is cut into n by n pieces. A piece keeps its part of
+ # the picture, turns its own way by up to `turn` radians and stands a little before or behind its card, so a spray
+ # becomes a loose bunch of flowers that take the light one by one. Pieces with nothing drawn on them are left out.
+ q=P.reshape(-1,4,3);n=int(n)
+ if not np.allclose(U.reshape(-1,4,2),[[0,0],[0,1],[1,1],[1,0]],atol=1e-4):return P,U,I
+ im=picture(file);w_,h_=im.size;a=np.empty(w_*h_*4,np.float32);im.pixels.foreach_get(a);a=a.reshape(h_,w_,4)[...,3]
+ rnd=np.random.default_rng(seed);o=env('SPRAY_LAP',.08)/n;m=len(q);ps,us=[],[]
+ right=q[:,3]-q[:,0];up=q[:,1]-q[:,0];wide=np.linalg.norm(right,axis=1);nor=np.cross(right,up);nor/=np.linalg.norm(nor,axis=1,keepdims=True)
+ def spin(v,k,by):
+  c,z=np.cos(by)[:,None,None],np.sin(by)[:,None,None];k=k[:,None,:];return v*c+np.cross(k,v)*z+k*(k*v).sum(-1,keepdims=True)*(1-c)
+ for i in range(n):
+  for j in range(n):
+   u0,u1,v0,v1=max(0.,i/n-o),min(1.,(i+1)/n+o),max(0.,j/n-o),min(1.,(j+1)/n+o)
+   if a[int((1-v1)*h_):int((1-v0)*h_),int(u0*w_):int(u1*w_)].mean()<.04:continue
+   c=np.array([(u0,v0),(u0,v1),(u1,v1),(u1,v0)]);at=q[:,:1]+right[:,None]*c[None,:,:1]+up[:,None]*c[None,:,1:];mid=at.mean(1,keepdims=True)
+   at=spin(spin(at-mid,up/np.linalg.norm(up,axis=1,keepdims=True),rnd.uniform(-turn,turn,m)),right/wide[:,None],rnd.uniform(-.7*turn,.7*turn,m))
+   ps.append(at+mid+(nor*(rnd.uniform(-.12,.12,m)*wide)[:,None])[:,None]);us.append(np.broadcast_to(c,(m,4,2)))
+ P,U=np.concatenate(ps).reshape(-1,3),np.concatenate(us).reshape(-1,2);k=np.arange(len(P)//4)*4
+ return P,U,np.stack([k,k+1,k+2,k,k+2,k+3],1).reshape(-1,3)
 LEAF={'oak':(1.75,1.72,1.15),'oak-2':(1.75,1.72,1.15),'ash':(1.65,1.6,1.1),'pine':(1.35,1.42,1.2),'pine-2':(1.35,1.42,1.2)}
 made={}
 def finished(name,tone=None):
@@ -369,14 +396,16 @@ def finished(name,tone=None):
  sp=pieces_list[name];raw=open(base+'/exhibits/props/'+sp.get('bin',name+'.bin'),'rb').read();out=[]
  tree=name in ('oak','oak-2','ash','pine','pine-2','cherry','dogwood','bush','bush-rich');bloom=name in ('cherry','dogwood')
  # `flowers` is for white crowns only. A pink cherry seen from 8 m turned paler and greyer with it and kept its
- # sheets (tried at `boulevard` on 2026-12-27, full-size pieces with and without), so a pink crown stays as it was.
- flowers=stop.get('flowers') if name=='dogwood' or tone=='white' else None
+ # sheets, and darker and greyer with the lean alone (tried at `boulevard` on 2026-12-27, full-size pieces with and
+ # without). So pink crowns have a pair of their own, `pink`: lighter with the pink kept, and no lean.
+ pinkish=not (name=='dogwood' or tone=='white');flowers=stop.get('pink') if pinkish else stop.get('flowers')
  for k,p in enumerate(sp['parts']):
   n=p['v'];P=np.frombuffer(raw,np.int16,n*4,p['position']).reshape(-1,4)[:,:3]/32767.*sp['half']+np.array(sp['mid'])
   Q=np.frombuffer(raw,np.int8,n*4,p['normal']).reshape(-1,4)[:,:3]/127.;U=np.frombuffer(raw,np.float32,n*2,p['uv']).reshape(-1,2)
   I=np.frombuffer(raw,np.uint32 if p['wide'] else np.uint16,p['i'],p['index']).reshape(-1,3)
   flip=lambda a:np.stack([a[:,0],-a[:,2],a[:,1]],1)
   leaves=tree and p.get('cut')
+  if leaves and bloom and stop.get('sprays'):P,U,I=sprays(P,U,I,base+'/exhibits/props/'+p['color'],*stop['sprays'])
   me=mesh_of(name+' '+str(k),flip(P),I,np.stack([U[:,0],1-U[:,1]],1),None if leaves else flip(Q))
   if not leaves:me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool))
   m=b.data.materials.new('Real '+name+' '+str(k)+(' '+tone if tone else ''));g=Nodes(m);m.cycles.emission_sampling='NONE'
@@ -391,7 +420,11 @@ def finished(name,tone=None):
     tint={'white':(1.,1.,.97),'pink':(1.,.88,.92)}.get(tone,(1.,1.,.97) if name=='dogwood' else (1.,.93,.95))
     grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' and name=='cherry' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
     col=g.vec('SCALE',col,scale=g.span(clump,.3,.7,.9,1.08))
-    if flowers:col=g.vec('MINIMUM',g.vec('SCALE',col,scale=flowers[0]),(.96,.96,.96))
+    if flowers and pinkish:
+     # Pink keeps its pink: every colour is lifted by the same share, and no further than its strongest colour allows.
+     sep=g.node('SeparateColor');g.L.new(col,sep.inputs[0]);most=g.math('MAXIMUM',sep.outputs[0],g.math('MAXIMUM',sep.outputs[1],sep.outputs[2]))
+     col=g.vec('SCALE',col,scale=g.math('MINIMUM',flowers[0],g.math('DIVIDE',.96,g.math('MAXIMUM',most,.05))))
+    elif flowers:col=g.vec('MINIMUM',g.vec('SCALE',col,scale=flowers[0]),(.96,.96,.96))
    else:
     hue=g.node('HueSaturation');g.put(hue,'Color',col);g.put(hue,'Hue',g.math('ADD',.495,g.math('MULTIPLY',g.math('SUBTRACT',who,.5),.05)))
     g.put(hue,'Saturation',g.span(g.math('FRACT',g.math('MULTIPLY',who,3.77)),0.,1.,.55,.84));g.put(hue,'Value',g.math('MULTIPLY',g.span(g.math('FRACT',g.math('MULTIPLY',who,7.31)),0.,1.,.74,1.22),g.span(clump,.3,.7,.82,1.16)))
@@ -399,7 +432,7 @@ def finished(name,tone=None):
    g.set(Base_Color=col,Roughness=.55);g.bs.inputs['Specular IOR Level'].default_value=.35
    tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if not bloom else (1.,.95,.92,1),'MULTIPLY'))
    both=g.node('MixShader');both.inputs[0].default_value=.52 if bloom else .36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
-   if bloom and flowers:
+   if bloom and flowers and flowers[1]:
     # A blossom card is half a metre wide, carries some sixty flowers and took the sun as one flat sheet, so a white
     # crown read as crumpled paper. With `flowers` the facing wanders over the card, a hand's width at a time, the way
     # flowers that each look their own way take the light. The card itself stays where it is.
