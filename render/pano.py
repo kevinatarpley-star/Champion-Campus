@@ -144,6 +144,8 @@ def pos(x,y,z):return Vector((x,-z,y))
 #   paving (under the dome) and plaza (outside it): how far apart in tone two slabs may be, how dark the dirt
 #     beside the joints is and how much smoother the stone is where people walk
 #   grass: real blades, out to how many metres and how far apart the near tufts stand
+#   flowers: cherry and dogwood blossom in flowers, not in sheets: how much lighter the petals are, and how far a
+#     flower leans from its card. Only `span` has it so far: try it from close up before every stop takes it
 #   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
 #   hall: the visitor stands in this hall (0 to 3, 4 is the lecture hall). It keeps every lamp, and the sun comes in
 #     from the front left, as it does in the walk (render/interiors/bake.py)
@@ -164,6 +166,9 @@ STOPS={
  'boulevard':dict(eye=(50.75,1.64,343),ahead=(50.75,1.64,333),like=GROUNDS),
  # The next one: on the walk round the roundabout, 20 m south-west of the tower, facing its corner. The sun is on the left face.
  'roundabout':dict(eye=(32,1.64,230),ahead=(39.0711,1.64,222.9289),like=GROUNDS),
+ # The third: up on the bridge, on its west sidewalk at the railing, over the middle of the main straight and half-way
+ # between two railing posts. It faces west, down the straight to the start gantry. The deck is 6 m up.
+ 'span':dict(eye=(41.4,7.64,95.55),ahead=(31.4,7.64,95.55),like=GROUNDS,flowers=(1.3,5.)),
  'bridge':dict(eye=(24,1.64,81.5),ahead=(32.0850,1.64,87.3850),like=GROUNDS),
  'strip':dict(eye=(-136.575,1.64,381.4),ahead=(-137.474,1.64,371.44),exposure=.35,grass=(30.,.28)),
  'trail':dict(eye=(266.4,10.805,247.4),ahead=(267.6128,10.805,257.326),like=GROUNDS),
@@ -383,6 +388,7 @@ def finished(name,tone=None):
     tint={'white':(1.,1.,.97),'pink':(1.,.88,.92)}.get(tone,(1.,1.,.97) if name=='dogwood' else (1.,.93,.95))
     grey=g.node('HueSaturation');g.put(grey,'Saturation',.35 if tone=='white' and name=='cherry' else 1.);g.put(grey,'Color',col);col=g.mix(1.,grey.outputs[0],(*tint,1),'MULTIPLY')
     col=g.vec('SCALE',col,scale=g.span(clump,.3,.7,.9,1.08))
+    if stop.get('flowers'):col=g.vec('MINIMUM',g.vec('SCALE',col,scale=stop['flowers'][0]),(.96,.96,.96))
    else:
     hue=g.node('HueSaturation');g.put(hue,'Color',col);g.put(hue,'Hue',g.math('ADD',.495,g.math('MULTIPLY',g.math('SUBTRACT',who,.5),.05)))
     g.put(hue,'Saturation',g.span(g.math('FRACT',g.math('MULTIPLY',who,3.77)),0.,1.,.55,.84));g.put(hue,'Value',g.math('MULTIPLY',g.span(g.math('FRACT',g.math('MULTIPLY',who,7.31)),0.,1.,.74,1.22),g.span(clump,.3,.7,.82,1.16)))
@@ -390,6 +396,13 @@ def finished(name,tone=None):
    g.set(Base_Color=col,Roughness=.55);g.bs.inputs['Specular IOR Level'].default_value=.35
    tr=g.node('BsdfTranslucent');g.put(tr,'Color',g.mix(1.,col,(1.15,1.2,.62,1) if not bloom else (1.,.95,.92,1),'MULTIPLY'))
    both=g.node('MixShader');both.inputs[0].default_value=.52 if bloom else .36;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);top=both.outputs[0]
+   if bloom and stop.get('flowers'):
+    # A blossom card is half a metre wide, carries some sixty flowers and took the sun as one flat sheet, so a white
+    # crown read as crumpled paper. With `flowers` the facing wanders over the card, a hand's width at a time, the way
+    # flowers that each look their own way take the light. The card itself stays where it is.
+    wave=g.node('TexNoise');g.put(wave,'Scale',7.);g.put(wave,'Detail',1.5);g.put(wave,'Roughness',.5);g.L.new(g.spot,wave.inputs['Vector'])
+    facing=g.vec('NORMALIZE',g.vec('ADD',g.where.outputs['Normal'],g.vec('SCALE',g.vec('SUBTRACT',wave.outputs[1],(.5,.5,.5)),scale=stop['flowers'][1])))
+    g.set(Normal=facing);g.put(tr,'Normal',facing)
   else:
    g.set(Base_Color=col,Roughness=float(p.get('rough',1.)),Metallic=float(p.get('metal') if p.get('metal') is not None else (1. if p.get('orm') else 0.)))
    if p.get('orm'):

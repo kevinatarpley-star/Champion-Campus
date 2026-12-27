@@ -16,7 +16,9 @@ Two kinds of picture show the campus on the page before the walk opens. Both com
 6. `python3 render/pano.py still <stop>` cuts views/<stop>.jpg and thumbs/<stop>.jpg from it. A standing place needs none.
 7. Open the stop with `node render/look.cjs` at 1240 x 804 and at 390 x 844 with touch.
 
-A standing place between two tour stops, so the photo-real walk has no long jump (`boulevard` and `roundabout` so far): its eye and the point ahead in STOPS, and in around.js a name in `spots`, the picture in `around`, the eye and heading in `places` and arrows both ways in `ways`. It is not in the row of pictures and has no link of its own: a visitor comes to it by an arrow, so give the landing tool the tour stop the arrow starts from. `node render/logic.cjs` checks that a visitor can stand there.
+A standing place between two tour stops, so the photo-real walk has no long jump (`boulevard`, `roundabout` and `span`, up on the bridge, so far): its eye and the point ahead in STOPS, and in around.js a name in `spots`, the picture in `around`, the eye and heading in `places` and arrows both ways in `ways`. It is not in the row of pictures and has no link of its own: a visitor comes to it by an arrow, so give the landing tool the tour stop the arrow starts from. `node render/logic.cjs` checks that a visitor can stand there, at the height the walk gives that spot (on the bridge 6 m up, so the eye is at 7.64).
+
+A place three metres or more above or below the one before it shows as a name pin at its true spot, not as an arrow on the ground, and a visitor who steps up or down to it sees its first look from `around` (on one level they keep facing the way they walk). So point such a picture at its best side and set its first tilt with care: `span` faces down the main straight.
 
 A second eye for a headset: `python3 render/pano.py 4096 9 commons right`, copied to pano/<stop>-right.jpg and listed as the fifth item in around.js. `python3 render/pano.py pair commons` checks that the two belong together. Both eyes must come from the same campus: when a stop's main picture is made again, make the right one too or take the fifth item out. With no right picture a headset shows the main one to both eyes.
 
@@ -57,6 +59,7 @@ The settings one stop can take are listed above `STOPS` in render/pano.py. Good 
 - Do not raise the glow of the light lines by day. At 1.5 they read as warm lines, at 4 as a game.
 - The sun stands in the north-west. A picture taken toward the south-east has the sun on what it shows; taken toward the north-west it shows shaded fronts against a bright sky.
 - Blossom: do not give the petal cards of a crown one shared facing through the mesh (tried 2026-12-27 with smooth faces and facings that point out of the crown). The crumpled look goes, but a white crown turns grey, most of all on its far side. Cards with their own facing stay brighter.
+- Blossom, what does help: `flowers` (how much lighter the petals are, how far a flower leans from its card; `span` has 1.3 and 5). A card is half a metre wide, carries some sixty flowers and took the sun as one flat sheet. With `flowers` the facing wanders over the card a hand's width at a time, in the material and not in the mesh, so a white crown 20 m away reads as flowers and not as folded sheets. Only `span` has it so far. Before every stop takes it, try it where a white tree stands close, with and without (`WITHOUT=flowers`): at `boulevard` from 7 m and at `roundabout` from 12 m.
 
 ## Credits
 
