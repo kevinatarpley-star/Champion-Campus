@@ -650,6 +650,8 @@ STONE=env('STONE',125.)   # stones to a metre: a 9.5 mm surface course shows sto
 OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPEN=.5 opens them everywhere
 GUTTER=(env('SAND_NEAR',.05),env('SAND_FAR',.42))   # how far sand lies out from the kerb of the bridge, metres: the least and the most (real_deck)
 CIRCUIT=tuple(float(v) for v in os.getenv('CIRCUIT','.068,.069,.072').split(','))   # the race track's stone under its binder, a shade lighter than a road's
+PAD=tuple(float(v) for v in os.getenv('PAD','.37,.36,.33').split(','))   # the concrete of the drag strip's starting pad
+GRAIN=env('GRAIN',380.)   # grains of sand to a metre on that concrete
 def real_ground():
  # The road under the feet. Out of the walk it comes as one small picture, 256 dots across the whole road: a dot
  # of grey is 3 cm wide and a painted line four dots, so from standing height a road was soft blotches under blurred
@@ -842,6 +844,127 @@ def real_circuit():
  rough=g.math('ADD',g.math('MULTIPLY',rough,less(on,1.)),g.math('MULTIPLY',on,.62))
  g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.,under=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.5)))
  print('CIRCUIT stones of %.1f mm, three mats, ten brackets of the grid as paint (%d faces of slab taken out), tire marks from ten slots'%(1000./STONE,out),flush=True)
+
+def real_strip():
+ # The starting pad of the drag strip (Strip concrete; the stop `strip` stands on it, 9.4 m behind the start line, in
+ # the east lane). Out of the walk it comes as one small picture, 1024 dots across half the strip (track-strip.js): a
+ # dot of grey is 9 mm wide, so from standing height the concrete was printed streaks with a joint 26 mm wide across
+ # it every 9 m, the rubber lay over it as a second sheet of blurred bands with ruled streaks, and the water box was
+ # a third, a dark blob with a hard rim. Here the pad is built the way a drag strip's concrete is (Brainerd 2004,
+ # Bristol 2026): two racing lanes 20 ft wide, each placed in one run without a joint across it, trowelled and then
+ # shot-peened, so the surface is fine and even like sandpaper; between and beside them the median and the shoulders,
+ # a shade apart, broomed, sealed against the lanes and sawn across every 10 ft. Rubber lies where the driven wheels
+ # run: from the water box forward two streaky black bands in each lane, laid by burnouts, solid from where the rear
+ # tires stand at the start line; single marks of cars that rolled out a hand's width beside the others; bald spots
+ # where the rear tires stand and the rubber has pulled off in chunks; crumbs of rubber beside the bands. The water
+ # box (15 to 20 m behind the line, FIA) is wet concrete: dark and damp at its ragged rim, a film of water that
+ # mirrors the sky and the trees where it stands, and wet tire tracks a few metres out of it. Engines drip between
+ # the tracks. Everything is worked out flat, on the plan of the strip, in the concrete's own skin: the sheet of
+ # rubber over the concrete and the two sheets of water are taken out. WITHOUT=dragstrip leaves it as it was.
+ if 'dragstrip' in os.getenv('WITHOUT',''):return
+ m=next((m for m in b.data.materials if m.name.startswith('Strip concrete') and m.use_nodes),None)
+ if m is None:print('DRAG STRIP none in this scene',flush=True);return
+ K=dict((k,float(v)) for k,v in re.findall(r'(\w+):(-?[\d.]+)',re.search(r'STRIP=\{([^}]+)\}',open(base+'/track-strip.js').read()).group(1)))
+ CX,S0,RACE,HALF=K['x'],K['start'],K['race'],K['wide']/2;MID=HALF/2;LANE=10*.3048;IN,OUT=MID-LANE,MID+LANE;CUT=10*.3048;TRACK=.84
+ # The sheets of the walk go: the water boxes whole, and the laid rubber as far as the concrete runs.
+ gone=[0,0]
+ for o in b.data.objects:
+  if o.type!='MESH':continue
+  slots=[k.name if k else '' for k in o.data.materials]
+  if not any(n.startswith(('Water box','Laid rubber')) for n in slots):continue
+  me=o.data;V=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',V);M=np.array(o.matrix_world);V=V.reshape(-1,3)@M[:3,:3].T+M[:3,3]
+  on=(V[:,1]+S0)<RACE+.5;bm=bmesh.new();bm.from_mesh(me);out=[]
+  for f in bm.faces:
+   n=slots[f.material_index] if f.material_index<len(slots) else ''
+   if n.startswith('Water box'):out.append(f);gone[0]+=1
+   elif n.startswith('Laid rubber') and all(on[v.index] for v in f.verts):out.append(f);gone[1]+=1
+  bmesh.ops.delete(bm,geom=out,context='FACES');bm.to_mesh(me);bm.free()
+ g=Nodes(m);P=g.spot
+ def cells(scale,feature,at=None):
+  n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',scale);g.L.new(at if at is not None else P,n.inputs['Vector']);return n
+ def fog(scale,detail=2.,rough=.5,shift=(0,0,0),at=None):
+  n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',scale);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(g.vec('ADD',at if at is not None else P,shift),n.inputs['Vector']);return n.outputs[0]
+ def xy(x,y):
+  n=g.node('CombineXYZ');g.put(n,0,x);g.put(n,1,y);return n.outputs[0]
+ def times(*v):
+  out=v[0]
+  for x in v[1:]:out=g.math('MULTIPLY',out,x)
+  return out
+ mul=lambda v,k:g.math('MULTIPLY',v,k)
+ less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+ sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+ off=lambda value,at:g.math('ABSOLUTE',g.math('SUBTRACT',value,at))
+ plus=lambda a_,c:c if a_ is None else g.math('ADD',a_,c)
+ # On the plan, in metres: a is east of the centre line, d down the strip from the start line (behind it is negative).
+ sp=g.node('SeparateXYZ');g.L.new(P,sp.inputs[0]);a=g.math('SUBTRACT',sp.outputs[0],CX);d=g.math('ADD',sp.outputs[1],S0);side=g.math('ABSOLUTE',a)
+ # The pours: two lanes, and the median and the shoulders cast against them. A formed edge wavers a few millimetres.
+ sidew=g.math('ADD',side,sway(fog(.7,2.,.6,(4,1,7)),.005))
+ lane=g.math('MULTIPLY',g.math('GREATER_THAN',sidew,IN),g.math('LESS_THAN',sidew,OUT));apron=g.math('SUBTRACT',1.,lane)
+ edge=g.math('MINIMUM',off(sidew,IN),off(sidew,OUT));seal=g.span(edge,.0036,.0056,1.,0.,True)
+ slabf=g.math('DIVIDE',d,CUT);part=g.math('FRACT',slabf);cutd=mul(g.math('MINIMUM',part,g.math('SUBTRACT',1.,part)),CUT)
+ cut=g.math('MULTIPLY',g.span(cutd,.0022,.0036,1.,0.,True),apron)
+ zid=g.math('MULTIPLY',g.math('GREATER_THAN',sidew,OUT),g.math('ADD',1.,mul(g.math('GREATER_THAN',a,0.),2.)))
+ each=g.math('FRACT',mul(g.math('SINE',g.math('ADD',mul(g.math('FLOOR',slabf),12.9898),mul(zid,78.233))),43758.5453))
+ pour=g.math('ADD',mul(lane,g.math('SUBTRACT',1.,mul(g.math('GREATER_THAN',a,0.),.02))),mul(apron,g.math('ADD',.9,mul(each,.07))))
+ broom=g.span(fog(1.,2.,.6,at=xy(mul(a,5.),mul(d,300.))),.3,.7,.93,1.07,True);broom=g.math('ADD',1.,mul(apron,g.math('SUBTRACT',broom,1.)))
+ dirt=times(g.span(g.math('MINIMUM',edge,g.math('ADD',cutd,mul(lane,9.))),.004,.05,1.,0.,True),g.span(fog(1.3,2.,.6,(2,9,4)),.3,.62,.2,1.,True))
+ # Sand at the surface: a grain a tone apart from the next, one in fourteen dark, one in thirty pale. The shot leaves
+ # more of it bare in the lanes than the broom does beside them.
+ gr=g.node('SeparateXYZ');g.L.new(cells(GRAIN,'F1').outputs['Color'],gr.inputs[0]);r1,r2,r3=gr.outputs[0],gr.outputs[1],gr.outputs[2]
+ grain=g.math('ADD',mul(g.span(r1,0.,1.,.88,1.12),less(g.span(r2,.93,.95,0.,1.),.4)),mul(g.span(r2,.05,.03,0.,1.),.2))
+ grain=g.math('ADD',1.,mul(g.math('SUBTRACT',grain,1.),g.math('ADD',.45,mul(lane,.55))))
+ # Tight cracks across a lane that has no joint: the steel in it holds them shut. They wander and show in stretches.
+ wander=xy(g.math('ADD',mul(a,.045),7.),g.math('ADD',mul(d,.62),g.math('ADD',sway(fog(.5,2.,.5,(3,3,1)),.09),sway(fog(7.,1.,.5,(6,2,8)),.012))))
+ crack=times(g.span(cells(1.,'DISTANCE_TO_EDGE',wander).outputs['Distance'],.0004,.001,1.,0.,True),g.span(fog(.3,1.,.5,(4,4,6)),.42,.56,0.,1.,True),lane)
+ # Rubber. Fine lines along the strip, streaks a hand wide, and a mark that begins and ends line by line.
+ aw=g.math('ADD',a,sway(fog(1.,0.,.5,at=xy(mul(d,.2),5.)),.05))
+ comb=g.span(fog(1.,2.,.6,at=xy(mul(aw,52.),mul(d,.16))),.3,.7,0.,1.,True);wide=fog(1.,1.,.5,at=xy(mul(aw,7.),mul(d,.04)))
+ ragged=sway(fog(1.,1.,.5,at=xy(mul(a,34.),mul(d,.09))),2.6);dr=g.math('ADD',d,ragged)
+ o=off(off(side,MID),TRACK);band=g.span(g.math('ADD',o,sway(wide,.14)),.2,.52,1.,0.,True)
+ along=g.math('MULTIPLY',g.span(dr,-15.9,-13.4,0.,1.,True),g.math('MINIMUM',g.span(d,-3.6,-2.2,.78,1.,True),g.span(d,18.,RACE,1.,.5)))
+ cover=g.span(times(band,along,g.span(comb,0.,1.,.8,1.2)),.3,.95,0.,1.,True)
+ # Single burnouts: each car stood a little to one side in the water, had its own width and its own tires, and rolled out
+ # spinning for 5 to 14 m. Where its tires left the water they are wet for a few metres more.
+ rnd=random.Random(660);fresh=wet=None
+ for s_ in (-1,1):
+  for i in range(6):
+   aside=rnd.uniform(-.34,.34);gauge=rnd.uniform(1.46,1.9)/2;tire=rnd.uniform(.13,.21);much=rnd.uniform(.45,1.);d0=rnd.uniform(-17.6,-15.2);far=rnd.uniform(5.,14.);damp_=rnd.uniform(2.5,6.)
+   e=g.math('SUBTRACT',d,d0);squirm=g.math('MULTIPLY',sway(fog(1.,0.,.5,at=xy(mul(d,.16),7.3*i+31.*s_)),.3),g.span(e,0.,6.,0.,1.))
+   w=off(g.math('ABSOLUTE',g.math('SUBTRACT',g.math('SUBTRACT',a,s_*MID+aside),squirm)),gauge)
+   go=times(g.span(g.math('ADD',e,mul(ragged,.35)),1.2,2.4,0.,1.,True),g.span(e,far*.45,far,1.,0.,True),much)
+   fresh=plus(fresh,g.math('MULTIPLY',go,g.span(w,tire-.035,tire+.02,1.,0.,True)))
+   wet=plus(wet,times(g.span(w,tire-.02,tire+.05,1.,0.,True),g.span(e,.3,damp_,1.,0.,True),g.span(g.math('ADD',e,mul(ragged,.3)),-.6,.2,0.,1.,True)))
+ fresh=g.math('MINIMUM',mul(fresh,g.span(comb,0.,1.,.55,1.)),1.);rubber=g.math('MINIMUM',g.math('ADD',cover,mul(fresh,.85)),1.)
+ # Bald spots where the rear tires stand at the line, and chunks pulled off further on.
+ back=g.math('ADD',2.75,sway(fog(1.,0.,.5,at=xy(mul(a,.5),3.)),1.))
+ q=g.math('SQRT',g.math('ADD',g.math('POWER',g.math('DIVIDE',o,.13),2.),g.math('POWER',g.math('DIVIDE',g.math('ADD',d,back),.36),2.)))
+ bald=g.math('MULTIPLY',g.span(g.math('ADD',q,g.math('ADD',sway(fog(1.,2.,.6,at=xy(mul(a,34.),mul(d,3.5))),1.5),sway(fog(11.,2.,.6,(2,4,6)),.5))),.5,.64,1.,0.,True),g.span(fog(3.,2.,.6,(8,1,4)),.34,.5,.4,1.,True))
+ chunk=times(g.span(fog(16.,2.,.6,(7,3,9)),.66,.7,0.,1.,True),g.span(fog(.8,1.,.5,(4,9,1)),.55,.68,0.,1.,True),g.span(d,-4.,-1.,0.,1.),g.span(d,24.,40.,1.,0.))
+ rubber=g.math('MULTIPLY',rubber,less(g.math('MAXIMUM',bald,chunk),.5))
+ # Crumbs of rubber thrown off the tires lie beside the bands, in patches.
+ bit=cells(85.,'F1');pick=g.node('SeparateXYZ');g.L.new(bit.outputs['Color'],pick.inputs[0])
+ size=g.span(pick.outputs[1],0.,1.,.08,.24)
+ crumb=times(g.span(bit.outputs['Distance'],size,g.math('ADD',size,.12),1.,0.,True),g.span(pick.outputs[0],.972,.98,0.,1.),g.span(o,.25,.5,0.,1.),g.span(o,1.6,.9,0.,1.),g.span(d,-16.,-14.,0.,1.),g.span(d,30.,50.,1.,0.),g.span(fog(.9,1.,.5,(5,5,8)),.3,.6,.15,1.,True))
+ # Where engines drip while the cars wait and stage: between the two bands, from the box to a little past the line.
+ oil=times(g.span(off(side,MID),.1,.5,1.,0.,True),g.span(fog(9.,2.,.65,(3,8,6)),.6,.74,0.,1.,True),g.span(fog(.35,1.,.5,(1,1,9)),.35,.6,.2,1.,True),g.span(d,-22.,-19.,0.,1.),g.span(d,4.,8.,1.,0.))
+ # The water box: 4.4 m wide in the middle of each lane, 15 to 20 m behind the line, with a rim that is never straight.
+ inbox=g.math('MINIMUM',g.math('SUBTRACT',2.2,off(side,MID)),g.math('MINIMUM',g.math('ADD',d,20.),g.math('SUBTRACT',-15.,d)))
+ inw=g.math('ADD',inbox,g.math('ADD',sway(fog(.42,2.,.6,(8,2,5)),1.2),sway(fog(4.,2.,.6,(1,7,3)),.14)))
+ damp=g.span(inw,-.3,.05,0.,1.,True);pool=g.math('MULTIPLY',g.span(inw,.1,.45,0.,1.,True),g.span(fog(.8,2.,.6,(6,6,2)),.2,.34,0.,1.,True))
+ damp=g.math('MINIMUM',g.math('ADD',damp,mul(g.math('MINIMUM',wet,1.),.8)),1.)
+ # Colour: concrete in soft patches and long faint streaks, the pours a shade apart, then what lies on it.
+ wash=times(g.span(off(side,MID),1.5,2.8,1.,0.,True),g.span(dr,-17.,-13.,0.,1.,True),g.span(fog(.6,2.,.6,(3,1,8)),.3,.7,.55,1.,True))
+ tone=times(less(wash,.2),g.span(fog(.09,2.,.6),.3,.7,.9,1.1),g.span(fog(1.4,2.,.6,(5,1,0)),.3,.7,.93,1.07),g.span(fog(26.,1.,.5,(1,6,3)),.3,.7,.965,1.035),g.span(fog(1.,2.,.55,at=xy(mul(a,28.),mul(d,.045))),.3,.7,.965,1.035,True))
+ col=g.vec('SCALE',PAD,scale=times(tone,pour,broom,grain,less(oil,.42),less(dirt,.16),less(crack,.3),less(cut,.75)))
+ col=g.mix(seal,col,(.034,.034,.037,1));col=g.mix(rubber,col,g.vec('SCALE',(.016,.016,.018),scale=g.span(wide,.3,.7,.8,1.25)))
+ col=g.mix(mul(crumb,.85),col,(.012,.012,.013,1));col=g.vec('SCALE',col,scale=less(damp,.62))
+ # Shine: the peened concrete is matt, rubber fills it and is smoother, more so where the line is sprayed and dragged,
+ # damp concrete is smoother still, and standing water is a film over all of it.
+ rough=g.math('ADD',mul(g.span(r3,0.,1.,.8,.92),g.math('SUBTRACT',1.,rubber)),mul(rubber,g.math('SUBTRACT',g.span(wide,.3,.7,.66,.82),mul(g.span(d,-3.6,-2.2,0.,1.,True),.2))))
+ rough=g.math('MAXIMUM',g.math('SUBTRACT',g.math('SUBTRACT',rough,mul(oil,.2)),mul(damp,.32)),.12)
+ height=g.math('ADD',g.math('ADD',mul(r1,g.math('MULTIPLY',less(rubber,.8),.0003)),times(comb,rubber,.00025)),g.math('SUBTRACT',mul(crumb,.002),g.math('ADD',mul(g.math('MAXIMUM',seal,cut),.004),mul(crack,.0006))))
+ g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.),Coat_Weight=pool,Coat_Roughness=.03,Coat_IOR=1.33)
+ print('DRAG STRIP two lanes of %.2f m without a joint, median %.2f m and shoulders %.2f m sawn every %.2f m, sand of %.1f mm, rubber from 12 burnouts, 2 water boxes (%d faces of water and %d of laid rubber taken out)'%(2*LANE,2*IN,HALF-OUT,CUT,1000./GRAIN,gone[0],gone[1]),flush=True)
 
 def real_pool():
  # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
@@ -2596,7 +2719,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
