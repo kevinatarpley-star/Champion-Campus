@@ -651,6 +651,8 @@ OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPE
 GUTTER=(env('SAND_NEAR',.05),env('SAND_FAR',.42))   # how far sand lies out from the kerb of the bridge, metres: the least and the most (real_deck)
 CIRCUIT=tuple(float(v) for v in os.getenv('CIRCUIT','.068,.069,.072').split(','))   # the race track's stone under its binder, a shade lighter than a road's
 WALL=tuple(float(v) for v in os.getenv('WALL','.43,.42,.39').split(','))   # the cast concrete of the drag strip's guard walls
+BARRIER=tuple(float(v) for v in os.getenv('BARRIER','.31,.30,.28').split(','))   # the cast concrete of the wall round the circuit
+NAVY=tuple(float(v) for v in os.getenv('NAVY','.015,.032,.062').split(','))   # the navy paint along its top, in the sun
 PAD=tuple(float(v) for v in os.getenv('PAD','.37,.36,.33').split(','))   # the concrete of the drag strip's starting pad
 GRAIN=env('GRAIN',380.)   # grains of sand to a metre on that concrete
 def real_ground():
@@ -2750,6 +2752,139 @@ def real_trackside():
    if all(flat[i] for i in p.vertices):p.material_index=slot;lined+=1
  print('TRACKSIDE kerb of %.0f m a side as painted concrete, a joint every %.2f m; %d faces of dark slope taken out; verge and soil in %d faces (%s); %d faces of edge line as paint'%(length,rep,gone,faces,'; '.join(said),lined),flush=True)
 
+def real_barrier():
+ # The concrete wall round the outside of the circuit (track.js): 7.7 m to the right of a visitor on the grid at
+ # `track`, across the track from `bridge`. The walk sweeps it along the track as three ribbons: two faces that wear
+ # one small picture, 512 x 128 dots (a grey with printed specks, a ruled line every 4 m, a navy band and a red line
+ # along the top), and a top of bare metal. Its track face leans back 11 cm and no length has an end. So the wall
+ # read as a printed band. Here it is a wall of cast lengths, on the same line and to the same height:
+ #   shape    a length wherever the walk rules a line, 4 m on the straights, 31 cm thick (the walk's top) and plumb
+ #            on both faces (FIA Appendix O, 7.8: "where the estimated impact angle is low a continuous, vertical
+ #            barrier is required"); every edge broken by a 3/4 in chamfer, so a joint is a groove, with a dark
+ #            filler board set back in its 20 mm; each length goes 5 cm into the ground, and no two stand to the
+ #            same hair
+ #   paint    the walk's navy band and its red line are paint on the concrete of both faces: a film the sun has
+ #            chalked in patches, chipped to the concrete beside the joints, along the top edge and here and there
+ #   weather  each length a shade apart, soft clouds in the concrete, dirt run down from the top edge in thin
+ #            streaks (pale dust on the navy, dark on the concrete), a darker top, dirt beside the joints
+ #   ground   soil splashed up the foot from the lawn and damp low down, the longer grass a mower leaves against a
+ #            wall (real_fringe), and in a few places the black smear of a tire that has rubbed along the track face
+ # It finds the wall by its shape: a mesh with a picture on it whose corners lie at two heights only, -6 cm and
+ # 1.04 m. It runs before real_grass, so blades grow up to the plumb face. WITHOUT=barrier leaves the ribbons.
+ if 'barrier' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;C,SINK,GAP,BAND,LINE=.75*in_,.05,.02,.223,.043;rnd=np.random.default_rng(58);eye=pos(*stop['eye']);wo=None
+ def world(o):
+  me=o.data;V=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',V);M=np.array(o.matrix_world);return V.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.uv_layers or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Surface'):continue
+  V=world(o);hs=np.unique(np.round(V[:,2],3))
+  if len(hs)==2 and np.allclose(hs,(-.06,1.04),atol=.002) and len(V)>400:wo=o;break
+ if wo is None:print('BARRIER none built: no wall with corners at -6 cm and 1.04 m in this scene',flush=True);return
+ me=wo.data;Lp=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',Lp);U=np.empty(len(me.loops)*2,np.float32);me.uv_layers[0].data.foreach_get('uv',U);uu=np.zeros(len(V));uu[Lp]=U.reshape(-1,2)[:,0]
+ key=np.round(uu,3);high=V[:,2]>.5;rows=[]
+ for k in np.unique(key):
+  i=np.flatnonzero(key==k);t,f=i[high[i]],i[~high[i]]
+  if len(t)!=2 or len(f)!=2:rows=None;break
+  # The back stands plumb in the walk, so its top lies over its foot: the other top is the track side's.
+  off=[min(float(np.linalg.norm(V[a,:2]-V[c,:2])) for c in f) for a in t];bk,fr=t[int(np.argmin(off))],t[int(np.argmax(off))];rows.append((k,V[fr,0],V[fr,1],V[bk,0],V[bk,1],V[fr,2]))
+ if not rows:print('BARRIER none built: the wall is not two ribbons with a line every 4 m any more (track.js)',flush=True);return
+ R=np.array(rows);ends=np.arange(math.ceil(R[0,0]-1e-6),math.floor(R[-1,0]+1e-6)+1.);E=np.column_stack([np.interp(ends,R[:,0],R[:,j]) for j in (1,2,3,4)]);TOP=float(np.median(R[:,5]));n=len(ends)-1
+ if n<8:print('BARRIER none built: the wall has no line every 4 m to cut it by (track.js)',flush=True);return
+ # The ribbons go: both faces, and the metal top, every face of that metal that lies flat at the wall's height.
+ gone=len(me.polygons);b.data.objects.remove(wo,do_unlink=True)
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 97a0a6'):continue
+  G=world(o);flat=np.abs(G[:,2]-TOP)<.002
+  if flat.sum()<400:continue
+  bm=bmesh.new();bm.from_mesh(o.data);kill=[f for f in bm.faces if all(flat[v.index] for v in f.verts)];gone+=len(kill);bmesh.ops.delete(bm,geom=kill,context='FACES');bm.to_mesh(o.data);bm.free()
+ woods=[o for o in b.data.objects if o.name.startswith(('Forest ','Far forest '))]
+ for o in woods:o.hide_viewport=True
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get()
+ def under(x,y):
+  hit,loc,_,ix,ob,_=s.ray_cast(dep,Vector((x,y,1.2)),Vector((0,0,-1)),distance=2.4)
+  if not hit or ob.type!='MESH' or not ob.data.materials:return '',0.
+  m=ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0];return (m.name if m else ''),loc.z
+ Vq,Jq,A_,boards,tins,lawns,g0s,lens=[],[],[],[],[],[],[],[];run=0.
+ for k in range(n):
+  a_in,b_in,a_out,b_out=E[k,:2],E[k+1,:2],E[k,2:],E[k+1,2:];u_in=(b_in-a_in)/np.linalg.norm(b_in-a_in);u_out=(b_out-a_out)/np.linalg.norm(b_out-a_out)
+  p0,p1,q0,q1=a_in+u_in*GAP/2,b_in-u_in*GAP/2,a_out+u_out*GAP/2,b_out-u_out*GAP/2;L=float(np.linalg.norm(p1-p0));mid=(p0+p1)/2;nrm=(q0+q1)/2-mid;nrm/=np.linalg.norm(nrm)
+  # Is there lawn at the foot on the track side, and how high does it lie?
+  what,gz=under(*(mid-nrm*.2));lawn=what.startswith(('Spring turf','Mown lawn')) and abs(gz)<.2;g0=float(gz) if lawn else -.06
+  shift=rnd.uniform(-.0015,.0015);zt=TOP+rnd.uniform(-.002,.002);zb=g0-SINK;secs=[];ends_=[]
+  for t,inset in ((0.,1),(C/L,0),(1.-C/L,0),(1.,1)):
+   I=p0+(p1-p0)*t;O=q0+(q1-q0)*t;ac=O-I;T=float(np.linalg.norm(ac));ac=ac/T;I=I+ac*shift
+   prof=[(C,zb),(C,zt-C),(C,zt-C),(T-C,zt-C),(T-C,zt-C),(T-C,zb)] if inset else [(0.,zb),(0.,zt-C),(C,zt),(T-C,zt),(T,zt-C),(T,zb)]
+   secs.append(([(I[0]+ac[0]*x,I[1]+ac[1]*x,z) for x,z in prof],t,ac))
+   # The filler board in the joint: 6 mm behind the foot of the chamfers and a centimetre under the top.
+   if inset:ends_.append([(I[0]+ac[0]*x,I[1]+ac[1]*x,z) for x,z in ((C+.006,zb),(C+.006,zt-C-.01),(T-C-.006,zt-C-.01),(T-C-.006,zb))])
+  for (Pa,ta,na),(Pb,tb,nb) in zip(secs,secs[1:]):
+   for i in range(5):Vq+=[Pa[i],Pa[i+1],Pb[i+1],Pb[i]];A_+=[(run+ta*L,ta*L,L,k,-na[0],-na[1])]*2+[(run+tb*L,tb*L,L,k,-nb[0],-nb[1])]*2
+  for Pc,tc,nc in (secs[0],secs[-1]):Vq+=[Pc[0],Pc[1],Pc[3],Pc[5]];A_+=[(run+tc*L,tc*L,L,k,-nc[0],-nc[1])]*4
+  boards.append(ends_);tins.append(-nrm);lawns.append(float(lawn));g0s.append(g0);lens.append(L);run+=L+GAP
+ for o in woods:o.hide_viewport=False
+ for k in range(n):
+  a,c=boards[k-1][1],boards[k][0]
+  if math.dist(a[0],c[0])<.08:
+   for i in range(3):Jq+=[a[i],a[i+1],c[i+1],c[i]]
+ cast=b.data.materials.new('Circuit wall cast');board=b.data.materials.new('Circuit wall joint');A_=np.array(A_,np.float32)
+ wm=mesh_of('Circuit wall cast',np.array(Vq,float),np.arange(len(Vq)).reshape(-1,4))
+ for j,nm in enumerate(('run','in_length','length','which')):wm.attributes.new(nm,'FLOAT','POINT').data.foreach_set('value',np.ascontiguousarray(A_[:,j]))
+ tv=np.zeros((len(A_),3),np.float32);tv[:,:2]=A_[:,4:6];wm.attributes.new('to_track','FLOAT_VECTOR','POINT').data.foreach_set('vector',tv.ravel());stand(wm,cast)
+ if Jq:stand(mesh_of('Circuit wall joints',np.array(Jq,float),np.arange(len(Jq)).reshape(-1,4)),board)
+ g=Nodes(board);g.set(Base_Color=(.035,.03,.026,1),Roughness=.95)
+ # What real_fringe needs to stand longer grass against the foot of the track face, in stretches.
+ Pc=E[:,:2];Sc=np.concatenate([[0.],np.cumsum(np.hypot(*np.diff(Pc,axis=0).T))]);tn=np.array(tins);lw=np.array(lawns);gg=np.array(g0s)
+ cn=np.vstack([tn[:1],(tn[:-1]+tn[1:])/2,tn[-1:]]);cl=np.concatenate([lw[:1],np.minimum(lw[:-1],lw[1:]),lw[-1:]]);cg=np.concatenate([gg[:1],(gg[:-1]+gg[1:])/2,gg[-1:]]);st=[0.]
+ while st[-1]<Sc[-1]:st.append(st[-1]+min(.6,max(.04,math.hypot(float(np.interp(st[-1],Sc,Pc[:,0]))-eye.x,float(np.interp(st[-1],Sc,Pc[:,1]))-eye.y)/160.)))
+ S=np.array(st[:-1]+[Sc[-1]]);m_=len(S);P2=np.column_stack([np.interp(S,Sc,Pc[:,0]),np.interp(S,Sc,Pc[:,1])]);Nn=np.column_stack([np.interp(S,Sc,cn[:,0]),np.interp(S,Sc,cn[:,1])]);Nn/=np.linalg.norm(Nn,axis=1)[:,None]
+ D=np.column_stack([np.gradient(P2[:,0],S),np.gradient(P2[:,1],S)]);D/=np.maximum(np.linalg.norm(D,axis=1),1e-9)[:,None];gr=np.interp(S,Sc,cg);dist=np.hypot(P2[:,0]-eye.x,P2[:,1]-eye.y)
+ knots=lambda step,draw:(lambda kk:np.interp(S,kk,draw(len(kk))))(np.arange(0.,S[-1]+step,step))
+ bare=np.clip(.05+.07*knots(2.3,lambda c:rnd.random(c)**1.5)+rnd.uniform(-.008,.008,m_),.03,.14)
+ SHOULDER.append(dict(C=np.column_stack([P2,gr]),D=D,Nn=Nn,S=S,bare=bare,rut=np.zeros(m_),ease=np.interp(S,Sc,cl),dist=dist,gr=gr,slope=0.,proud=0.,much=env('WALL_GRASS',.6)))
+ # The skin. On the wall, in metres: d along it, w from the near end of a length, h above the lawn, dn down from the top.
+ FOOT=float(np.median(gg));TOPH=TOP-FOOT;g=Nodes(cast)
+ def xy(x,y):
+  q=g.node('CombineXYZ');g.put(q,0,x);g.put(q,1,y);return q.outputs[0]
+ def fog(x,y,detail=2.,rough=.55):
+  q=g.node('TexNoise',noise_dimensions='2D');g.put(q,'Scale',1.);g.put(q,'Detail',detail);g.put(q,'Roughness',rough);g.L.new(xy(x,y),q.inputs['Vector']);return q.outputs[0]
+ def rand(x,y):
+  q=g.node('TexWhiteNoise',noise_dimensions='2D');g.L.new(xy(x,y),q.inputs['Vector']);return q.outputs['Value']
+ def times(*v):
+  out=v[0]
+  for x in v[1:]:out=g.math('MULTIPLY',out,x)
+  return out
+ mul=lambda v,k_:g.math('MULTIPLY',v,k_);less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share));sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+ att=lambda nm:g.node('Attribute',attribute_name=nm).outputs['Fac'];d,w,ln,blk=att('run'),att('in_length'),att('length'),att('which')
+ sp=g.node('SeparateXYZ');g.L.new(g.spot,sp.inputs[0]);nn=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],nn.inputs[0])
+ dot=g.node('VectorMath',operation='DOT_PRODUCT');g.L.new(g.where.outputs['Normal'],dot.inputs[0]);g.L.new(g.node('Attribute',attribute_name='to_track').outputs['Vector'],dot.inputs[1]);to=dot.outputs['Value']
+ h=g.math('SUBTRACT',sp.outputs[2],FOOT);dn=g.math('SUBTRACT',TOPH,h);topf=g.math('GREATER_THAN',nn.outputs[2],.9);wallf=g.math('LESS_THAN',nn.outputs[2],.3)
+ inner=mul(wallf,g.math('GREATER_THAN',to,.5));outer=mul(wallf,g.math('LESS_THAN',to,-.5));longf=g.math('ADD',inner,outer);jd=g.math('MINIMUM',w,g.math('SUBTRACT',ln,w))
+ # Rain takes the dirt of the top down the face, further in some places than in others, and leaves it beside the joints.
+ reach=g.span(fog(mul(d,4.),3.),.25,.75,.18,.95,True);thin=g.math('MAXIMUM',g.span(fog(mul(d,40.),mul(h,1.2),2.,.6),.52,.68,0.,1.,True),g.span(fog(mul(d,15.),mul(h,.8),1.,.5),.56,.7,0.,.8,True))
+ streak=times(thin,g.span(dn,0.,reach,1.,0.,True),g.span(fog(mul(d,.4),5.),.36,.64,.5,1.,True),longf);wash=times(g.span(dn,0.,.12,1.,0.,True),g.span(fog(mul(d,.8),1.),.3,.7,.3,1.,True),longf)
+ leak=times(g.span(g.math('ADD',jd,sway(fog(mul(h,9.),mul(blk,1.7)),.05)),0.,.08,1.,0.,True),g.span(fog(mul(h,3.),mul(blk,5.3)),.3,.6,.2,1.,True),longf)
+ # Against the foot: soil the rain has splashed up from the lawn, and damp low down.
+ lift=g.math('ADD',sway(fog(mul(d,2.1),11.,2.,.6),.12),sway(fog(mul(d,17.),4.,2.,.6),.04));low=g.math('ADD',h,lift);splash=mul(g.span(low,0.,.26,1.,0.,True),longf);damp=mul(g.span(low,0.,.09,1.,0.,True),longf)
+ # A tire rubbed along the track face leaves a black smear that wanders, in fine lines.
+ hs=g.math('ADD',h,sway(fog(mul(d,.5),2.),.08));some=g.span(fog(mul(d,.05),9.),.5,.6,0.,1.,True);reachh=mul(g.span(h,.12,.24,0.,1.,True),g.span(h,.5,.68,1.,0.,True))
+ scuff=times(g.span(fog(mul(d,.3),mul(hs,8.5),1.,.5),.64,.72,0.,1.,True),g.span(fog(mul(d,1.7),mul(h,150.),1.,.5),.3,.7,.45,1.,True),some,reachh,inner)
+ # The paint: a navy band along the top of both faces and a red line under it, where the walk has them. Its lower
+ # edges waver a few millimetres. The film is chalked in patches and gone in chips, most beside the joints and along the top edge.
+ edge=g.math('ADD',dn,sway(fog(mul(d,26.),2.),.004));painted=mul(g.math('LESS_THAN',nn.outputs[2],.8),g.math('LESS_THAN',edge,BAND+LINE));isred=g.math('GREATER_THAN',edge,BAND)
+ chalk=g.span(fog(mul(d,.9),mul(h,2.3),2.,.6),.3,.72,0.,1.,True);navy=g.mix(mul(chalk,.45),g.vec('SCALE',NAVY,scale=g.span(rand(blk,9.),0.,1.,.9,1.12)),(.062,.085,.118,1))
+ film=g.mix(isred,navy,g.mix(mul(chalk,.45),(.30,.018,.02,1),(.36,.08,.066,1)))
+ seam=g.span(jd,0.,.035,1.,0.,True);rim=g.span(dn,0.,.03,1.,0.,True)
+ need=g.math('SUBTRACT',g.math('SUBTRACT',.75,g.math('ADD',mul(seam,.13),mul(rim,.10))),g.math('ADD',mul(scuff,.2),sway(fog(mul(d,.3),mul(h,.3),2.,.6),.14)))
+ chip=g.span(g.math('SUBTRACT',fog(mul(d,22.),mul(h,22.),3.,.7),need),-.012,.012,0.,1.,True);paint=mul(painted,g.math('SUBTRACT',1.,chip))
+ # Colour: concrete in soft clouds, length by length, the weathered top, the film of paint with dust on it, then what lies on both.
+ tone=times(g.span(rand(blk,3.),0.,1.,.87,1.08),less(g.span(fog(mul(d,.22),mul(h,.9),3.,.6),.45,.75,0.,1.,True),.14),g.span(g.noise(.5,3.,.55),.3,.7,.93,1.07),g.span(g.noise(7.,2.,.6,(4,1,8)),.3,.7,.955,1.045),g.span(g.noise(2.1,3.,.6,(6,2,3)),.3,.7,.95,1.05),g.span(g.noise(140.,2.,.6,(2,2,5)),.3,.7,.96,1.04))
+ tone=g.math('MULTIPLY',tone,g.math('ADD',1.,mul(topf,g.math('SUBTRACT',g.span(g.noise(2.,3.,.6,(7,7,1)),.3,.7,.70,.97,True),1.))))
+ conc=g.vec('SCALE',BARRIER,scale=times(tone,less(streak,.42),less(wash,.16),less(leak,.2)));film=g.mix(mul(g.math('MAXIMUM',streak,mul(wash,.6)),.3),film,(.20,.19,.17,1))
+ col=g.mix(paint,conc,film);col=g.mix(mul(splash,.6),col,(.12,.095,.058,1));col=g.mix(mul(damp,.5),col,(.05,.045,.035,1));col=g.mix(mul(scuff,.85),col,(.016,.016,.018,1))
+ rough=g.math('SUBTRACT',g.math('ADD',g.span(g.noise(1.3,2.,.5,(1,5,2)),.3,.7,.72,.86),mul(topf,.06)),g.math('ADD',mul(paint,.2),mul(scuff,.2)))
+ g.set(Base_Color=col,Roughness=rough,Normal=g.bump(g.math('ADD',mul(g.noise(400.,2.,.6,(3,3,3)),.00025),mul(paint,.0003)),1.,1.))
+ print('BARRIER %d lengths of %.2f to %.2f m cast with a %.0f mm chamfer, %d joints filled, %.2f m above the lawn and %.0f cm thick, lawn at the foot of %d, %.1f m from the eye at the nearest (%d faces of the ribbons taken out)'%(n,min(lens),max(lens),C*1000,len(Jq)//12,TOPH,float(np.linalg.norm(E[0,2:]-E[0,:2]))*100,int(lw.sum()),float(dist.min()),gone),flush=True)
+
 def real_cut():
  # The banks of the cut where the road leaves the valley, behind a visitor at the Main entrance. The walk lays the
  # hills as one smooth sheet with a picture of a forest floor on it, and no tree stands in the cut (landscape.js). So
@@ -2835,7 +2970,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
