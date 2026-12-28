@@ -3932,6 +3932,155 @@ def real_bench():
   me=b.data.meshes.new('Lounge bench '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Lounge bench '+name);made+=len(B['F'])
  print('BENCH round the tree of the lounge: %d slats of walnut %.0f mm thick, %.0f mm wide at the planter and %.0f mm at the front, %.2f to %.2f m from the middle, a gap of %.1f mm, the seat %.0f mm above the floor; two rails of %.0f x %.1f mm flat bar at %.2f and %.2f m; %d legs of %.1f mm plate on base plates of %.0f x %.1f mm with %d anchors; a light channel of %.1f x %.1f mm with a lens of %.1f mm, %.1f bright; %d faces for %d taken out'%(N,(TOP-UNDER)*1000,(TAU*R0/N-GAP)*1000,(TAU*R1/N-GAP)*1000,R0,R1,GAP*1000,(TOP-FLOOR)*1000,RW*1000,RT*1000,RI,RL,len(LEGS),PL*1000,BW*1000,BT*1000,anchors,CW*1000,CH*1000,LENS*1000,env('BENCH_LIGHT',4.5),made,gone),flush=True)
 
+def real_stools():
+ # The four stools at the coffee bar: the nearest built things in the first look of a visitor at `cafe`, two metres
+ # off and below the eye. The walk turns each from a few solids (hangout.js): a puck of leather half a metre wide on
+ # a flat brass ring, a brass cone for a post, a foot ring that one rod through the post carries, and a black disc
+ # half a metre wide that hangs 2 cm above the floor. Here each is a stool as its makers build one, bolted to the
+ # floor in the walk's place:
+ #   seat      14.5 in across and 30 in above the floor (Richardson Seating, 6050-301: Seat diameter "14.5 in.",
+ #             "round upholstered seat", "ribbed chrome seat band."; Vitro Seating Products, 1500-782: "30" Seat
+ #             Height"). A pad pulled over a board, with a firm rounded shoulder, a hollow where people sit and small
+ #             puckers where the leather is tucked in; round its edge the ribbed band, in the walk's brass
+ #   swivel    Vitro: "Flat swivel w/ cup for seats without backs": a plate under the board and a cup on the column;
+ #             Richardson: "360° swivel seat.", so every seat is turned its own way
+ #   column    3.5 in across (Vitro: "3½" Column"; Richardson, 6070-424: "The pedestal column is 3.5 in. in diameter
+ #             and made of 16-gauge steel."), in brass (Richardson: "Standard pedestal finishes: chrome, brass and
+ #             black."), with the upper bushing as a collar at its top ("a cast-iron bell and upper bushing")
+ #   bell      9 in across at the floor (Vitro: "9" Bell Bottom"), cast iron in the walk's dark paint. No bolt shows:
+ #             the makers hold the stool down under the bell (Vitro: "a toggle bolt", "an anchor plate" or "an
+ #             expansion shell")
+ #   footrest  Richardson: "A cast aluminum footrest is optional."; Vitro lists a "404 Footring". No page gives its
+ #             size, so it keeps the walk's ring and height: a ring cast with three spokes and a split hub that one
+ #             bolt clamps round the column, in the walk's brass, each turned its own way
+ # Wear: the leather darker and glossier where people sit and rubbed pale on the shoulder; the brass with smears,
+ # brown tarnish and dark scuffs low down; the footrest rubbed to the bare metal where soles rest; dust, pale scuffs
+ # and chips to the iron on the bell. Not from a document: the height of the band and its three ribs, the crown of
+ # the pad, the height and the curve of the bell, the collar, the cup and the plate, all of the footrest but that
+ # there is one, and every mark of wear.
+ # The stools are found by their finish and their place. WITHOUT=stools leaves them as the walk has them, to compare.
+ if 'stools' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi;Z=np.array((0.,0.,1.))
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def named(prefix):return [o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith(prefix)]
+ pads=None;AX=[]
+ for o in named('Surface'):
+  n=len(o.data.vertices)
+  if not n or n%225 or n>225*12:continue
+  co=world(o);q=co.reshape(-1,225,3);wide=q.max(1)-q.min(1)
+  if co[:,2].min()>.6 and co[:,2].max()<.85 and (np.abs(wide[:,:2]-.502)<.01).all():pads=(o,list(range(len(o.data.polygons))),co);AX=[(float(a[0]),float(a[1])) for a in (q.max(1)+q.min(1))/2];break
+ def part(prefix,count):
+  # The faces of one finish whose corners all lie at a stool, if as many corners lie there as the walk puts there.
+  for o in named(prefix):
+   co=world(o);ok=np.zeros(len(co),bool)
+   for x,y in AX:ok|=(np.hypot(co[:,0]-x,co[:,1]-y)<.30)&(co[:,2]>-.01)&(co[:,2]<.85)
+   if ok.sum()==count*len(AX):return o,[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)],co[ok]
+  return None
+ metal=part('Finish caa56a',605) if pads else None;foot=part('Finish 131c24',244) if pads else None
+ if not pads or not metal or not foot:
+  print('STOOLS not found: the stools of the coffee bar in hangout.js have changed (pads %s, brass %s, bases %s), so they stay as the walk draws them'%(bool(pads),bool(metal),bool(foot)),flush=True);return
+ SEATW=float(pads[2][:,2].max());BASEW=float(foot[2][:,2].min());mz=metal[2];md=np.min([np.hypot(mz[:,0]-x,mz[:,1]-y) for x,y in AX],0);at_ring=(mz[:,2]>.2)&(mz[:,2]<.45)
+ RINGZ=float(np.median(mz[at_ring,2]));RINGR=float(md[at_ring].max())
+ paint=(.0065,.0116,.0176);old=foot[0].data.materials[0];bs=next((n for n in old.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if old.use_nodes else None
+ if bs and not bs.inputs['Base Color'].is_linked:paint=tuple(bs.inputs['Base Color'].default_value)[:3]
+ # ---- The walk's pads, brass and discs go.
+ gone=0
+ for o,faces,_ in (pads,metal,foot):
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();gone+=len(faces)
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();FL=[]
+ for x,y in AX:
+  hit,loc,*_=s.ray_cast(dep,Vector((x,y,.6)),Vector((0,0,-1)));FL.append(float(loc.z) if hit and -.05<loc.z<BASEW+.004 else BASEW)
+ FLOOR=float(np.mean(FL))
+ # ---- One stool, measured from the floor under it, its axis straight up.
+ RS,H,RC,RB=7.25*in_,30*in_,1.75*in_,4.5*in_;HB,LIP,HBAND,CROWN=3*in_,.006,1.75*in_,.040
+ zt=H-CROWN;zb=zt-HBAND;zu=zb+.003;zp=zu-.004;zc=zp-.028;ZB=zc-.024;RT=.5*in_;RF=RINGR-RT;ZF=RINGZ-FLOOR
+ bins={}
+ def add(key,V,F,smooth):
+  B=bins.setdefault(key,dict(V=[],F=[],S=[],n=0));B['F']+=[tuple(B['n']+i for i in f) for f in F];B['S']+=[smooth]*len(F);B['V'].append(np.asarray(V,float));B['n']+=len(V)
+ def lathe(key,prof,n=64,smooth=True,warp=None,tip=None):
+  # A section turned round the axis, from its first point (metres from the axis, height) to its last. Seen with the
+  # axis on the left it runs anticlockwise round the metal, so every face looks out of it.
+  prof=np.asarray(prof,float);m=len(prof);a=np.arange(n)*TAU/n
+  V=np.stack([np.outer(prof[:,0],np.cos(a)),np.outer(prof[:,0],np.sin(a)),np.repeat(prof[:,1:2],n,1)],-1).reshape(-1,3)
+  F=[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for i in range(m-1) for j in range(n)]
+  if tip is not None:V=np.concatenate([V,[(0.,0.,tip)]]);F+=[((m-1)*n+j,(m-1)*n+(j+1)%n,m*n) for j in range(n)]
+  add(key,warp(V) if warp else V,F,smooth)
+ def solid(key,P,F,smooth=False):
+  # A closed piece that bulges nowhere inward: every face is turned to look away from its middle.
+  P=np.asarray(P,float);mid=P.mean(0);G=[]
+  for f_ in F:
+   q=P[list(f_)];G.append(tuple(f_) if np.cross(q[1]-q[0],q[2]-q[0])@(q.mean(0)-mid)>0 else tuple(f_)[::-1])
+  add(key,P,G,smooth)
+ BOXF=[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)]
+ def rod(key,p0,p1,r,n=12):
+  p0,p1=np.asarray(p0,float),np.asarray(p1,float);d=(p1-p0)/np.linalg.norm(p1-p0);u=np.cross(d,Z);u=u/np.linalg.norm(u) if np.linalg.norm(u)>1e-6 else np.array((1.,0.,0.));v=np.cross(d,u);q=np.arange(n)*TAU/n
+  ring=np.outer(np.cos(q),u)+np.outer(np.sin(q),v);solid(key,np.concatenate([p0+r*ring,p1+r*ring]),[(i,(i+1)%n,n+(i+1)%n,n+i) for i in range(n)]+[tuple(range(n)),tuple(range(n,2*n))])
+ # The bell, the column, the collar of the bushing and the cup of the swivel.
+ rn=RC+.008;bell_=[(RB,0.)]+[(rn+(RB-rn)*(1-x)**2.4,LIP+(HB-LIP)*x) for x in np.linspace(0.,1.,16)]+[(rn+.0015,HB+.004),(rn,HB+.008),(RC+.0008,HB+.0095)]
+ lathe(('ped','iron'),bell_,72);lathe(('ped','brass'),[(RC,HB+.008),(RC,ZB)],56)
+ lathe(('ped','brass'),[(RC,ZB),(RC+.0035,ZB+.003),(RC+.0035,ZB+.020),(RC+.0005,ZB+.024),(.0405,ZB+.024)],56);lathe(('ped','swivel'),[(.040,zc),(.040,zp)],40)
+ # The seat: the plate of the swivel, the underside of the board, the band with its ribs, the pad.
+ a_=3.25*in_;solid(('seat','swivel'),[(x,y,z_) for x in (-a_,a_) for y in (-a_,a_) for z_ in (zp,zu)],BOXF)
+ lathe(('seat','under'),[(.03,zu),(RS-.004,zu)],48,False);lathe(('seat','brass'),[(RS-.004,zu),(RS-.004,zb),(RS-.0006,zb)],96,False)
+ ss=np.linspace(0.,1.,25);ribs=[(RS-.0018+.0018*math.sin(math.pi*3*x)**2,zb+(zt-zb)*x) for x in ss];lathe(('seat','brass'),ribs,96);lathe(('seat','brass'),[(ribs[-1][0],zt),(RS-.003,zt)],96,False)
+ a=RS+.003;z1=zt+.004;hc=H-z1;n_=2.6;pad=[(RS-.0025,zt-.0015),(a-.0012,z1-.003)]+[(a*math.cos(p)**(2/n_),z1+hc*math.sin(p)**(2/n_)) for p in np.linspace(0.,math.pi/2,24)[:-1]]
+ def sat_in(V):
+  # Nobody's seat is turned on a lathe: a hollow a little off the middle, low lumps, and puckers low on the shoulder.
+  V=V.copy();x,y,z=V[:,0].copy(),V[:,1].copy(),V[:,2].copy();th=np.arctan2(y,x);up=np.clip((z-z1)/hc,0.,1.)
+  V[:,2]+=(.0009*np.sin(31*x+1.3)*np.cos(27*y+.4)-.0038*np.exp(-((x-.012)**2+(y+.009)**2)/.085**2))*up
+  w=np.clip(1-(z-z1)/(.55*hc),0.,1.)*np.clip((z-(zt-.002))/.004,0.,1.);pl=.0010*w*np.sin(23*th+.9*np.sin(3*th+1.3)+.6*np.sin(7*th));V[:,0]+=pl*np.cos(th);V[:,1]+=pl*np.sin(th);return V
+ lathe(('seat','hide'),pad,96,True,sat_in,H)
+ # The footrest: the ring, three spokes, the split hub, its lug and the bolt through it.
+ nM,nm=96,18;al=np.arange(nM)*TAU/nM;be=np.arange(nm)*TAU/nm;rr=RF+RT*np.cos(be)
+ add(('rest','cast'),np.stack([np.outer(np.cos(al),rr),np.outer(np.sin(al),rr),np.repeat((ZF+RT*np.sin(be))[None],nM,0)],-1).reshape(-1,3),[(i*nm+j,((i+1)%nM)*nm+j,((i+1)%nM)*nm+(j+1)%nm,i*nm+(j+1)%nm) for i in range(nM) for j in range(nm)],True)
+ for k in range(3):
+  A=k*TAU/3;e=np.array((math.cos(A),math.sin(A),0.));f=np.array((-e[1],e[0],0.))
+  solid(('rest','cast'),[e*s_+f*t_*w_+Z*z_ for s_,w_ in ((RC+.006,.014),(RF-RT*.5,.010)) for t_ in (-1,1) for z_ in (ZF-.009,ZF+.004)],BOXF)
+ lathe(('rest','cast'),[(RC+.0004,ZF-.019),(RC+.009,ZF-.019),(RC+.011,ZF-.017),(RC+.011,ZF+.017),(RC+.009,ZF+.019),(RC+.0004,ZF+.019)],48)
+ A=TAU/6;e=np.array((math.cos(A),math.sin(A),0.));f=np.array((-e[1],e[0],0.))
+ solid(('rest','cast'),[e*s_+f*t_+Z*z_ for s_ in (RC+.008,RC+.030) for t_ in (-.011,.011) for z_ in (ZF-.015,ZF+.015)],BOXF);rod(('rest','zinc'),e*(RC+.021)-f*.017+Z*ZF,e*(RC+.021)+f*.017+Z*ZF,.0055)
+ # ---- Skins. Each knows where on its own stool a point is: how far from the axis, how high above the floor.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q)
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ def own():
+  tc=g.node('TexCoord');xyz=g.node('SeparateXYZ');g.L.new(tc.outputs['Object'],xyz.inputs[0]);x,y_,z=xyz.outputs[0],xyz.outputs[1],xyz.outputs[2];rad=g.math('SQRT',plus(times(x,x),times(y_,y_)))
+  who=g.node('ObjectInfo').outputs['Random'];sh=g.node('CombineXYZ');g.put(sh,0,times(who,31.));g.put(sh,1,times(who,17.));g.put(sh,2,times(who,7.));up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  return g.vec('ADD',tc.outputs['Object'],sh.outputs[0]),rad,z,up.outputs[2],x,y_
+ def plain(name,col,rough,metal=0.):m,g_=skin_of(name);g_.set(Base_Color=col,Roughness=rough,Metallic=metal);return m
+ DUST=(.33,.30,.25,1);tone=(.150,.037,.017);gold=(.78,.54,.23)
+ hide,g=skin_of('Coffee bar stool leather');at,rad,z,nz,x,y_=own();cloud=g.noise(7.,3.,.6,(2,5,1),at);mott=g.noise(55.,3.,.6,(7,1,3),at)
+ top=g.span(nz,.75,.97,0.,1.,True);sat=times(times(g.span(rad,.03,.15,1.,.25,True),top),g.span(g.noise(11.,3.,.6,(1,8,2),at),.3,.7,.45,1.,True))
+ rub=times(times(g.span(nz,.15,.55,0.,1.,True),g.span(nz,.6,.9,1.,0.,True)),g.span(g.noise(26.,3.,.65,(6,3,8),at),.5,.72,0.,1.,True))
+ col=g.vec('SCALE',tone,scale=times(g.span(cloud,.3,.7,.86,1.14),g.span(mott,.3,.7,.93,1.07)));col=g.mix(times(sat,.38),col,tuple(v*.55 for v in tone)+(1.,));col=g.mix(times(rub,.45),col,(.33,.17,.09,1.))
+ far=most(rad,.01);ring=g.node('CombineXYZ');g.put(ring,0,g.math('DIVIDE',x,far));g.put(ring,1,g.math('DIVIDE',y_,far));g.put(ring,2,times(z,3.));pleat=g.noise(9.,2.,.5,(3,1,4),ring.outputs[0])
+ g.set(Base_Color=col,Roughness=plus(minus(g.span(mott,.3,.7,.42,.52),times(sat,.07)),times(rub,.12)),Normal=g.bump(plus(times(pleat,g.span(nz,.05,.6,1.,0.,True)),times(g.noise(130.,2.,.5,(5,5,5),at),.08)),.5,.0015))
+ def brassy(scuffed):
+  cloud=g.noise(3.,2.,.5,(1,2,3),at);smear=g.noise(24.,3.,.6,(8,2,6),at);low=g.span(z,.08,.34,1.,0.,True)
+  tarn=times(g.span(cloud,.45,.75,0.,1.,True),plus(.25,times(low,.75)));scuff=times(times(low,g.span(smear,.55,.72,0.,1.,True)),scuffed)
+  col=g.vec('SCALE',gold,scale=g.span(cloud,.3,.7,.93,1.05));col=g.mix(times(tarn,.20),col,(.36,.21,.08,1.));col=g.mix(times(scuff,.32),col,(.13,.10,.07,1.))
+  return col,plus(plus(g.span(smear,.3,.7,.17,.25),times(tarn,.08)),times(scuff,.18))
+ brass,g=skin_of('Coffee bar stool brass');at,rad,z,nz,x,y_=own();col,rough=brassy(1.);g.set(Base_Color=col,Metallic=1.,Roughness=rough)
+ cast,g=skin_of('Coffee bar stool footrest');at,rad,z,nz,x,y_=own();col,rough=brassy(0.)
+ bare=times(g.span(nz,.15,.75,0.,1.,True),g.span(g.noise(22.,3.,.65,(4,1,7),at),.48,.68,0.,1.,True));grime=g.span(nz,-.7,-.2,1.,0.,True)
+ col=g.mix(times(bare,.7),col,(.55,.55,.54,1.));col=g.mix(times(grime,.5),col,(.06,.05,.04,1.))
+ g.set(Base_Color=col,Metallic=1.,Roughness=plus(plus(rough,times(bare,.22)),times(grime,.3)))
+ bell,g=skin_of('Coffee bar stool bell');at,rad,z,nz,x,y_=own();cloud=g.noise(6.,3.,.6,(2,2,2),at)
+ dust=times(g.span(nz,.35,.9,0.,1.,True),g.span(g.noise(14.,3.,.6,(7,5,2),at),.25,.7,.45,1.,True));scuff=times(g.span(z,.004,.05,1.,.2,True),g.span(g.noise(46.,3.,.6,(1,9,4),at),.56,.70,0.,1.,True))
+ chip=times(g.span(z,.003,.0075,1.,0.,True),g.span(g.noise(240.,2.,.5,(8,8,3),at),.62,.70,0.,1.,True))
+ col=g.vec('SCALE',paint,scale=g.span(cloud,.3,.7,.85,1.15));col=g.mix(times(scuff,.35),col,(.16,.16,.16,1.));col=g.mix(chip,col,(.28,.27,.26,1.));col=g.mix(times(dust,.30),col,DUST)
+ g.set(Base_Color=col,Roughness=plus(g.span(cloud,.3,.7,.36,.48),times(dust,.3)),Metallic=chip,Normal=g.bump(g.noise(600.,2.,.5,(1,1,1),at),.25,.0003))
+ skins=dict(iron=bell,brass=brass,cast=cast,hide=hide,zinc=plain('Coffee bar stool bolt',(.50,.50,.51,1.),.38,1.),swivel=plain('Coffee bar stool swivel',(.045,.047,.05,1.),.5,.8),under=plain('Coffee bar stool underside',(.012,.012,.013,1.),.9))
+ # ---- Four of them, each seat and each footrest turned its own way, each seat with a little play.
+ meshes={};rnd=np.random.default_rng(23);made=0
+ for (grp,skin),B in bins.items():
+  me=b.data.meshes.new('Coffee bar stool '+grp+' '+skin);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.polygons.foreach_set('use_smooth',np.asarray(B['S'],bool));me.update();me.materials.append(skins[skin]);meshes[(grp,skin)]=me
+ for k,(x,y) in enumerate(AX):
+  turn=dict(ped=0.,rest=rnd.uniform(0,TAU),seat=rnd.uniform(0,TAU));lean=Matrix.Rotation(math.radians(rnd.uniform(-.5,.5)),4,'X')
+  for (grp,skin),me in meshes.items():
+   stand(me,None,Matrix.Translation((x,y,FL[k]))@Matrix.Rotation(turn[grp],4,'Z')@(lean if grp=='seat' else Matrix.Identity(4)),'Coffee bar stool %d %s %s'%(k,grp,skin));made+=len(me.polygons)
+ print('STOOLS at the coffee bar: %d, bolted down where the walk has them, the floor %.0f mm up (the walk hangs its disc %.0f mm above it); seat %.0f mm across and %.0f mm above the floor (the walk %.0f and %.0f), band %.0f mm, column %.1f mm, bell %.0f mm across and %.0f mm high, footrest ring %.0f mm across of %.1f mm bar, %.0f mm above the floor; %d faces for %d taken out'%(len(AX),FLOOR*1000,(BASEW-FLOOR)*1000,2*RS*1000,H*1000,502.,(SEATW-FLOOR)*1000,HBAND*1000,2*RC*1000,2*RB*1000,HB*1000,2*(RF+RT)*1000,2*RT*1000,ZF*1000,made,gone),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -3945,7 +4094,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_stools,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
