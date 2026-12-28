@@ -3796,6 +3796,132 @@ def real_toollamp():
  bm=bmesh.new();bm.from_mesh(old.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in gone],context='FACES');bm.to_mesh(old.data);bm.free();b.data.objects.remove(lamp,do_unlink=True)
  print('TOOL LAMP: a hood of %.1f mm sheet %.2f m long, %.1f cm out of the wall (%.1f cm of air closed), lip %.0f mm, flange %.0f mm with %d screws; the channel %.1f x %.1f mm and %.2f m long, %.1f cm out of the wall, its cover at %.3f m, %d brackets; the light at %.1f (%.2f times the box); %d faces'%(T*1000,2*A,D*100,gap*100,LIP*1000,FLANGE*1000,len(screws),CW*1000,CH*1000,L,EC*100,cbot,len(clips),bs.inputs['Emission Strength'].default_value if bs else 0.,share,faces),flush=True)
 
+def real_toolbench():
+ # The bench under the board of wrenches at the Tool wall: the nearest built thing to a visitor at `toolwall`, a metre
+ # in front of the feet and below the hand. The walk lays one box of walnut 2.2 m long, 50 cm deep and 6 cm thick on
+ # two steel slabs 5 cm thick, which run 2 cm up into the wood and 5 cm back into the plinth of the wall (plaza.js).
+ # Here it is a bench as a maker builds one (Factory Furniture, TORD Bench, 2300 x 400 x 450 mm: "Slats manufactured
+ # from FSC® certified hardwood", "Bolted onto 2 no. bases", "all welded fabrication", "4 off M10 x 160mm resin stud
+ # anchors" under cap nuts, two to a base; Streetlife, Rough&Ready Crosswise Benches: "Standard seating depths are
+ # ca.40, 50 or 60 cm"), at the walk's place, length, depth, height and thickness:
+ #   planks   five of the walk's walnut, 95 mm wide and the walk's 60 mm thick, with 1/4 in of air between two so rain
+ #            runs off, each a hair higher or lower than the next and its ends not quite in line, the grain along
+ #            every plank and a figure of its own in each, the top edges eased to 3/16 in, end grain darker
+ #   bases    the walk's two, each welded from 50 x 50 mm box section: a bearer under all five planks, a post at the
+ #            front and one at the back, which stands clear of the plinth of the wall, on a sole plate 60 x 8 mm that
+ #            two M10 studs under cap nuts hold to the floor, 160 mm apart (the maker's 160 mm)
+ #   tie      a flat bar 50 x 8 mm under the middle of the planks, so they carry a sitter together
+ # Wear: the oil rubbed thin and the wood paler and smoother where people sit and along the front edge, grime beside
+ # every gap, dust and grit along the back, by the wall; on the steel dust on what faces up, pale scuffs low on the
+ # posts and chips to the metal on the edges of the sole plates. None of the makers' sheets gives the section of a
+ # plank, the gap, a steel section, the size of a sole plate or of a cap nut, so those are this lane's.
+ # The top and the legs are found by their finish and their place: 1.12 m beyond the middle of the station, which
+ # lies .12 m beyond the eye of the stop. WITHOUT=toolbench leaves them as the walk has them, to compare.
+ if 'toolbench' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi;Z=np.array((0.,0.,1.))
+ def world(o):
+  me=o.data;k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ E,A=(np.array(STOPS['toolwall'][k],float) for k in ('eye','ahead'));n=np.array((A[0]-E[0],-(A[2]-E[2]),0.));n/=np.linalg.norm(n);r=np.cross(n,Z);C=np.array((E[0],-E[2],0.))+n*1.24
+ def part(prefix,test,count):
+  # The faces of one finish whose corners all lie in a place, if as many corners lie there as the walk puts there.
+  for o in b.data.objects:
+   if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(prefix):continue
+   w=world(o)-C;ok=test(w@r,-(w@n),w[:,2])
+   if ok.sum()==count:return o,[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)],w[ok]
+  return None
+ wood=part('Walnut',lambda u,d,z:(np.abs(u)<1.12)&(np.abs(d)<.27)&(z>.38)&(z<.52),24)
+ legs=part('Finish 0d1116',lambda u,d,z:(np.abs(np.abs(u)-.98)<.035)&(np.abs(d)<.24)&(z>-.03)&(z<.47),48)
+ size=[float(np.ptp(wood[2]@k)) for k in (r,n,Z)] if wood else None
+ if not wood or not legs or abs(size[0]-2.2)>.02 or abs(size[1]-.5)>.02 or abs(size[2]-.06)>.006:
+  print('TOOL BENCH not found: the bench under the tool board in plaza.js has changed (top %s, legs %s, size %s), so it stays as the walk draws it'%(bool(wood),bool(legs),size),flush=True);return
+ q=wood[2];L,DEPTH,T=size;ql=legs[2];SB=float(np.abs(ql@r).mean());LD1=float((-(ql@n)).max())
+ # The floor in front of each base, and the face of the plinth at the foot of the wall behind the bench.
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();FL=[]
+ for sg in (-1,1):
+  for d_ in (.30,.36):
+   p=C+r*sg*SB-n*d_;hit,loc,*_=s.ray_cast(dep,Vector((p[0],p[1],.3)),Vector((0,0,-1)))
+   if hit and -.05<loc.z<.08:FL.append(float(loc.z))
+ FLOOR=float(np.median(FL)) if FL else float(ql[:,2].min());C0=np.array((C[0],C[1],FLOOR));TOP=float(q[:,2].max())-FLOOR;UNDER=TOP-T
+ hit,loc,*_=s.ray_cast(dep,Vector(C0+Z*.07),Vector(n),distance=.6);BACK=-float((np.array(loc)-C0)@n) if hit else -DEPTH/2-.01
+ N=5;PW=.095;GAP=(DEPTH-N*PW)/(N-1);W=.05;BT=.008;SW=.06;UT=UNDER-.0007;B0=max(BACK+.006,-DEPTH/2+.02);MID=(B0+W+LD1-W)/2;rnd=np.random.default_rng(23)
+ at=lambda p:(lambda p:C0+p[:,0:1]*r-p[:,1:2]*n+p[:,2:3]*Z)(np.asarray(p,float).reshape(-1,3))
+ # ---- The planks: corners face by face, where each lies in the scan of the wood, and a number of its own for each plank.
+ BV,BUV,BP=[],[],[];quads=((4,5,6,7),(0,3,2,1),(1,2,6,5),(0,4,7,3),(0,1,5,4),(3,7,6,2))
+ for k in range(N):
+  d0=-DEPTH/2+k*(PW+GAP);d1=d0+PW;e0=-L/2+rnd.uniform(-.0015,.0015);e1=L/2+rnd.uniform(-.0015,.0015);dz=rnd.uniform(-.0006,.0006)
+  P=np.array([(u,d,z_) for z_ in (UNDER+dz,TOP+dz) for u,d in ((e0,d0),(e0,d1),(e1,d1),(e1,d0))]);mid=P.mean(0);o1,o2,tag=rnd.uniform(0,7.31),rnd.uniform(0,3.77),rnd.uniform()
+  for fi,fq in enumerate(quads):
+   f4=P[list(fq)]
+   if np.cross(f4[1]-f4[0],f4[2]-f4[0])@(f4.mean(0)-mid)<0:f4=f4[::-1]
+   uv=f4[:,(0,1)] if fi<2 else f4[:,(0,2)] if fi<4 else f4[:,(2,1)]
+   BV.append(at(f4));BUV.append(uv/.8+(o1,o2));BP.append(tag)
+ # ---- Bases, tie and anchors.
+ bins={}
+ def solid(skin,P,F):
+  # A closed piece that bulges nowhere inward: every face is turned to look away from its middle.
+  B=bins.setdefault(skin,dict(V=[],F=[],n=0));mid=P.mean(0)
+  for f_ in F:
+   f4=P[list(f_)];B['F'].append(tuple(B['n']+i for i in (f_ if np.cross(f4[1]-f4[0],f4[2]-f4[0])@(f4.mean(0)-mid)>0 else f_[::-1])))
+  B['V'].append(P);B['n']+=len(P)
+ def box(skin,u0,u1,t0,t1,z0,z1):solid(skin,at([(u,t,z_) for u in (u0,u1) for t in (t0,t1) for z_ in (z0,z1)]),[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
+ def turned(skin,u,t,prof,k=16,turn=0.):
+  # A piece turned on a lathe that stands on the sole plate: rings of a section (radius, height), closed at both ends.
+  a=turn+np.arange(k)*TAU/k;m=len(prof);P=at([(u+R*math.cos(x),t+R*math.sin(x),z_) for R,z_ in prof for x in a])
+  solid(skin,P,[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(m-1) for j in range(k)]+[tuple(range(k)),tuple(range((m-1)*k,m*k))])
+ anchors=0
+ for sg in (-1,1):
+  u=sg*SB;box('frame',u-W/2,u+W/2,-DEPTH/2+.015,LD1,UT-W,UT);box('frame',u-W/2,u+W/2,LD1-W,LD1,BT,UT-W);box('frame',u-W/2,u+W/2,B0,B0+W,BT,UT-W);box('frame',u-SW/2,u+SW/2,B0-.004,LD1+.006,0.,BT)
+  for t in (MID-.08,MID+.08):
+   turned('anchor',u,t,[(.0105,BT),(.0105,BT+.002)],18);turned('anchor',u,t,[(.0098,BT+.002),(.0098,BT+.010)],6,rnd.uniform(0,1))
+   turned('anchor',u,t,[(.0080,BT+.010),(.0078,BT+.0135),(.0066,BT+.0165),(.0042,BT+.019),(.0012,BT+.020)],14);anchors+=1
+ box('frame',-W/2,W/2,-DEPTH/2+.015,LD1,UT-.008,UT)
+ # ---- Skins. Each knows how far a point is along the bench, out of the wall and above the floor, and which way its face looks.
+ times=lambda p,v:g.math('MULTIPLY',p,v);plus=lambda p,v:g.math('ADD',p,v);minus=lambda p,v:g.math('SUBTRACT',p,v);most=lambda p,v:g.math('MAXIMUM',p,v);least=lambda p,v:g.math('MINIMUM',p,v)
+ def frame_():
+  def dot(v,k):
+   d_=g.node('VectorMath',operation='DOT_PRODUCT');g.put(d_,0,v);d_.inputs[1].default_value=tuple(float(x) for x in k);return d_.outputs['Value']
+  rel=g.vec('SUBTRACT',g.spot,tuple(float(x) for x in C0));face=g.where.outputs['Normal'];return dot(rel,r),dot(rel,-n),dot(rel,Z),dot(face,Z),dot(face,r)
+ DUST=(.33,.30,.25,1)
+ walnut=wood[0].data.materials[0].copy();walnut.name='Tool wall bench walnut';g=Nodes(walnut);al,out,z,nz,ns=frame_();col=g.colour();rough_=g.bs.inputs['Roughness'];rough=rough_.links[0].from_socket if rough_.is_linked else rough_.default_value
+ top=g.span(nz,.85,.97,0.,1.,True);f_=g.math('FRACT',g.math('DIVIDE',plus(out,DEPTH/2+GAP/2),PW+GAP));near=times(least(f_,minus(1.,f_)),PW+GAP)
+ grime=times(times(g.span(plus(near,times(minus(g.noise(40.,3.,.6,(3,8,1)),.5),.006)),GAP/2+.0005,GAP/2+.011,1.,0.,True),top),g.span(out,DEPTH/2-.03,DEPTH/2-.012,1.,0.,True))
+ sat=times(times(g.span(out,-DEPTH/2+.10,-DEPTH/2+.22,0.,1.,True),g.span(g.noise(.9,3.,.6,(4,7,2)),.36,.62,.15,1.,True)),g.span(g.noise(14.,3.,.6,(6,2,5)),.25,.7,.55,1.,True))
+ lip=times(g.span(out,DEPTH/2-.045,DEPTH/2-.004,0.,1.,True),g.span(g.noise(3.1,3.,.6,(8,1,6)),.3,.62,.35,1.,True));worn=times(most(times(sat,.6),lip),top)
+ inner=times(times(g.span(plus(out,times(minus(g.noise(7.,3.,.6,(2,2,9)),.5),.08)),-DEPTH/2,-DEPTH/2+.09,1.,0.,True),g.span(g.noise(31.,3.,.65,(5,3,3)),.35,.7,.3,1.,True)),top)
+ end=g.span(g.math('ABSOLUTE',ns),.6,.85,0.,1.,True);rings=g.span(g.noise(260.,2.,.5,(7,7,1)),.3,.7,.42,.72)
+ if isinstance(col,tuple):col=g.vec('SCALE',col[:3],scale=1.)
+ # The figure of the wood from an arm and a half off: streaks a finger wide and bands a hand wide that run along each plank, its own in every one.
+ uv=g.node('UVMap');uv.uv_map='Grain';su=g.node('SeparateXYZ');g.L.new(uv.outputs[0],su.inputs[0]);who=g.node('Attribute',attribute_name='Piece').outputs['Fac']
+ def streaks(along,across,shift):
+  v=g.node('CombineXYZ');g.put(v,0,times(su.outputs[0],along));g.put(v,1,times(su.outputs[1],across));g.put(v,2,plus(times(who,37.),shift));w=g.node('TexNoise');g.put(w,'Scale',1.);g.put(w,'Detail',3.);g.put(w,'Roughness',.55);g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs[0]
+ col=g.vec('SCALE',col,scale=times(g.span(streaks(1.,48.,0.),.3,.7,.80,1.20),times(g.span(streaks(.5,14.,5.),.3,.7,.88,1.12),g.span(who,0.,1.,.90,1.10))))
+ c2=g.mix(times(worn,.34),col,(.30,.215,.145,1));c2=g.mix(times(grime,.5),c2,(.028,.021,.016,1));c2=g.mix(times(inner,.2),c2,DUST);c2=g.mix(end,c2,g.vec('SCALE',col,scale=rings))
+ r2=plus(minus(plus(rough,plus(times(inner,.12),times(end,.16))),times(worn,.13)),times(grime,.08));edge=g.node('Bevel',samples=4);edge.inputs[0].default_value=.1875*in_
+ g.set(Base_Color=c2,Roughness=r2)
+ if g.bs.inputs['Normal'].is_linked and 'Normal' in g.bs.inputs['Normal'].links[0].from_node.inputs:g.L.new(edge.outputs[0],g.bs.inputs['Normal'].links[0].from_node.inputs['Normal'])
+ else:g.set(Normal=edge.outputs[0])
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ paint=(.0194,.0284,.0331);old=legs[0].data.materials[0];bs=next((x for x in old.node_tree.nodes if x.type=='BSDF_PRINCIPLED'),None) if old.use_nodes else None
+ if bs and not bs.inputs['Base Color'].is_linked:paint=tuple(bs.inputs['Base Color'].default_value)[:3]
+ steel,g=skin_of('Tool wall bench steel');al,out,z,nz,ns=frame_();cloud=g.noise(3.,4.,.6,(5,2,8));fine=g.noise(900.,2.,.5,(3,6,1));h=z
+ dust=times(g.span(nz,.5,.95,0.,1.,True),g.span(g.noise(11.,3.,.6,(7,5,2)),.25,.7,.5,1.,True));scuff=times(times(g.span(h,.012,.13,1.,0.,True),g.span(h,.009,.012,0.,1.,True)),g.span(g.noise(38.,3.,.6,(1,9,4)),.55,.70,0.,1.,True))
+ chip=times(g.span(h,.006,.0085,0.,1.,True),times(g.span(h,.0085,.011,1.,0.,True),g.span(g.noise(210.,2.,.5,(8,8,3)),.65,.71,0.,1.,True)))
+ col=g.vec('SCALE',paint,scale=times(g.span(cloud,.3,.7,.88,1.12),g.span(fine,.3,.7,.95,1.05)));col=g.mix(times(scuff,.3),col,(.12,.12,.12,1));col=g.mix(chip,col,(.30,.29,.28,1));col=g.mix(times(dust,.26),col,DUST)
+ edge=g.node('Bevel',samples=2);edge.inputs[0].default_value=.003
+ g.set(Base_Color=col,Roughness=plus(g.span(cloud,.3,.7,.38,.48),times(dust,.3)),Metallic=chip,Normal=g.bump(minus(times(fine,.1),times(chip,.5)),.3,.0004,under=edge.outputs[0]))
+ zinc=b.data.materials.get('Tool board screws')
+ if not zinc:
+  zinc,g=skin_of('Tool wall bench anchors');cloud=g.noise(90.,3.,.6,(3,3,8));g.set(Base_Color=g.vec('SCALE',(.50,.50,.51),scale=g.span(cloud,.3,.7,.8,1.12)),Metallic=1.,Roughness=g.span(cloud,.3,.7,.30,.46))
+ # ---- The walk's box and slabs go, the bench comes.
+ gone=0
+ for o,faces,_ in (wood,legs):
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(faces)
+ V=np.concatenate(BV);me=mesh_of('Tool wall bench planks',V,np.arange(len(V)).reshape(-1,4),np.concatenate(BUV));me.uv_layers[0].name='Grain';me.attributes.new('Piece','FLOAT','FACE').data.foreach_set('value',np.asarray(BP,np.float32));stand(me,walnut,None,'Tool wall bench planks');made=len(BV)
+ skins=dict(frame=steel,anchor=zinc)
+ for name,B in bins.items():
+  me=b.data.meshes.new('Tool wall bench '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Tool wall bench '+name);made+=len(B['F'])
+ print('TOOL BENCH under the tool board: %d planks of walnut %.0f x %.0f mm and %.2f m long with %.2f mm between two, the seat %.0f mm above the floor (the floor %.0f mm up); two bases of %.0f mm box section %.2f m apart, the back post %.0f mm in front of the plinth (its face %.0f mm behind the middle of the bench), on sole plates of %.0f x %.0f mm with %d anchors %.0f mm apart; %d faces for %d taken out'%(N,PW*1000,T*1000,L,GAP*1000,TOP*1000,FLOOR*1000,W*1000,2*SB,(B0-BACK)*1000,-BACK*1000,SW*1000,BT*1000,anchors,160,made,gone),flush=True)
+
 def real_bench():
  # The timber seat round the tree in the sunken lounge: the nearest built thing in the first look of a visitor at
  # `detail`, two metres off and below the eye, and the middle of the first look at `commons`. The walk lays 72 boxes of
@@ -4594,7 +4720,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_islands,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_islands,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
