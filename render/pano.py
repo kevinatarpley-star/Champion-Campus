@@ -116,8 +116,9 @@ def lay(stop):
  if not os.path.exists(out+'.exr'):lay_published(stop,out)
  whole,part=read(out+'.exr'),read(out+'-piece.exr');H,W=whole.shape[:2];left,_,_,top=[float(v) for v in os.environ['PIECE'].split(',')]
  h,w=part.shape[:2];x,y=round(left*W),H-round(top*H);best=None
- for dy in range(-2,3):
-  for dx in range(-2,3):
+ # A piece that touches an edge of the picture (the feet, all the way round) can only be tried where it still fits.
+ for dy in range(max(-2,-y),min(2,H-h-y)+1):
+  for dx in range(max(-2,-x),min(2,W-w-x)+1):
    e=float(np.abs(np.log1p(whole[y+dy:y+dy+h,x+dx:x+dx+w])-np.log1p(part)).mean());best=min(best,(e,dy,dx)) if best else (e,dy,dx)
  y+=best[1];x+=best[2];ramp=lambda n:np.clip((np.minimum(np.arange(n),np.arange(n)[::-1])+.5)/24,0,1);m=(ramp(h)[:,None]*(np.ones(w) if w>=W else ramp(w))[None])[...,None]
  whole[y:y+h,x:x+w]=whole[y:y+h,x:x+w]*(1-m)+part*m;print('LAID',w,'x',h,'at',x,y,'left over',round(best[0],4),'brighter by',round(float(part.mean()/whole[y:y+h,x:x+w].mean()),3))
@@ -1696,6 +1697,79 @@ def real_deck():
   me.update();me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Bridge sidewalk '+name);faces+=len(F)
  print('SIDEWALK',len(ribbons),'ribbons,',count['slabs'],'slabs,',count['grooves'],'grooves,',count['boards'],'joints with a board (%d kerb joints known),'%len(RAIL_JOINTS),faces,'faces',flush=True)
 
+def real_ring():
+ # The walk round the roundabout. Every sidewalk of the grounds takes its joints from one square grid, 1.5 m wide,
+ # that follows the halls (the walk does the same: api.slabs). On a straight walk that runs with the grid it reads as
+ # slabs. On the ring round the tower the grid cuts across the curve at every angle, so under the feet at `roundabout`
+ # the joints met in crosses and wedges that no crew would ever cut. Here the ring is laid out the way a curved
+ # sidewalk is placed, on the same ribbon:
+ #   joints   a groove 1 in deep across the walk, on a line to the middle of the ring, about every 5 ft along the middle
+ #            of the walk, and a 1/2 in joint with a filler board in place of every ninth one, under 50 ft apart
+ #   finish   broomed across the walk in fine lines and in bands a finger and a hand wide, a smooth band where the
+ #            edger ran along both edges and the jointer along every joint, every pour a shade apart and every slab a
+ #            little, sand that shows as grain, a pit or a dark speck here and there
+ #   wear     dirt in the grooves and beside them, soil and thatch along both edges where the lawn meets the slab, damp
+ #            patches, and a hair crack across one slab in eight (the same slabs in every picture)
+ # It is found by its shape: a closed ribbon of Walk paving whose two edges are circles round one middle.
+ # WITHOUT=ringwalk leaves the grid, to compare.
+ if 'ringwalk' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;PITCH,EVERY,GROOVE,BOARD,LIP=60*in_,600*in_,.375*in_,.5*in_,.125*in_;made=0
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not any(sl.material and sl.material.name.startswith('Walk paving') for sl in o.material_slots):continue
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+  lab=np.arange(n);moved=True
+  while moved:
+   moved=False
+   for p in me.polygons:
+    low=min(lab[v] for v in p.vertices)
+    for v in p.vertices:
+     if lab[v]!=low:lab[v]=low;moved=True
+  for k in sorted(set(lab.tolist())):
+   part=np.where(lab==k)[0]
+   if len(part)<60:continue
+   c=(co[part,:2].min(0)+co[part,:2].max(0))/2;r=np.hypot(co[part,0]-c[0],co[part,1]-c[1]);ri,ro=float(r.min()),float(r.max())
+   if ri<5. or not 1.<ro-ri<5. or float(np.minimum(r-ri,ro-r).max())>.02:continue
+   wide,mid=ro-ri,(ri+ro)/2;pours=math.ceil(2*math.pi*mid/EVERY);E=max(1,round(2*math.pi*mid/pours/PITCH));N=pours*E;step=2*math.pi/N
+   m=b.data.materials.new('Ring walk');g=Nodes(m)
+   xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);dx=g.math('SUBTRACT',xyz.outputs[0],float(c[0]));dy=g.math('SUBTRACT',xyz.outputs[1],float(c[1]))
+   rad=g.math('SQRT',g.math('ADD',g.math('MULTIPLY',dx,dx),g.math('MULTIPLY',dy,dy)));th=g.math('ADD',g.math('ARCTAN2',dy,dx),math.pi);along=g.math('MULTIPLY',th,mid)
+   uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);edge=g.math('MULTIPLY',g.math('MINIMUM',uv.outputs[0],g.math('SUBTRACT',1.,uv.outputs[0])),wide)   # metres to the nearer edge
+   def line(every):
+    # Which piece this is, and metres to the nearest joint between such pieces, measured along the walk where the point lies.
+    t=g.math('DIVIDE',th,every);f=g.math('FRACT',t);return t,f,g.math('MULTIPLY',g.math('MULTIPLY',g.math('MINIMUM',f,g.math('SUBTRACT',1.,f)),every),rad)
+   def luck(t,seed,turn=.6180339887):
+    # A number from 0 to 1 for every piece, spread evenly round the ring and the same in every picture.
+    return g.math('FRACT',g.math('ADD',g.math('MULTIPLY',g.math('FLOOR',t),turn),seed))
+   t,f,near=line(step);tp,_,nearx=line(step*E);less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+   big=g.noise(.7,4.,.6,(3,8,1));midn=g.noise(6.,3.,.6,(6,1,4));fine=g.noise(140.,2.,.5,(2,2,9));wob=g.noise(8.,3.,.6,(5,5,2));sway=lambda by:g.math('MULTIPLY',g.math('SUBTRACT',wob,.5),by)
+   board=g.span(nearx,BOARD/2,BOARD/2+.0015,1.,0.,True);groove=g.math('MAXIMUM',g.span(near,GROOVE/2,GROOVE/2+LIP,1.,0.,True),board)
+   smooth=g.math('MAXIMUM',g.span(near,.032,.046,1.,0.,True),g.span(edge,.032,.046,1.,0.,True))   # where the jointer and the edger ran
+   seam=g.math('MULTIPLY',g.span(g.math('ADD',near,sway(.03)),.004,.05,1.,0.,True),g.span(g.noise(3.3,3.,.6,(23,3,8)),.3,.66,.3,1.,True))
+   rim=g.math('MULTIPLY',g.span(g.math('ADD',edge,sway(.08)),0.,.11,1.,0.,True),g.span(g.noise(1.9,3.,.6,(9,2,6)),.3,.7,.5,1.,True))
+   stain=g.span(g.noise(1.1,4.,.65,(11,3,5)),.54,.7,0.,1.,True)
+   # A hair crack across one slab in eight, somewhere in its middle third, wandering as it goes.
+   at=g.math('ADD',g.math('ADD',.34,g.math('MULTIPLY',luck(t,.53,.7548776662),.32)),g.math('MULTIPLY',g.math('SUBTRACT',g.noise(1.6,3.,.6,(4,7,2)),.5),.22))
+   off=g.math('MULTIPLY',g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',f,at)),step),rad);split=g.math('GREATER_THAN',luck(t,.51),.875)
+   crack=g.math('MULTIPLY',g.span(off,.0005,.0015,1.,0.,True),split);damp=g.math('MULTIPLY',g.span(off,.002,.012,1.,0.,True),split)
+   tone=g.math('MULTIPLY',g.math('MULTIPLY',g.span(big,.38,.62,.86,1.1),g.span(midn,.35,.65,.93,1.06)),g.math('MULTIPLY',g.span(fine,.25,.75,.93,1.07),g.math('MULTIPLY',g.span(luck(tp,.37,.7548776662),0.,1.,.9,1.08),g.span(luck(t,.71,.569840291),0.,1.,.95,1.05))))
+   # The broom leaves fine lines, and bands of them a finger and a hand wide where it was lifted and set down again.
+   # Sand shows as grain, and here and there a pit or a dark speck.
+   def brush(across,lines,detail=2.):
+    v=g.node('CombineXYZ');g.put(v,0,g.math('MULTIPLY',rad,across));g.put(v,1,g.math('MULTIPLY',along,lines));w=g.node('TexNoise');g.put(w,'Scale',1.);g.put(w,'Detail',detail);g.put(w,'Roughness',.5);g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs[0]
+   broomed=g.math('SUBTRACT',1.,smooth);finger,hand=brush(2.,70.),brush(1.2,22.);pit=g.span(g.noise(55.,2.,.5,(8,3,7)),.7,.78,0.,1.,True)
+   for value,share in ((finger,.1),(hand,.07)):tone=g.math('MULTIPLY',tone,g.math('ADD',1.,g.math('MULTIPLY',g.math('MULTIPLY',g.math('SUBTRACT',value,.5),share),broomed)))
+   for mark,share in ((smooth,.07),(stain,.2),(seam,.3),(damp,.1),(pit,.16),(crack,.75)):tone=g.math('MULTIPLY',tone,less(mark,share))
+   col=g.mix(g.math('MULTIPLY',rim,.85),g.vec('SCALE',(.42,.41,.385),scale=tone),(.085,.07,.05,1));col=g.mix(g.math('MULTIPLY',groove,.85),col,(.05,.045,.04,1));col=g.mix(board,col,(.045,.04,.035,1))
+   # Broom marks run across the walk, so toward the middle of the ring: fine along the walk, long across it.
+   height=g.math('ADD',g.math('MULTIPLY',g.math('ADD',brush(4.,330.),g.math('MULTIPLY',finger,.9)),broomed),g.math('SUBTRACT',g.math('MULTIPLY',g.noise(520.,2.,.5,(1,4,4)),.35),g.math('MULTIPLY',pit,.6)))
+   g.set(Base_Color=col,Roughness=g.math('ADD',g.math('ADD',g.math('SUBTRACT',.84,g.math('MULTIPLY',smooth,.2)),g.math('MULTIPLY',rim,.1)),g.math('MULTIPLY',groove,.1)),Metallic=0.,
+    Normal=g.bump(g.math('SUBTRACT',1.,groove),1.,.004,under=g.bump(height,.8,.002)));g.bs.inputs['Specular IOR Level'].default_value=.35
+   me.materials.append(m);slot=len(me.materials)-1;inside=set(part.tolist());faces=0
+   for p in me.polygons:
+    if all(v in inside for v in p.vertices):p.material_index=slot;faces+=1
+   made+=1;print('RING WALK middle x %.1f z %.1f, %.2f m wide round a middle line of %.2f m: %d slabs of %.3f m along it, %d grooves, %d joints with a board every %.2f m, %d hair cracks, %d faces'%(c[0],-c[1],wide,mid,N,mid*step,N-pours,pours,mid*step*E,sum((k*.6180339887+.51)%1>.875 for k in range(N)),faces),flush=True)
+ if not made:print('RING WALK none found: no closed ring of Walk paving, so the walk round the roundabout keeps the square grid',flush=True)
+
 clock=time.time()
 def lap_(what):
  global clock
@@ -1704,7 +1778,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_ground,real_deck,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_ground,real_deck,real_ring,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
