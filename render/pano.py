@@ -648,6 +648,7 @@ def real_walks():
 
 STONE=env('STONE',125.)   # stones to a metre: a 9.5 mm surface course shows stones of 5 to 10 mm
 OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPEN=.5 opens them everywhere
+GUTTER=(env('SAND_NEAR',.05),env('SAND_FAR',.42))   # how far sand lies out from the kerb of the bridge, metres: the least and the most (real_deck)
 CIRCUIT=tuple(float(v) for v in os.getenv('CIRCUIT','.068,.069,.072').split(','))   # the race track's stone under its binder, a shade lighter than a road's
 def real_ground():
  # The road under the feet. Out of the walk it comes as one small picture, 256 dots across the whole road: a dot
@@ -1982,14 +1983,30 @@ def real_deck():
  height=g.math('ADD',g.math('MULTIPLY',lines.outputs[0],g.math('SUBTRACT',1.,smooth)),g.math('MULTIPLY',g.noise(520.,2.,.5,(1,4,4)),.35))
  g.set(Base_Color=col,Roughness=g.math('ADD',g.math('SUBTRACT',.84,g.math('MULTIPLY',smooth,.2)),g.math('MULTIPLY',corner,.1)),Metallic=0.,Normal=g.bump(height,.8,.002));g.bs.inputs['Specular IOR Level'].default_value=.35
  board=b.data.materials.new('Sidewalk joint filler');g=Nodes(board);g.set(Base_Color=g.vec('SCALE',(.05,.047,.043),scale=g.span(g.noise(90.,2.,.5),.3,.7,.7,1.3)),Roughness=.95);g.bs.inputs['Specular IOR Level'].default_value=.1
- # The gutter: silt in patches against the foot of the kerb, and the asphalt a little darker right at it.
+ # The gutter. No wheel runs between the edge line and the kerb, so what traffic and rain move off the road stays
+ # there: sand and fines against the foot of the kerb, thick in the corner and thinning out into the hollows between
+ # the stones, a hand wide in one stretch and out to the edge line in the next, a film of dust past it, and the
+ # asphalt damp and dark right at the kerb. WITHOUT=gutter leaves the thin silt of 2026-12-27, to compare.
  for m in b.data.materials:
   if not m.name.startswith('Road deck') or not m.use_nodes:continue
   g=Nodes(m);old=g.colour()
   if not isinstance(old,b.types.NodeSocket):continue
   uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);off=g.math('MULTIPLY',g.math('SUBTRACT',.5-SHARE,g.math('ABSOLUTE',g.math('SUBTRACT',uv.outputs[0],.5))),11.)
-  silt=g.math('MULTIPLY',g.span(g.math('ADD',off,g.math('MULTIPLY',g.math('SUBTRACT',g.noise(1.6,3.,.6,(2,9,4)),.5),.16)),0.,.17,1.,0.,True),g.span(g.noise(.45,3.,.6,(7,7,1)),.35,.65,.3,1.,True))
-  g.set(Base_Color=g.vec('SCALE',g.mix(g.math('MULTIPLY',silt,.55),old,(.17,.155,.13,1)),scale=g.span(off,0.,.035,.6,1.,True)))
+  if 'gutter' in os.getenv('WITHOUT',''):
+   silt=g.math('MULTIPLY',g.span(g.math('ADD',off,g.math('MULTIPLY',g.math('SUBTRACT',g.noise(1.6,3.,.6,(2,9,4)),.5),.16)),0.,.17,1.,0.,True),g.span(g.noise(.45,3.,.6,(7,7,1)),.35,.65,.3,1.,True))
+   g.set(Base_Color=g.vec('SCALE',g.mix(g.math('MULTIPLY',silt,.55),old,(.17,.155,.13,1)),scale=g.span(off,0.,.035,.6,1.,True)));continue
+  # How far the sand reaches from the kerb at this place along the road, in metres: it changes over a few metres,
+  # and its rim is ragged by the hand's width.
+  reach=g.math('MAXIMUM',g.math('ADD',g.span(g.noise(.3,2.,.5,(7,7,1)),.34,.66,GUTTER[0],GUTTER[1],True),g.math('MULTIPLY',g.math('SUBTRACT',g.noise(2.6,3.,.6,(2,9,4)),.5),.12)),.03)
+  cover=g.span(off,0.,reach,1.,0.,True)
+  # Thin sand lies in the hollows between the stones first, so the stones of real_ground show through it.
+  cell=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE',voronoi_dimensions='2D');g.put(cell,'Scale',STONE);g.L.new(g.spot,cell.inputs['Vector'])
+  lie=g.math('ADD',g.math('ADD',g.math('MULTIPLY',g.span(cell.outputs['Distance'],0.,.3,1.,0.,True),.13),g.math('MULTIPLY',g.noise(48.,2.,.55,(4,4,9)),.5)),g.math('MULTIPLY',g.noise(230.,1.,.5,(6,1,3)),.2))
+  sand=g.span(g.math('ADD',lie,cover),.72,1.02,0.,1.,True);dust=g.math('MULTIPLY',g.span(off,0.,g.math('ADD',reach,.28),1.,0.,True),.16)
+  tan=g.vec('SCALE',(.185,.17,.142),scale=g.math('MULTIPLY',g.span(g.noise(7.,2.,.6,(1,5,2)),.3,.7,.8,1.16),g.span(g.noise(330.,1.,.5,(8,2,2)),.25,.75,.86,1.14)))
+  col=g.mix(g.math('MULTIPLY',sand,.94),g.mix(dust,old,(.14,.13,.11,1)),tan)
+  rs=g.bs.inputs['Roughness'];was=rs.links[0].from_socket if rs.is_linked else rs.default_value
+  g.set(Base_Color=g.vec('SCALE',col,scale=g.span(off,0.,.035,.6,1.,True)),Roughness=g.math('ADD',g.math('MULTIPLY',was,g.math('SUBTRACT',1.,sand)),g.math('MULTIPLY',sand,.97)))
  skins=dict(slab=slab,filler=board);faces=0
  for name,(V,N,U,F,n) in bins.items():
   if not F:continue
