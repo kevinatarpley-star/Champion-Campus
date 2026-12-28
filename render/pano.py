@@ -2351,7 +2351,7 @@ def real_fringe():
  at=[]
  for e in SHOULDER:
   S,dist=e['S'],e['dist'];knot=np.arange(0.,S[-1]+1.6,1.6);patch=np.interp(S,knot,2.2*rnd.random(len(knot))**1.5)   # a mower takes the edge in stretches and leaves it in others
-  per=np.where(dist<9.,24.,np.where(dist<17.,13.,np.where(dist<27.,7.,0.)))*patch*np.gradient(S)*e['ease'];total=int(per.sum())
+  per=np.where(dist<9.,24.,np.where(dist<17.,13.,np.where(dist<27.,7.,0.)))*patch*np.gradient(S)*e['ease']*e.get('much',1.);total=int(per.sum())
   if total<1:continue
   k=rnd.choice(len(S),total,p=per/per.sum());kind=rnd.random(total);b_=e['bare'][k]
   d=np.where(kind<.55,b_+rnd.normal(0,.05,total),np.where(kind<.75,b_+np.abs(rnd.normal(0,.12,total)),np.where(kind<.92,rnd.uniform(.05,1.,total)*b_,rnd.uniform(-.03,.04,total))))
@@ -2369,6 +2369,147 @@ def real_fringe():
   o=stand(mesh_of('Edge grass places %d'%v,V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
   t=stand(clump('Edge grass %d'%v,blades,wide,tall),blade);t.parent=o
  print('FRINGE',len(at),'clumps of longer grass along the edge of the road',flush=True)
+
+def real_trackside():
+ # The red and white kerbs of the circuit and the ground behind them, 5 to 7 m from a visitor at `bridge` and `track`.
+ # The walk sweeps the kerb along the track as two ribbons with one small picture on them (track.js): flat red and
+ # white with a ruled line every 39 cm, and behind it a dark slope 76 cm wide that dives under the lawn. So a kerb
+ # read as a printed band with a navy skirt, and the lawn stopped at a ruler's edge a hand below the kerb. Here:
+ #   kerb   cast concrete, painted. It keeps the walk's section (a ramp 59 cm wide that rises 5.3 cm, a back that falls
+ #          6 cm in 14) and its red and white blocks where the walk has them. The paint is a film on the concrete: each
+ #          block a shade apart, chalked by the sun, chipped to the concrete in patches, most along the foot of the
+ #          ramp, where tires run, and along the crown. Rubber lies in streaks along the foot, grime in patches, soil
+ #          on the back, and a joint crosses the kerb about every 10 ft, with dirt in it. No ruled lines.
+ #   verge  the ground behind the kerb is at the level of the kerb's lower side, with no step up (FIM Standards for
+ #          Circuits 2024, 4.8.2: verges "at the same level as the racetrack asphalt or the lower side of the kerbs
+ #          avoiding any kind of positive step", "negative steps are permitted with a maximum of 2.5 cm"): the lawn
+ #          comes up to the back of the kerb, 6 to 14 mm under its edge, and falls to the valley floor over 1.4 m.
+ #          Soil and old clippings lie against the back of the kerb in a band 1 to 16 cm wide, never the same for a
+ #          metre, and a little way up it. The dark slope of the walk is taken out. real_grass grows the lawn's
+ #          blades on the verge and real_fringe the longer grass a mower leaves against a kerb.
+ #   line   the white line at the edge of the track (17 cm, the walk's own) is paint on the track's stones, worn in
+ #          patches, with rubber and dust on it.
+ # It finds the kerb by its shape: a mesh with a picture on it whose corners lie at three heights only, 5, 10.3 and
+ # 4.3 cm. WITHOUT=trackside leaves kerb and slope as the walk has them, to compare.
+ if 'trackside' in os.getenv('WITHOUT',''):return
+ RAMP,BACK,W,JOINT=.59,.14,1.4,.155;rnd=np.random.default_rng(41);eye=pos(*stop['eye']);ko=None
+ mt=next((m for m in b.data.materials if m.name.startswith('Spring turf')),None)
+ def world(o):
+  me=o.data;V=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',V);M=np.array(o.matrix_world);return V.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.uv_layers or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Surface'):continue
+  V=world(o);hs=np.unique(np.round(V[:,2],3))
+  if len(hs)==3 and np.allclose(hs,(.043,.05,.103),atol=.0015):ko=o;break
+ old=next((n.image for n in ko.data.materials[0].node_tree.nodes if n.type=='TEX_IMAGE'),None) if ko else None
+ if ko is None or mt is None or old is None:print('TRACKSIDE none built: no kerb with corners at 5, 10.3 and 4.3 cm in this scene',flush=True);return
+ me=ko.data;L=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',L);U=np.empty(len(me.loops)*2,np.float32);me.uv_layers[0].data.foreach_get('uv',U);uvv=np.zeros(len(V));uvv[L]=U.reshape(-1,2)[:,1]
+ low,top_,front=np.abs(V[:,2]-.043)<.002,np.abs(V[:,2]-.103)<.002,np.abs(V[:,2]-.05)<.002;key=np.round(uvv,3)
+ bi=np.flatnonzero(low);bi=bi[np.argsort(key[bi],kind='stable')];ks,kn=np.unique(key[bi],return_counts=True)
+ ci=np.flatnonzero(top_);ci=ci[np.argsort(key[ci],kind='stable')];cs,cn=np.unique(key[ci],return_counts=True)
+ if not ((kn==2).all() and (cn==4).all() and len(ks)==len(cs)):print('TRACKSIDE none built: the kerb is not two ribbons a side any more (track.js)',flush=True);return
+ Bp,Cp=V[bi].reshape(-1,2,3),V[ci].reshape(-1,4,3);sides=[]
+ for first in (0,1):
+  B=[Bp[0,first]]
+  for i in range(1,len(Bp)):B.append(Bp[i,int(np.linalg.norm(Bp[i,:,:2]-B[-1][:2],axis=1).argmin())])
+  B=np.array(B);sides.append((B,np.array([Cp[i,int(np.linalg.norm(Cp[i,:,:2]-B[i,:2],axis=1).argmin())] for i in range(len(B))])))
+ # The dark slope behind the kerb goes: every face of that graphite that runs from 4.3 cm up to 5.5 cm down.
+ gone=0
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 29333b'):continue
+  G=world(o);lo_,hi_=np.abs(G[:,2]+.055)<.002,np.abs(G[:,2]-.043)<.002
+  if not (lo_.any() and hi_.any()):continue
+  bm=bmesh.new();bm.from_mesh(o.data);kill=[f for f in bm.faces if all(lo_[v.index] or hi_[v.index] for v in f.verts) and any(lo_[v.index] for v in f.verts) and any(hi_[v.index] for v in f.verts)];gone+=len(kill)
+  bmesh.ops.delete(bm,geom=kill,context='FACES');bm.to_mesh(o.data);bm.free()
+ # Soil against the back of the kerb: dark where it is damp, with old clippings and thatch on it.
+ soil=b.data.materials.new('Verge soil');q=Nodes(soil)
+ earth=q.mix(q.span(q.noise(2.6,3.,.6,(4,1,7)),.32,.68,0.,1.,True),(.040,.030,.021,1),(.092,.070,.047,1));earth=q.mix(q.span(q.noise(150.,2.,.6,(8,2,5)),.55,.75,0.,.6,True),earth,(.21,.18,.11,1))
+ q.set(Base_Color=q.vec('SCALE',earth,scale=q.span(q.noise(260.,2.,.6,(1,5,9)),.25,.75,.75,1.25)),Roughness=.95,Normal=q.bump(q.noise(170.,3.,.6,(6,3,2)),1.,.004));q.bs.inputs['Specular IOR Level'].default_value=.15
+ woods=[o for o in b.data.objects if o.name.startswith(('Forest ','Far forest '))]
+ for o in woods:o.hide_viewport=True
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get()
+ def under(x,y):
+  hit,loc,_,ix,ob,_=s.ray_cast(dep,Vector((x,y,1.2)),Vector((0,0,-1)),distance=2.4)
+  if not hit or ob.type!='MESH' or not ob.data.materials:return '',0.
+  m=ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0];return (m.name if m else ''),loc.z
+ smooth=lambda t:(lambda t:t*t*(3.-2.*t))(np.clip(t,0.,1.));faces=0;said=[];length=0.
+ def sheet(what,P2,Nn,ds,zs,us,S,skin):
+  K,n=len(ds),len(S);Vs=np.stack([np.column_stack([P2+Nn*np.broadcast_to(d,(n,))[:,None],np.broadcast_to(z,(n,))]) for d,z in zip(ds,zs)],1).reshape(-1,3)
+  F=np.array([(j*K+i,(j+1)*K+i,(j+1)*K+i+1,j*K+i+1) for j in range(n-1) for i in range(K-1)])
+  if np.cross(Vs[F[0,1]]-Vs[F[0,0]],Vs[F[0,3]]-Vs[F[0,0]])[2]<0:F=F[:,::-1].copy()
+  m_=mesh_of(what,Vs,F,np.stack([np.column_stack([np.full(n,u_),S]) for u_ in us],1).reshape(-1,2));m_.polygons.foreach_set('use_smooth',np.ones(len(F),bool));m_.update();stand(m_,skin,None,what);return len(F)
+ for k,(B,C) in enumerate(sides):
+  S0=np.concatenate([[0.],np.cumsum(np.hypot(*np.diff(B[:,:2],axis=0).T))]);out=(B-C)[:,:2];wide=np.linalg.norm(out,axis=1);out/=wide[:,None];sl=float(np.median((C[:,2]-B[:,2])/wide));length+=S0[-1]/2
+  # Is there lawn beside the kerb, and how high? Looked at 1.6 m out from every corner of the ribbon.
+  seen=[under(*(B[i,:2]+out[i]*1.6)) for i in range(len(B))];lawn=np.array([float(n_.startswith(('Spring turf','Mown lawn')) and abs(z_)<.12) for n_,z_ in seen]);g0=np.array([z_ for n_,z_ in seen]);g0=np.where(lawn>.5,g0,np.median(g0[lawn>.5]) if (lawn>.5).any() else 0.)
+  st=[0.]
+  while st[-1]<S0[-1]:st.append(st[-1]+min(.6,max(.04,math.hypot(float(np.interp(st[-1],S0,B[:,0]))-eye.x,float(np.interp(st[-1],S0,B[:,1]))-eye.y)/160.)))
+  S=np.array(st[:-1]+[S0[-1]]);n=len(S);P2=np.column_stack([np.interp(S,S0,B[:,0]),np.interp(S,S0,B[:,1])]);Nn=np.column_stack([np.interp(S,S0,out[:,0]),np.interp(S,S0,out[:,1])]);Nn/=np.linalg.norm(Nn,axis=1)[:,None]
+  hb=np.interp(S,S0,B[:,2]);gr=np.interp(S,S0,g0);ease=smooth(np.interp(S,S0,lawn));dist=np.hypot(P2[:,0]-eye.x,P2[:,1]-eye.y)
+  knots=lambda step,draw:(lambda kk:np.interp(S,kk,draw(len(kk))))(np.arange(0.,S[-1]+step,step))
+  bare=np.clip(.012+.12*knots(1.9,lambda c:rnd.random(c)**1.8)+.025*knots(.31,lambda c:rnd.uniform(-1,1,c))+rnd.uniform(-.005,.005,n),.008,.16)
+  lap=np.clip(.006+.03*knots(.8,lambda c:rnd.random(c)**2.)+rnd.uniform(-.003,.003,n),.003,.045);drop=.006+.008*knots(2.7,lambda c:rnd.random(c));top=hb-drop
+  t=lambda d:gr+(top-gr)*(1.-smooth(d/W));lift=lambda z:(gr-.006)+(z-(gr-.006))*ease;heap=hb+.003-top
+  faces+=sheet('Verge soil %d'%k,P2,Nn,[-lap,0.,bare*.35,bare*.7,bare],[lift(hb+lap*sl+.0015),lift(hb+.003),lift(t(bare*.35)+heap*.42),lift(t(bare*.7)+heap*.09),lift(t(bare))],[0.,.1,.4,.7,1.],S,soil)
+  far=[bare+(W-bare)*f for f in (0.,.2,.45,.7,1.)]
+  faces+=sheet('Verge turf %d'%k,P2,Nn,far+[W+.15],[lift(t(d)) for d in far]+[gr-.03],[0.,.2,.45,.7,1.,1.],S,mt)
+  D=np.column_stack([np.gradient(P2[:,0],S),np.gradient(P2[:,1],S)]);D/=np.maximum(np.linalg.norm(D,axis=1),1e-9)[:,None]
+  SHOULDER.append(dict(C=np.column_stack([P2,top]),D=D,Nn=Nn,S=S,bare=bare,rut=np.zeros(n),ease=ease,dist=dist,gr=gr,slope=float(np.median(top-gr))/W,proud=0.,much=.55))
+  said.append('%.0f m, %d stations, %.1f m from the eye at the nearest, lawn %.0f to %.0f mm under the back of the kerb, %d of %d corners without lawn beside them'%(S0[-1],n,dist.min(),(hb-gr).min()*1000,(hb-gr).max()*1000,int((lawn<.5).sum()),len(B)))
+ for o in woods:o.hide_viewport=False
+ # The kerb's skin. `across` says how far a place is from the foot of the ramp, in metres, round the crown and down the back.
+ at=me.attributes.new('across','FLOAT','POINT');at.data.foreach_set('value',np.where(front,0.,np.where(top_,RAMP,RAMP+BACK)).astype(np.float32));rep=length/max(float(ks[-1]-ks[0]),1.)
+ def tools(g):
+  def fog(scale,detail=2.,rough=.5,shift=(0,0,0),at=None):
+   n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',scale);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(g.vec('ADD',at if at is not None else g.spot,shift),n.inputs['Vector']);return n.outputs[0]
+  def xy(x,y):
+   n=g.node('CombineXYZ');g.put(n,0,x);g.put(n,1,y);return n.outputs[0]
+  def times(*v):
+   o_=v[0]
+   for x in v[1:]:o_=g.math('MULTIPLY',o_,x)
+   return o_
+  return fog,xy,times
+ km=b.data.materials.new('Circuit kerb');g=Nodes(km);fog,xy,times=tools(g)
+ uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);v=uv.outputs[1];along=g.math('MULTIPLY',v,rep);acr=g.node('Attribute',attribute_name='across').outputs['Fac']
+ # Which block a place is in is read from the walk's own picture (white is light in green, red is not), so the blocks
+ # stay where the walk has them. The edge of a block wavers a few millimetres, as paint cut in by hand does.
+ look=xy(.5,g.math('ADD',v,g.math('MULTIPLY',g.math('SUBTRACT',fog(34.,1.),.5),.012/rep)));tex=g.node('TexImage');tex.image=old;g.L.new(look,tex.inputs[0]);ch=g.node('SeparateXYZ');g.L.new(tex.outputs[0],ch.inputs[0])
+ white=g.span(ch.outputs[1],.25,.4,0.,1.);blk=g.node('TexWhiteNoise',noise_dimensions='1D');g.put(blk,'W',g.math('FLOOR',g.math('MULTIPLY',v,2.)));own=blk.outputs['Value']
+ red=g.mix(g.span(fog(1.3,2.,.6,(2,5,1)),.35,.75,0.,.5,True),g.vec('SCALE',(.31,.017,.02),scale=g.span(own,0.,1.,.8,1.15)),(.36,.075,.062,1))
+ paint=g.mix(white,red,g.vec('SCALE',(.71,.70,.655),scale=g.span(own,0.,1.,.9,1.05)))
+ conc=g.vec('SCALE',(.34,.33,.30),scale=g.math('MULTIPLY',g.span(fog(55.,2.,.6,(3,1,4)),.25,.75,.8,1.2),g.span(fog(700.,1.,.5,(7,2,2)),.2,.8,.84,1.16)))
+ # Where the paint is gone: in patches, more along the foot of the ramp and along the crown, and beside every joint.
+ jd=g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',g.math('FRACT',g.math('ADD',v,JOINT)),.5)),rep)
+ foot=g.span(acr,0.,.34,1.,0.,True);crown=g.span(g.math('ABSOLUTE',g.math('SUBTRACT',acr,RAMP)),0.,.035,1.,0.,True);seam=g.span(jd,0.,.03,1.,0.,True)
+ need=g.math('SUBTRACT',g.math('SUBTRACT',g.math('SUBTRACT',.67,g.math('MULTIPLY',foot,.12)),g.math('MULTIPLY',crown,.1)),g.math('ADD',g.math('MULTIPLY',seam,.09),g.math('MULTIPLY',g.math('SUBTRACT',fog(.3,2.,.6,(1,6,3)),.5),.16)))
+ chip=g.span(g.math('SUBTRACT',fog(24.,3.,.7,(5,8,2)),need),-.015,.015,0.,1.,True)
+ streak=g.span(fog(1.,2.,.55,at=xy(g.math('MULTIPLY',acr,70.),g.math('MULTIPLY',along,.4))),.42,.7,0.,1.,True)
+ rubber=times(streak,g.span(acr,.03,.5,1.,0.,True),g.span(fog(.22,2.,.6,(4,4,9)),.3,.65,.2,1.,True))
+ # and in smears a hand wide and a few metres long, where a car has run wide
+ rubber=g.math('MAXIMUM',rubber,times(g.span(fog(1.,2.,.6,at=xy(g.math('MULTIPLY',acr,8.),g.math('MULTIPLY',along,.55))),.5,.68,0.,.7,True),g.span(acr,0.,.46,1.,0.,True)))
+ grime=g.span(fog(3.2,3.,.65,(6,1,8)),.42,.75,0.,1.,True);back=g.math('MULTIPLY',g.span(acr,RAMP+.01,RAMP+BACK,.15,1.,True),g.span(fog(9.,2.,.6,(2,2,7)),.25,.7,.35,1.,True))
+ groove=g.span(jd,.003,.0055,1.,0.,True)
+ col=g.mix(chip,paint,conc);col=g.mix(g.math('MULTIPLY',grime,.4),col,(.15,.13,.10,1));col=g.mix(g.math('MULTIPLY',rubber,.72),col,(.018,.018,.02,1))
+ col=g.mix(g.math('MULTIPLY',back,.6),col,(.10,.08,.055,1));col=g.mix(g.math('MULTIPLY',g.math('MAXIMUM',groove,g.math('MULTIPLY',seam,.25)),.85),col,(.035,.03,.026,1))
+ height=g.math('SUBTRACT',g.math('ADD',g.math('MULTIPLY',g.math('SUBTRACT',1.,chip),.0005),g.math('MULTIPLY',fog(800.,2.,.6,(9,9,1)),.0004)),g.math('MULTIPLY',groove,.005))
+ g.set(Base_Color=col,Roughness=g.math('SUBTRACT',g.span(chip,0.,1.,.5,.88),g.math('MULTIPLY',rubber,.08)),Normal=g.bump(height,1.,1.));me.materials[0]=km
+ # The white line at the edge of the track: every flat face at the track's own height in the white of the kerbs.
+ lm=b.data.materials.new('Circuit edge line');g=Nodes(lm);fog,xy,times=tools(g);lined=0
+ def cells(feature):
+  n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',STONE);g.L.new(g.spot,n.inputs['Vector']);return n
+ tone=g.node('SeparateXYZ');g.L.new(cells('F1').outputs['Color'],tone.inputs[0]);r1,r3=tone.outputs[0],tone.outputs[2]
+ body=g.span(g.math('SUBTRACT',cells('DISTANCE_TO_EDGE').outputs['Distance'],g.math('ADD',.02,g.math('MULTIPLY',r3,.16))),0.,.045,0.,1.,True);gap=g.math('SUBTRACT',1.,body)
+ worn=g.math('MULTIPLY',g.span(fog(13.,2.,.6,(5,8,2)),.6,.76,0.,1.,True),g.span(r3,.25,.6,0.,1.,True))
+ col=g.mix(worn,g.vec('SCALE',(.70,.70,.66),scale=g.math('MULTIPLY',g.span(fog(3.,2.,.6,(6,6,1)),.3,.7,.86,1.04),g.math('SUBTRACT',1.,g.math('MULTIPLY',gap,.16)))),g.vec('SCALE',CIRCUIT,scale=g.math('MULTIPLY',g.span(r1,0.,1.,.62,1.4),g.math('SUBTRACT',1.,g.math('MULTIPLY',gap,.48)))))
+ col=g.mix(g.math('MULTIPLY',g.span(fog(.6,2.,.6,(7,7,1)),.3,.68,0.,1.,True),.3),col,(.14,.125,.10,1));col=g.mix(g.math('MULTIPLY',g.span(fog(1.7,3.,.65,(3,9,5)),.52,.78,0.,1.,True),.45),col,(.02,.02,.022,1))
+ g.set(Base_Color=col,Roughness=g.span(worn,0.,1.,.62,.88),Normal=g.bump(g.math('MULTIPLY',body,g.span(worn,0.,1.,.0005,.0011)),1.,1.))
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or 'e8e9e5' not in o.data.materials[0].name:continue
+  G=world(o);flat=np.abs(G[:,2]-.05)<.0005
+  if flat.sum()<1000:continue
+  o.data.materials.append(lm);slot=len(o.data.materials)-1
+  for p in o.data.polygons:
+   if all(flat[i] for i in p.vertices):p.material_index=slot;lined+=1
+ print('TRACKSIDE kerb of %.0f m a side as painted concrete, a joint every %.2f m; %d faces of dark slope taken out; verge and soil in %d faces (%s); %d faces of edge line as paint'%(length,rep,gone,faces,'; '.join(said),lined),flush=True)
 
 def real_cut():
  # The banks of the cut where the road leaves the valley, behind a visitor at the Main entrance. The walk lays the
@@ -2455,7 +2596,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
