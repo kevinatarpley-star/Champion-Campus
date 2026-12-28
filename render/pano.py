@@ -3558,6 +3558,128 @@ def real_strips():
   g.set(Base_Color=col,Roughness=plus(blend(metal,rough0,plus(.2,times(brown,.22))),times(hair,.3)),Metallic=times(metal,g.span(brown,0.,1.,1.,.8)),Normal=g.bump(times(hair,-.3),1.,.0012,under=under));skins+=1
  print('DIVIDER STRIPS in the terrazzo under the dome: 56 out from the middle and %d round it (at %s m), brass, %.2f mm wide, flush with the floor, in %d skin; %d faces of the walk\'s bars and rings taken out'%(len(HOOPS),', '.join('%.3f'%r for r in HOOPS),STRIP*1000,skins,gone),flush=True)
 
+def real_toolboard():
+ # The board the wrenches hang on at the Tool wall, an arm and a half from a visitor at `toolwall`. The walk hangs
+ # each wrench in the air, 8 mm clear of a dark board, with nothing that holds it (plaza.js), and the strip over the
+ # board was so strong here (40) that the dark board came out as a pale sheet with grey wrench shapes on it. Here
+ # the wrenches hang the way a shop hangs them, on magnetic tool holders screwed to the board, at the same places
+ # and the same way up:
+ #   holders  three Master Magnetics heavy-duty magnetic tool holders end to end across the board, 24, 18 and 24 in
+ #            (AM1PLC and AM4PLC): each 3/4 in high and 1-1/8 in out of the board, 1-5/8 in high with its two
+ #            welded mounting tabs, a 1/4 in hole in each, black powder coat with the maker's yellow stripe down
+ #            the face. The maker has the holes 16 in apart on the 24 in holder and 14 in on the 18 in
+ #   wrenches every wrench is moved 19 to 22 mm out of the board, so the back of its handle lies on the holder
+ #   board    the walk's board, 1.68 x .46 m and 12 mm thick, as a painted panel held by six screws in cup washers
+ #   lamp     the strip over the board at TOOL_LAMP (6), where it was 40
+ # Wear: the powder coat rubbed to the steel on the two rails of each holder where a handle sits, dust on what
+ # faces up, grime on the yellow stripe, smoother patches on the paint where fingers reach for a wrench, and fine
+ # pale scratches under each wrench, where its ring swings against the board as it comes off.
+ # The board is found by its finish and its size, the wrenches by their steel. WITHOUT=toolboard leaves all of it
+ # as the walk has it, to compare.
+ if 'toolboard' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;Z=np.array((0.,0.,1.))
+ def world_of(o):
+  me=o.data;k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3],M
+ found=None
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 24282c') or len(o.data.vertices)!=24:continue
+  w,_=world_of(o);C=(w.min(0)+w.max(0))/2;_,_,vt=np.linalg.svd(w-C,full_matrices=False);size=[float(2*np.abs((w-C)@v).max()) for v in vt]
+  if abs(size[0]-1.68)<.02 and abs(size[1]-.46)<.02 and abs(size[2]-.012)<.004:found=(o,C,vt[2],size)
+ sizes=re.search(r'const WRENCHES=(\[\[[\d.,\[\]]+\]\]);',open(base+'/plaza.js').read())
+ if not found or not sizes:print('TOOL BOARD not found: the board of the tool wall or its wrenches in plaza.js have changed, so they stay as the walk draws them',flush=True);return
+ board,C,n,size=found;n=np.array((n[0],n[1],0.));n/=np.linalg.norm(n)
+ if n[:2]@C[:2]<0:n=-n   # into the wall, away from the middle of the Commons
+ r=np.cross(n,Z);T=size[2];FACE=C-n*T/2;sizes=json.loads(sizes.group(1))
+ # A point by how far it is across the board (to the visitor's right), out of the board's face and up.
+ def at(p):
+  p=np.asarray(p,float).reshape(-1,3);return FACE+p[:,0:1]*r-p[:,1:2]*n+(p[:,2:3]-C[2])*Z
+ DEPTH,HIGH,TABH,TABW,TABT,HOLE=1.125*in_,.75*in_,.875*in_,1.*in_,.125*in_,.25*in_;GAP=.001;PITCH=.102;FIRST=-.765
+ # ---- The wrenches come out to the face of the holders.
+ moved=0;mids=[]
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Chrome vanadium'):continue
+  w,M=world_of(o);a=(w-FACE)@r;e=-((w-FACE)@n);h=w[:,2];near=(np.abs(a)<size[0]/2)&(e>-.01)&(e<.06)&(np.abs(h-C[2])<size[1]/2)
+  if not near.any():continue
+  idx=np.round((a-FIRST)/PITCH).astype(int)
+  for i in np.unique(idx[near]):
+   if i<0 or i>=len(sizes):continue
+   pick=near&(idx==i);top=h[pick].max();low=h[pick].min();jaw=pick&(h>top-.004-.15*(top-low))
+   plane=(e[jaw].max()+e[jaw].min())/2;half=(.3*sizes[i][0]+1.)/2000.;w[pick]-=n*(DEPTH+half+.0002-plane);moved+=1;mids.append((top+low)/2)
+  o.data.vertices.foreach_set('co',((w-M[:3,3])@np.linalg.inv(M[:3,:3]).T).astype(np.float32).ravel());o.data.update()
+ if moved!=len(sizes):print('TOOL BOARD: %d wrenches found for the %d sizes of plaza.js'%(moved,len(sizes)),flush=True)
+ HB=float(np.median(mids)) if mids else C[2]+.025
+ # ---- Holders, tabs, screws.
+ bins={}
+ def solid(skin,P,F):
+  # A closed piece: every face is turned to look away from the middle of the piece.
+  B=bins.setdefault(skin,dict(V=[],F=[],n=0));mid=P.mean(0)
+  for f in F:
+   q=P[list(f)];B['F'].append(tuple(B['n']+i for i in (f if np.cross(q[1]-q[0],q[2]-q[0])@(q.mean(0)-mid)>0 else f[::-1])))
+  B['V'].append(P);B['n']+=len(P)
+ def box(skin,a0,a1,e0,e1,h0,h1):solid(skin,at([(a,e,h) for a in (a0,a1) for e in (e0,e1) for h in (h0,h1)]),[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
+ def head(skin,a,h,R,e0,e1,R1=None,k=14):
+  t=np.arange(k)*2*math.pi/k;R1=R if R1 is None else R1
+  solid(skin,at([(a+R*math.cos(q),e0,h+R*math.sin(q)) for q in t]+[(a+R1*math.cos(q),e1,h+R1*math.sin(q)) for q in t]),[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)]+[tuple(range(k,2*k))])
+ L24,L18=24*in_,18*in_;x=-(2*L24+L18+2*GAP)/2;holders=[];screws=0
+ for L,holes in ((L24,16*in_),(L18,14*in_),(L24,16*in_)):
+  box('holder',x,x+L,0.,DEPTH,HB-HIGH/2,HB+HIGH/2);holders.append((x,x+L))
+  for q in (-1,1):
+   c=x+L/2+q*holes/2;box('holder',c-TABW/2,c+TABW/2,0.,TABT,HB+HIGH/2-.002,HB+HIGH/2+TABH);head('screw',c,HB+HIGH/2+TABH/2,.0058,TABT,TABT+.0034,.0046);screws+=1
+  x+=L+GAP
+ # Six screws in cup washers hold the board.
+ for a in (-size[0]/2+.03,0.,size[0]/2-.03):
+  for h in (C[2]-size[1]/2+.018,C[2]+size[1]/2-.018):head('screw',a,h,.0062,0.,.002,.004);screws+=1
+ # ---- Skins. Each one knows where a point is: across the board, out of its face, how high, and which way the face looks.
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ def local(g):
+  d=g.node('VectorMath',operation='SUBTRACT');g.L.new(g.spot,d.inputs[0]);d.inputs[1].default_value=tuple(FACE)
+  def dot(v,k):
+   q=g.node('VectorMath',operation='DOT_PRODUCT');g.L.new(v,q.inputs[0]);q.inputs[1].default_value=tuple(k);return q.outputs['Value']
+  up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0]);hh=g.node('SeparateXYZ');g.L.new(g.spot,hh.inputs[0])
+  return dot(d.outputs[0],r),dot(d.outputs[0],-n),hh.outputs[2],dot(g.where.outputs['Normal'],-n),up.outputs[2]
+ def beside(g,a_):
+  # How far a point is, across the board, from the middle of the nearest wrench.
+  return g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',g.math('FRACT',g.math('ADD',g.math('MULTIPLY',g.math('SUBTRACT',a_,FIRST),1/PITCH),.5)),.5)),PITCH)
+ DUST=(.33,.30,.25,1)
+ holder,g=skin_of('Magnetic tool holder');a_,e_,h_,nf,nu=local(g)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q)
+ face=times(g.math('GREATER_THAN',nf,.9),g.math('GREATER_THAN',e_,DEPTH-.001));v=g.math('ABSOLUTE',minus(h_,HB))
+ tape=times(face,g.span(v,.0054,.0058,1.,0.,True));groove=times(times(face,minus(1.,tape)),g.span(v,.0060,.0065,1.,0.,True));rail=times(face,minus(1.,most(tape,groove)))
+ cloud=g.noise(9.,3.,.6,(2,6,1));fine=g.noise(600.,2.,.5,(4,1,9));patch=g.noise(70.,3.,.6,(8,3,3));grime=g.span(g.noise(26.,4.,.65,(5,9,2)),.42,.72,0.,1.,True)
+ near=g.span(plus(beside(g,a_),times(minus(patch,.5),.012)),.004,.013,1.,0.,True)
+ worn=times(rail,most(times(near,g.span(patch,.3,.5,.55,1.,True)),g.span(g.noise(160.,2.,.5,(1,1,5)),.70,.76,0.,.8,True)))
+ dust=times(g.span(nu,.5,.95,0.,1.,True),g.span(g.noise(12.,3.,.6,(7,7,1)),.25,.7,.45,1.,True))
+ col=g.vec('SCALE',(.0105,.0105,.0115),scale=times(g.span(cloud,.3,.7,.85,1.15),g.span(fine,.3,.7,.9,1.1)))
+ yellow=g.vec('SCALE',(.66,.45,.03),scale=g.span(cloud,.3,.7,.9,1.08));yellow=g.mix(times(grime,.55),yellow,(.17,.12,.035,1));yellow=g.mix(times(near,.3),yellow,(.10,.08,.04,1))
+ col=g.mix(tape,col,yellow);col=g.mix(groove,col,(.004,.004,.004,1));col=g.mix(worn,col,g.vec('SCALE',(.46,.46,.47),scale=g.span(patch,.3,.7,.8,1.1)));col=g.mix(times(dust,.55),col,DUST)
+ rough=plus(plus(g.span(cloud,.3,.7,.36,.48),times(dust,.4)),times(tape,.06));rough=minus(rough,times(worn,.1))
+ edge=g.node('Bevel',samples=2);edge.inputs[0].default_value=.0012
+ g.set(Base_Color=col,Roughness=rough,Metallic=worn,Normal=g.bump(minus(minus(times(fine,.25),times(groove,1.5)),times(worn,.3)),.35,.0004,under=edge.outputs[0]))
+ zinc,g=skin_of('Tool board screws');cloud=g.noise(90.,3.,.6,(3,3,8));g.set(Base_Color=g.vec('SCALE',(.50,.50,.51),scale=g.span(cloud,.3,.7,.8,1.12)),Metallic=1.,Roughness=g.span(cloud,.3,.7,.30,.46))
+ edge=g.node('Bevel',samples=2);edge.inputs[0].default_value=.0008;g.set(Normal=edge.outputs[0])
+ paint,g=skin_of('Tool board');a_,e_,h_,nf,nu=local(g)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q)
+ cloud=g.noise(2.2,4.,.6,(3,1,8));fine=g.noise(240.,2.,.5,(5,5,2));roll=g.noise(900.,2.,.5,(1,7,3))
+ reach=g.span(g.math('ABSOLUTE',minus(h_,HB)),.02,.12,1.,0.,True);smudge=times(reach,g.span(g.noise(15.,3.,.6,(8,2,2)),.48,.68,0.,1.,True))
+ lines=g.node('CombineXYZ');g.put(lines,0,times(a_,700.));g.put(lines,1,times(h_,22.));g.put(lines,2,times(a_,3.))
+ st=g.node('TexNoise');g.put(st,'Scale',1.);g.put(st,'Detail',2.);g.put(st,'Roughness',.5);g.L.new(lines.outputs[0],st.inputs['Vector'])
+ swing=times(times(g.span(beside(g,a_),.004,.024,1.,0.,True),g.span(minus(HB,h_),.02,.05,0.,1.,True)),g.span(minus(HB,h_),.10,.16,1.,0.,True))
+ scratch=times(times(g.span(st.outputs[0],.62,.69,0.,1.,True),swing),g.span(g.noise(31.,2.,.5,(2,4,4)),.4,.6,0.,1.,True))
+ col=g.vec('SCALE',(.028,.034,.040),scale=times(g.span(cloud,.3,.7,.9,1.1),g.span(fine,.3,.7,.95,1.05)));col=g.mix(times(scratch,.4),col,(.17,.17,.17,1));col=g.mix(times(smudge,.2),col,(.016,.019,.022,1))
+ edge=g.node('Bevel',samples=2);edge.inputs[0].default_value=.002
+ g.set(Base_Color=col,Roughness=plus(minus(g.span(cloud,.3,.7,.74,.84),times(smudge,.24)),times(scratch,.1)),Metallic=0.,Normal=g.bump(minus(times(roll,.3),times(scratch,.6)),.25,.0003,under=edge.outputs[0]))
+ board.data.materials[0]=paint
+ skins=dict(holder=holder,screw=zinc);faces=0
+ for name,B in bins.items():
+  me=b.data.meshes.new('Tool board '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Tool board '+name);faces+=len(B['F'])
+ # ---- The strip over the board, as bright as an LED strip is beside daylight.
+ lamp=env('TOOL_LAMP',6.)
+ for m in b.data.materials:
+  if m.name.startswith('LED warm tools') and m.use_nodes:
+   bs=next((q for q in m.node_tree.nodes if q.type=='BSDF_PRINCIPLED'),None)
+   if bs:bs.inputs['Emission Strength'].default_value=lamp
+ print('TOOL BOARD: %d wrenches out to the face of %d holders (%.1f, %.1f and %.1f cm long, %.1f mm high, %.1f mm out of the board, tabs to %.1f mm), their middle %.3f m up; %d screws; the lamp at %.1f; %d faces'%(moved,len(holders),L24*100,L18*100,L24*100,HIGH*1000,DEPTH*1000,(HIGH+TABH)*1000,HB,screws,lamp,faces),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -3571,7 +3693,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
