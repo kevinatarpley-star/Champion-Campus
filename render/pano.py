@@ -648,6 +648,7 @@ def real_walks():
 
 STONE=env('STONE',125.)   # stones to a metre: a 9.5 mm surface course shows stones of 5 to 10 mm
 OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPEN=.5 opens them everywhere
+CIRCUIT=tuple(float(v) for v in os.getenv('CIRCUIT','.068,.069,.072').split(','))   # the race track's stone under its binder, a shade lighter than a road's
 def real_ground():
  # The road under the feet. Out of the walk it comes as one small picture, 256 dots across the whole road: a dot
  # of grey is 3 cm wide and a painted line four dots, so from standing height a road was soft blotches under blurred
@@ -734,6 +735,112 @@ def real_ground():
   rough=g.math('SUBTRACT',g.span(r3,0.,1.,.8,.95),g.math('MULTIPLY',wheel,.12));rough=g.math('ADD',g.math('MULTIPLY',rough,less(on,1.)),g.math('MULTIPLY',on,.6))
   g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.,under=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.5)))
  if made:print('ASPHALT',made,'road surfaces: stones of %.1f mm, lines with a sharp edge, cracks that wander'%(1000./STONE),flush=True)
+
+def real_circuit():
+ # The race track under the feet (Circuit asphalt; the stop `track` stands on its grid). Out of the walk it comes as
+ # one picture, 768 dots across the 12.8 m of the start straight, so a dot of grey is 17 mm wide and from standing
+ # height the track was soft blotches. The white brackets of the grid were slabs 12 mm thick that hung 4 mm above it.
+ # Here it is the surface a road course lays: a 9.5 mm surface course an inch and a half thick (Road America 2022,
+ # Indianapolis road course 2013), worked out stone by stone as real_ground makes a road. The pavers ran in echelon,
+ # so the seams between the three mats are closed: a hair line in stretches and a shade from mat to mat. Cars leave
+ # rubber where they run: a darker, smoother band along the racing line with fine lines in it, and from every slot of
+ # the grid two tire marks where the driven wheels spun at the start, darkest in the first metres, wandering a little
+ # and gone after 9 to 17 m, over the older, wider marks of other starts. Engines drip where the cars wait. Dust lies
+ # along both edges, off the line. The brackets of the grid keep the places and sizes the walk gives them (track.js)
+ # and are paint now: a film on the stones with an edge that wavers a few millimetres, worn in patches, with the tire
+ # marks over it. Everything is worked out flat, on the plan of the track. WITHOUT=circuit leaves it as it was.
+ if 'circuit' in os.getenv('WITHOUT',''):return
+ m=next((m for m in b.data.materials if m.name.startswith('Circuit asphalt') and m.use_nodes),None)
+ if m is None:print('CIRCUIT none in this scene',flush=True);return
+ # The slabs of the brackets go: thirty boxes, 12 mm thick, between 5.4 and 6.6 cm up, in the white of the kerbs.
+ out=0
+ for o in b.data.objects:
+  if o.type!='MESH' or not any(k and 'e8e9e5' in k.name for k in o.data.materials):continue
+  me=o.data;V=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',V);M=np.array(o.matrix_world);V=V.reshape(-1,3)@M[:3,:3].T+M[:3,3]
+  box=(V[:,0]>-45.6)&(V[:,0]<-3.4)&(-V[:,1]>90.4)&(-V[:,1]<99.6)&(V[:,2]>.05)&(V[:,2]<.07)
+  if not box.any():continue
+  bm=bmesh.new();bm.from_mesh(me);gone=[f for f in bm.faces if all(box[v.index] for v in f.verts)];out+=len(gone)
+  bmesh.ops.delete(bm,geom=gone,context='FACES');bm.to_mesh(me);bm.free()
+ g=Nodes(m);P=g.spot
+ def cells(scale,feature,at=None):
+  n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',scale);g.L.new(at if at is not None else P,n.inputs['Vector']);return n
+ def fog(scale,detail=2.,rough=.5,shift=(0,0,0),at=None):
+  n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',scale);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(g.vec('ADD',at if at is not None else P,shift),n.inputs['Vector']);return n.outputs[0]
+ def xy(x,y):
+  n=g.node('CombineXYZ');g.put(n,0,x);g.put(n,1,y);return n.outputs[0]
+ def times(*v):
+  out=v[0]
+  for x in v[1:]:out=g.math('MULTIPLY',out,x)
+  return out
+ less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+ sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+ off=lambda value,at:g.math('ABSOLUTE',g.math('SUBTRACT',value,at))
+ most=lambda a,c:c if a is None else g.math('MAXIMUM',a,c)
+ plus=lambda a,c:c if a is None else g.math('ADD',a,c)
+ # East and south on the plan, in metres, and across (0 at the left edge, 1 at the right) and along the track.
+ sp=g.node('SeparateXYZ');g.L.new(P,sp.inputs[0]);X=sp.outputs[0];Z=g.math('MULTIPLY',sp.outputs[1],-1.)
+ uv=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uv.inputs[0]);u=uv.outputs[0];along=g.math('MULTIPLY',uv.outputs[1],26.2)
+ # The stones, as on the roads: each is its cell drawn in by its own measure, with mastic in what is left between them.
+ stone=g.node('SeparateXYZ');g.L.new(cells(STONE,'F1').outputs['Color'],stone.inputs[0]);r1,r2,r3=stone.outputs[0],stone.outputs[1],stone.outputs[2]
+ body=g.span(g.math('SUBTRACT',cells(STONE,'DISTANCE_TO_EDGE').outputs['Distance'],g.math('ADD',.02,g.math('MULTIPLY',r3,.16))),0.,.045,0.,1.,True)
+ gap=g.math('SUBTRACT',1.,body)
+ # The racing line: right of the middle on this straight (the corners before and after it turn left), wandering.
+ fine=xy(g.math('MULTIPLY',u,170.),g.math('MULTIPLY',along,.11))
+ mid=g.math('ADD',.64,sway(fog(1.,1.,.5,at=xy(g.math('MULTIPLY',along,.012),7.)),.14))
+ line=g.math('MULTIPLY',g.span(off(u,mid),.07,.25,1.,0.,True),g.span(fog(1.,2.,.55,at=fine),.3,.7,.45,1.,True))
+ bare=g.math('MULTIPLY',g.span(g.math('ADD',r2,g.math('MULTIPLY',line,.16)),.8,.9,0.,1.,True),body)
+ # The slot of the grid a place belongs to: ten of them 4.36 m apart, left and right in turn (track.js).
+ slot=g.math('MINIMUM',g.math('MAXIMUM',g.math('ROUND',g.math('MULTIPLY_ADD',X,-1/4.36,-4/4.36)),0.),9.)
+ dx=g.math('ADD',g.math('MULTIPLY_ADD',slot,4.36,X),4.);dz=g.math('SUBTRACT',Z,g.math('MULTIPLY_ADD',g.math('MODULO',slot,2.),5.2,92.4))
+ # Its bracket: a line 12 cm wide and 2.65 m long across the front and a strip 13 cm wide and 1.39 m long back from each end.
+ wav=g.math('ADD',sway(fog(22.,1.,.5,(4,1,7)),.004),sway(fog(1.5,0.,.5,(9,5,3)),.006));adz=g.math('ABSOLUTE',dz)
+ front=g.math('MULTIPLY',g.span(g.math('ABSOLUTE',g.math('ADD',dx,wav)),.0585,.0615,1.,0.,True),g.span(adz,1.3235,1.3265,1.,0.,True))
+ side=times(g.span(off(g.math('ADD',adz,wav),1.26),.0635,.0665,1.,0.,True),g.span(dx,-1.4515,-1.4485,0.,1.,True),g.span(dx,.0585,.0615,1.,0.,True))
+ paint=g.math('MAXIMUM',front,side)
+ worn=g.math('MULTIPLY',g.span(fog(13.,2.,.6,(5,8,2)),.66,.78,0.,1.,True),g.span(r3,.3,.6,0.,1.,True));on=g.math('MULTIPLY',paint,less(worn,.8))
+ # Where engines drip while the cars wait: under the front of each car, 1.3 m behind the line.
+ pool=g.span(g.math('SQRT',g.math('ADD',g.math('POWER',g.math('ADD',dx,1.3),2.),g.math('POWER',g.math('MULTIPLY',dz,1.6),2.))),.1,.8,1.,0.,True)
+ oil=times(pool,g.span(fog(8.,2.,.65,(3,8,6)),.5,.66,0.,1.,True),g.span(fog(.9,0.,.5,(1,1,9)),.3,.6,.35,1.,True))
+ # The marks of the starts. Each slot has its own car: where its driven wheels stand (at the rear, or at the front with
+ # a chance of three in ten: this draw gives two of the ten),
+ # how far apart they are, how wide its tires are, how hard it left and how far the marks run.
+ comb=g.span(fog(1.,2.,.6,at=xy(g.math('MULTIPLY',X,.45),g.math('MULTIPLY',Z,48.))),.3,.7,.3,1.,True)
+ rnd=random.Random(95);fresh=old=None;Xs=g.math('MULTIPLY',X,.22)
+ ragged=sway(fog(1.,1.,.5,at=xy(g.math('MULTIPLY',Z,34.),g.math('MULTIPLY',X,.08))),.9)   # a mark begins line by line, not at a ruler
+ for i in range(10):
+  x0=-4.-4.36*i;z0=95.+(2.6 if i%2 else -2.6);rear=rnd.random()<.7
+  start=x0+(rnd.uniform(-3.35,-2.75) if rear else rnd.uniform(-.65,-.35));much=rnd.uniform(.5,1.);far=rnd.uniform(9.,17.)
+  aside=rnd.uniform(-.13,.13);gauge=rnd.uniform(1.5,1.62)/2;tire=rnd.uniform(.11,.15)
+  d=g.math('SUBTRACT',X,start);go=g.span(d,.6,far,1.,0.,True);go=times(g.span(g.math('ADD',d,ragged),0.,.5,0.,1.,True),go,go,much)
+  squirm=g.math('MULTIPLY',sway(fog(1.,0.,.5,at=xy(Xs,7.3*i+1.)),.5),g.span(d,1.,10.,0.,1.))
+  w=off(g.math('ABSOLUTE',g.math('SUBTRACT',g.math('SUBTRACT',Z,z0+aside),squirm)),gauge)
+  fresh=plus(fresh,g.math('MULTIPLY',go,g.span(w,tire-.04,tire+.03,1.,0.,True)));old=plus(old,g.math('MULTIPLY',go,g.span(w,.1,.42,1.,0.,True)))
+ fresh=g.math('MINIMUM',g.math('MULTIPLY',fresh,comb),1.);old=g.math('MINIMUM',old,1.)
+ # The seams between the three mats: closed, a little richer in binder, open as a hair line only in stretches.
+ lean=sway(fog(1.,2.,.6,at=xy(g.math('MULTIPLY',along,.9),3.)),.0016);ul=g.math('ADD',u,lean);band=hair=None
+ for at in (1/3,2/3):
+  o=off(ul,at);band=most(band,g.span(o,.0003,.0012,1.,0.,True));hair=most(hair,g.span(o,.00008,.00022,1.,0.,True))
+ hair=g.math('MULTIPLY',hair,g.span(fog(1.,0.,.5,at=xy(g.math('MULTIPLY',along,.3),11.)),.5,.6,0.,1.,True))
+ shade=g.math('ADD',g.math('SUBTRACT',1.015,g.math('MULTIPLY',g.math('GREATER_THAN',ul,1/3),.035)),g.math('MULTIPLY',g.math('GREATER_THAN',ul,2/3),.03))
+ # Dust along both edges, off the line, in patches.
+ rim=g.math('ADD',g.math('MINIMUM',u,g.math('SUBTRACT',1.,u)),sway(fog(2.2,2.,.6,(2,9,4)),.03))
+ dust=g.math('MULTIPLY',g.span(rim,0.,.07,1.,0.,True),g.span(fog(.6,1.,.6,(7,7,1)),.3,.65,.3,1.,True))
+ # Tone: in soft patches, from stone to stone, and in long faint streaks the way the cars run.
+ streak=g.span(fog(1.,2.,.55,at=xy(g.math('MULTIPLY',u,38.),g.math('MULTIPLY',along,.045))),.3,.7,.94,1.06,True)
+ tone=times(g.span(fog(.09,2.,.6),.3,.7,.92,1.08),g.span(fog(1.4,2.,.6,(5,1,0)),.3,.7,.96,1.04),g.span(fog(26.,1.,.5,(1,6,3)),.3,.7,.95,1.05),streak,shade,less(band,.07))
+ col=g.vec('SCALE',CIRCUIT,scale=times(g.span(r1,0.,1.,.62,1.4),less(gap,.48)))
+ col=g.mix(g.math('MULTIPLY',bare,.44),col,g.vec('SCALE',(.24,.225,.2),scale=g.span(r1,0.,1.,.75,1.2)));col=g.vec('SCALE',col,scale=tone)
+ col=g.mix(g.math('MULTIPLY',dust,.3),col,(.115,.105,.088,1))
+ col=g.mix(on,col,g.vec('SCALE',(.70,.70,.66),scale=g.math('MULTIPLY',g.span(fog(3.,2.,.6,(6,6,1)),.3,.7,.86,1.04),less(gap,.16))))
+ marks=g.math('MINIMUM',g.math('ADD',g.math('MULTIPLY',fresh,.8),g.math('MULTIPLY',old,.42)),1.)
+ rubber=g.math('MINIMUM',g.math('ADD',g.math('ADD',marks,g.math('MULTIPLY',line,.26)),g.math('ADD',g.math('MULTIPLY',oil,.5),g.math('MULTIPLY',hair,.6))),1.)
+ col=g.mix(rubber,col,(.014,.014,.016,1))
+ # A millimetre of relief from stone to mastic, less where rubber fills it and under the paint, which is a film.
+ height=g.math('ADD',times(body,.0011,less(paint,.5),less(marks,.55)),g.math('MULTIPLY',paint,.0004))
+ rough=g.math('SUBTRACT',g.math('SUBTRACT',g.span(r3,0.,1.,.8,.95),g.math('MULTIPLY',line,.07)),g.math('MULTIPLY',marks,.09))
+ rough=g.math('ADD',g.math('MULTIPLY',rough,less(on,1.)),g.math('MULTIPLY',on,.62))
+ g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.,under=g.normal(g.scan(SCAN+'/asphalt-bumps.jpg',2.4,True),.5)))
+ print('CIRCUIT stones of %.1f mm, three mats, ten brackets of the grid as paint (%d faces of slab taken out), tire marks from ten slots'%(1000./STONE,out),flush=True)
 
 def real_pool():
  # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
@@ -2331,7 +2438,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
