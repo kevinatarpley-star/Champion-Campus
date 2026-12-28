@@ -3680,6 +3680,122 @@ def real_toolboard():
    if bs:bs.inputs['Emission Strength'].default_value=lamp
  print('TOOL BOARD: %d wrenches out to the face of %d holders (%.1f, %.1f and %.1f cm long, %.1f mm high, %.1f mm out of the board, tabs to %.1f mm), their middle %.3f m up; %d screws; the lamp at %.1f; %d faces'%(moved,len(holders),L24*100,L18*100,L24*100,HIGH*1000,DEPTH*1000,(HIGH+TABH)*1000,HB,screws,lamp,faces),flush=True)
 
+def real_toollamp():
+ # The lamp over the board of the tool wall, in the first look of a visitor at `toolwall`, an arm and a half off and
+ # a hand above the eye. The walk has a steel plate 3 cm thick that hangs in the air, 2.4 cm clear of the wall, with a
+ # box of light 5 cm wide under it (plaza.js): in the picture a dark bar with a bare white line. Here it is the lamp
+ # a shop builds over a tool board, at the same place and with the same front:
+ #   hood     one sheet of 14 gauge steel (.0747 in) folded twice: a flange 40 mm high that lies on the wall and is
+ #            screwed to it, a top that comes 184 mm out of the wall, and a front lip 30 mm high, which is the walk's
+ #            front edge. The lip hangs lower than the light, so a visitor sees the lit board and not the lamp
+ #   light    a KLUS PDS4-ALU channel under the top, behind the lip, where the walk's box of light hangs: an
+ #            aluminium extrusion .63 in wide and .5 in high, cut to the length of the walk's box from 2 m stock, a
+ #            frosted cover that looks down, an end cap at each end, five steel mounting brackets, and a cable from
+ #            one end back into the wall
+ # The cover is a quarter as wide as the walk's box of light, so it is that much brighter: 4.8 times, which is .865
+ # of what the box sent out, since all of it goes down now and the board is to be lit as it was (TOOL_LENS sets
+ # another number). Wear on the hood: powder coat with a fine orange peel, a sheet that is not dead flat, finger
+ # marks on the lip where hands reach under it for a wrench, a few nicks down to the steel along its lower edge,
+ # dust on the top. The plate is found by its finish and its size, the box of light by its name. WITHOUT=toollamp
+ # leaves both as the walk has them, to compare.
+ if 'toollamp' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;Z=np.array((0.,0.,1.))
+ def world_of(o):
+  me=o.data;k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def measure(o):
+  w=world_of(o);C=(w.min(0)+w.max(0))/2;_,_,vt=np.linalg.svd(w-C,full_matrices=False);return C,vt,[float(2*np.abs((w-C)@v).max()) for v in vt]
+ glow=plate=None
+ for o in b.data.objects:
+  if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('LED warm tools') and len(o.data.vertices)==24:glow=(o,)+tuple(measure(o))
+ if glow and abs(glow[3][0]-1.66)<.02 and abs(glow[3][1]-.05)<.005 and abs(glow[3][2]-.008)<.002:
+  lamp,CG,vg,sg=glow;n=np.array((vg[1][0],vg[1][1],0.));n/=np.linalg.norm(n)
+  if n[:2]@CG[:2]<0:n=-n   # into the wall, away from the middle of the Commons
+  r=np.cross(n,Z);PC=CG+Z*.017+n*.014   # the plate lies 17 mm higher and 14 mm nearer the wall than its box of light
+  # The walk's steel is one mesh: the plate is the 24 corners of it that lie in the plate's place.
+  for o in b.data.objects:
+   if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Finish 0d1116'):continue
+   w=world_of(o)-PC;ok=(np.abs(w@r)<.874)&(np.abs(w@n)<.084)&(np.abs(w[:,2])<.019)
+   if ok.sum()!=24:continue
+   faces=[f.index for f in o.data.polygons if all(ok[v] for v in f.vertices)];q=w[ok];ext=[(float((q@k).min()),float((q@k).max())) for k in (r,n,Z)]
+   size=[hi-lo for lo,hi in ext]
+   if faces and abs(size[0]-1.74)<.02 and abs(size[1]-.16)<.01 and abs(size[2]-.03)<.004:plate=(o,faces,PC+sum(k*(lo+hi)/2 for k,(lo,hi) in zip((r,n,Z),ext)),size)
+ if not plate:print('TOOL LAMP not found: the plate over the tool board or its box of light in plaza.js have changed, so they stay as the walk draws them',flush=True);return
+ old,gone,C,size=plate;TOP=C[2]+size[2]/2;LIP=size[2];A=size[0]/2
+ # The wall behind: the walk leaves 2.4 cm of air between it and the plate. A ray from under the plate finds it.
+ gap=.024
+ try:
+  b.context.view_layer.update();hit=s.ray_cast(b.context.view_layer.depsgraph,tuple(C+n*(size[1]/2-.001)-Z*(LIP/2+.006)),tuple(n),distance=.2)
+  if hit[0] and abs((np.array(hit[1])-C)@n-size[1]/2-gap)<.03:gap=float((np.array(hit[1])-C)@n-size[1]/2)
+ except Exception as why:print('TOOL LAMP: the wall was not measured (%s), so it is taken 2.4 cm behind the plate'%why,flush=True)
+ WALL=C+n*(size[1]/2+gap);D=size[1]+gap
+ # A point by how far it is along the wall (to the visitor's right), out of the wall and up.
+ def at(p):
+  p=np.asarray(p,float).reshape(-1,3);return WALL+p[:,0:1]*r-p[:,1:2]*n+(p[:,2:3]-C[2])*Z
+ bins={}
+ def solid(skin,P,F):
+  # A closed piece that bulges nowhere inward: every face is turned to look away from its middle.
+  B=bins.setdefault(skin,dict(V=[],F=[],n=0));mid=P.mean(0)
+  for f in F:
+   q=P[list(f)];B['F'].append(tuple(B['n']+i for i in (f if np.cross(q[1]-q[0],q[2]-q[0])@(q.mean(0)-mid)>0 else f[::-1])))
+  B['V'].append(P);B['n']+=len(P)
+ def box(skin,a0,a1,e0,e1,h0,h1):solid(skin,at([(a,e,h) for a in (a0,a1) for e in (e0,e1) for h in (h0,h1)]),[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
+ def prism(skin,a0,a1,outline):
+  k=len(outline);solid(skin,at([(a,e,h) for a in (a0,a1) for e,h in outline]),[tuple(range(k)),tuple(range(k,2*k))]+[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)])
+ def head(skin,a,h,R,e0,e1,R1=None,k=14):
+  t=np.arange(k)*2*math.pi/k;R1=R if R1 is None else R1
+  solid(skin,at([(a+R*math.cos(q),e0,h+R*math.sin(q)) for q in t]+[(a+R1*math.cos(q),e1,h+R1*math.sin(q)) for q in t]),[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)]+[tuple(range(k,2*k))])
+ # ---- The hood: flange, bend, top, bend, lip. A bend in 14 gauge has about the sheet's thickness as its inner radius.
+ T=.0747*in_;RO=2*T;FLANGE=.040;BOT=TOP-LIP
+ box('hood',-A,A,0.,T,TOP-FLANGE,TOP-RO);box('hood',-A,A,RO,D-RO,TOP-T,TOP);box('hood',-A,A,D-T,D,BOT,TOP-RO)
+ for ce,q0 in ((RO,math.pi/2),(D-RO,0.)):
+  for i in range(5):
+   t0=q0+i*math.pi/10;t1=t0+math.pi/10
+   prism('hood',-A,A,[(ce+R*math.cos(t),TOP-RO+R*math.sin(t)) for R,t in ((RO,t0),(RO,t1),(RO-T,t1),(RO-T,t0))])
+ screws=[q*A*k for q in (-1,1) for k in (.28,.84)]
+ for a in screws:head('screw',a,TOP-.023,.0048,T,T+.0032,.0036)
+ # ---- The channel under the top, where the walk's box of light hangs.
+ L=sg[0];EC=float((WALL-CG)@n);CW,CH,BR,CAP=.63*in_,.5*in_,.001,.002
+ ctop=TOP-T-BR;cbot=ctop-CH;LW=.012
+ box('channel',-L/2+CAP,L/2-CAP,EC-CW/2,EC+CW/2,cbot,ctop);box('lens',-L/2+CAP,L/2-CAP,EC-LW/2,EC+LW/2,cbot-.0006,cbot+.0006)
+ for q in (-1,1):box('cap',q*L/2-(CAP if q>0 else 0.),q*L/2+(CAP if q<0 else 0.),EC-CW/2-.0003,EC+CW/2+.0003,cbot-.0003,ctop)
+ clips=[L*k for k in (-.43,-.215,0.,.215,.43)]
+ for a in clips:
+  box('clip',a-.006,a+.006,EC-CW/2-.0012,EC+CW/2+.0012,ctop,ctop+BR)
+  for q in (-1,1):box('clip',a-.006,a+.006,EC+q*(CW/2+.0006)-.0006,EC+q*(CW/2+.0006)+.0006,ctop-.0045,ctop)
+ box('cable',-L/2-.0050,-L/2-.0018,.003,EC,cbot+.0045,cbot+.0077);box('cable',-L/2-.0075,-L/2+.0007,0.,.004,cbot+.002,cbot+.0102)
+ # ---- Skins.
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ hood,g=skin_of('Tool lamp hood')
+ d=g.node('VectorMath',operation='SUBTRACT');g.L.new(g.spot,d.inputs[0]);d.inputs[1].default_value=tuple(WALL)
+ def dot(v,k):
+  q=g.node('VectorMath',operation='DOT_PRODUCT');g.L.new(v,q.inputs[0]);q.inputs[1].default_value=tuple(k);return q.outputs['Value']
+ up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0]);hh=g.node('SeparateXYZ');g.L.new(g.spot,hh.inputs[0])
+ a_,h_,nf,nu=dot(d.outputs[0],r),hh.outputs[2],dot(g.where.outputs['Normal'],-n),up.outputs[2]
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q)
+ cloud=g.noise(2.6,4.,.6,(4,2,9));fine=g.noise(260.,2.,.5,(6,3,1));peel=g.noise(1500.,2.,.5,(2,8,5));wave=g.noise(4.5,2.,.5,(1,6,2))
+ front=g.span(nf,.5,.8,0.,1.,True);above=minus(h_,BOT)
+ smudge=times(front,times(g.span(above,.003,.028,1.,.25,True),g.span(g.noise(14.,3.,.6,(9,1,4)),.50,.70,0.,1.,True)))
+ nick=times(times(g.span(above,.0005,.0035,1.,0.,True),g.span(nu,-.2,.4,1.,0.,True)),g.span(g.noise(230.,2.,.5,(3,3,7)),.70,.75,0.,1.,True))
+ dust=times(g.span(nu,.5,.95,0.,1.,True),g.span(g.noise(11.,3.,.6,(7,5,2)),.25,.7,.5,1.,True))
+ col=g.vec('SCALE',(.0058,.0070,.0092),scale=times(g.span(cloud,.3,.7,.88,1.12),g.span(fine,.3,.7,.95,1.05)))
+ col=g.mix(times(smudge,.22),col,(.013,.013,.013,1));col=g.mix(nick,col,(.36,.36,.37,1));col=g.mix(times(dust,.6),col,(.33,.30,.25,1))
+ rough=plus(minus(g.span(cloud,.3,.7,.38,.48),times(smudge,.14)),times(dust,.38))
+ edge=g.node('Bevel',samples=2);edge.inputs[0].default_value=.0005
+ g.set(Base_Color=col,Roughness=rough,Metallic=nick,Normal=g.bump(minus(plus(times(peel,.1),times(wave,1.5)),times(nick,.6)),.3,.0004,under=edge.outputs[0]))
+ def plain(name,colour,rough,metal):
+  m,g=skin_of(name);g.set(Base_Color=colour,Roughness=rough,Metallic=metal);return m
+ skins=dict(hood=hood,lens=lamp.data.materials[0],screw=b.data.materials.get('Tool board screws') or plain('Tool lamp screws',(.50,.50,.51,1.),.38,1.),
+  channel=plain('Tool lamp channel',(.78,.79,.80,1.),.34,1.),cap=plain('Tool lamp end cap',(.30,.30,.31,1.),.5,0.),clip=plain('Tool lamp bracket',(.62,.62,.63,1.),.3,1.),cable=plain('Tool lamp cable',(.012,.012,.012,1.),.5,0.))
+ # ---- As much light as the walk's box gave: what of it looked out, over what of the cover looks out.
+ bs=next((q for q in skins['lens'].node_tree.nodes if q.type=='BSDF_PRINCIPLED'),None) if skins['lens'].use_nodes else None
+ was=L*sg[1]+2*L*sg[2]+2*sg[1]*sg[2];now=(L-2*CAP)*LW;share=env('TOOL_LENS',.865*was/now)
+ if bs:bs.inputs['Emission Strength'].default_value*=share
+ faces=0
+ for name,B in bins.items():
+  me=b.data.meshes.new('Tool lamp '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Tool lamp '+name);faces+=len(B['F'])
+ bm=bmesh.new();bm.from_mesh(old.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in gone],context='FACES');bm.to_mesh(old.data);bm.free();b.data.objects.remove(lamp,do_unlink=True)
+ print('TOOL LAMP: a hood of %.1f mm sheet %.2f m long, %.1f cm out of the wall (%.1f cm of air closed), lip %.0f mm, flange %.0f mm with %d screws; the channel %.1f x %.1f mm and %.2f m long, %.1f cm out of the wall, its cover at %.3f m, %d brackets; the light at %.1f (%.2f times the box); %d faces'%(T*1000,2*A,D*100,gap*100,LIP*1000,FLANGE*1000,len(screws),CW*1000,CH*1000,L,EC*100,cbot,len(clips),bs.inputs['Emission Strength'].default_value if bs else 0.,share,faces),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -3693,7 +3809,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
