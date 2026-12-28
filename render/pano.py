@@ -89,6 +89,10 @@ def pair(stop):
  elif np.percentile(shift[seen],98)<1:why.append('nothing shifts, so there is no depth (the same picture twice?)')
  print('PAIR OK' if not why else 'PAIR SUSPECT: '+'; '.join(why)+'. Open render/'+stop+'-pair-leftover.jpg and look where it is bright.')
  sys.exit(1 if why else 0)
+def fade(n,first=True,last=True):
+ # How much of a piece shows, from one rim to the other: it comes in over 24 pixels. A rim that is the rim of the
+ # picture itself (the feet, the sky overhead) has nothing beyond it to fade into, so the piece is whole there.
+ i=np.arange(n);return np.minimum(np.clip((i+.5)/24,0,1) if first else np.ones(n),np.clip((i[::-1]+.5)/24,0,1) if last else np.ones(n))
 def lay_published(stop,out):
  # No whole picture was made in this run, so the piece goes into the published one, pano/<stop>.jpg, in its finished
  # colours, with the same fading edge. That is right when one thing has changed since that picture was made and the
@@ -102,7 +106,7 @@ def lay_published(stop,out):
   for dx in range(max(-2,-x),min(2,W-w-x)+1):
    e=float(np.abs(whole[y+dy:y+dy+h,x+dx:x+dx+w]-part).mean());best=min(best,(e,dy,dx)) if best else (e,dy,dx)
  # A piece that goes all the way round has no left or right rim, so it does not fade at the join behind the visitor.
- y+=best[1];x+=best[2];ramp=lambda n:np.clip((np.minimum(np.arange(n),np.arange(n)[::-1])+.5)/24,0,1);m=(ramp(h)[:,None]*(np.ones(w) if w>=W else ramp(w))[None])[...,None]
+ y+=best[1];x+=best[2];m=(fade(h,y>0,y+h<H)[:,None]*(np.ones(w) if w>=W else fade(w))[None])[...,None]
  whole[y:y+h,x:x+w]=whole[y:y+h,x:x+w]*(1-m)+part*m
  Image.fromarray(np.clip(whole+.5,0,255).astype(np.uint8)).save(out+'.jpg',qtables=tables,subsampling=sampling)
  print('LAID',w,'x',h,'at',x,y,'into pano/'+stop+'.jpg: the piece is',round(best[0],2),'grey levels from what lay there. Saved',out+'.jpg');sys.exit(0)
@@ -120,7 +124,7 @@ def lay(stop):
  for dy in range(max(-2,-y),min(2,H-h-y)+1):
   for dx in range(max(-2,-x),min(2,W-w-x)+1):
    e=float(np.abs(np.log1p(whole[y+dy:y+dy+h,x+dx:x+dx+w])-np.log1p(part)).mean());best=min(best,(e,dy,dx)) if best else (e,dy,dx)
- y+=best[1];x+=best[2];ramp=lambda n:np.clip((np.minimum(np.arange(n),np.arange(n)[::-1])+.5)/24,0,1);m=(ramp(h)[:,None]*(np.ones(w) if w>=W else ramp(w))[None])[...,None]
+ y+=best[1];x+=best[2];m=(fade(h,y>0,y+h<H)[:,None]*(np.ones(w) if w>=W else fade(w))[None])[...,None]
  whole[y:y+h,x:x+w]=whole[y:y+h,x:x+w]*(1-m)+part*m;print('LAID',w,'x',h,'at',x,y,'left over',round(best[0],4),'brighter by',round(float(part.mean()/whole[y:y+h,x:x+w].mean()),3))
  OpenEXR.File({'compression':OpenEXR.DWAB_COMPRESSION,'type':OpenEXR.scanlineimage},{'RGB':whole.astype(np.float16)}).write(out+'.exr')
  stop_=dict(STOPS[stop]);stop_={**stop_.pop('like',{}),**stop_};develop(out,stop_);sys.exit(0)
@@ -3217,6 +3221,84 @@ def real_foot():
   me.update();me.normals_split_custom_set_from_vertices(np.concatenate(B['N']).tolist());stand(me,skins[name],None,'Column foot '+name);faces+=len(B['F'])
  print('COLUMN FEET %d: a pier %.0f x %.0f cm, %.1f cm out of the floor, with %.0f mm chamfers; %.0f mm of grout; a plate %.1f x %.1f x %.1f cm with a %.1f mm weld round the column; %d anchor rods of %.1f mm with nuts %.2f mm across the flats; a joint of %.1f mm; %d batten corners raised; %d faces for %d taken out'%(len(feet),HX*200,HY*200,ZP*100,CH*1000,(ZG-ZP)*1000,PX*200,PY*200,(ZT-ZG)*100,WELD*1000,nuts,ROD*2000,AF*1000,JOINT*1000,raised,faces,gone),flush=True)
 
+HOOPS=(9.55,11.,12.5,14.,15.5,16.896-.125*25.4e-3)   # where the ring strips of the terrazzo field lie, metres from the middle of the Commons: five as commons.js has them, the sixth where the navy border begins
+def field_joints(take=False):
+ # The joints of the terrazzo under the dome as the walk draws them (commons.js): 56 dark bars out from the middle,
+ # boxes 1.7 cm wide and 3 mm thick that hang 1.5 mm above the floor, and six steel rings 2 cm wide, 6 mm above it.
+ # Are they there, as they were? With `take` they are taken out, and the number of faces that went comes back.
+ # Nothing is found with WITHOUT=dividers, so the bars and rings of the walk stay, to compare.
+ if 'dividers' in os.getenv('WITHOUT',''):return 0
+ walk=np.array((9.55,11.,12.5,14.,15.5,16.88));found=[];bars=0;seen=set()
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0]:continue
+  name=o.data.materials[0].name;kind='bar' if name.startswith('Finish 4b4845') else 'ring' if name.startswith('Finish 262f33') else None
+  if not kind:continue
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3];r=np.hypot(co[:,0],co[:,1])
+  if kind=='bar':ok=(r>8.)&(r<17.)&(co[:,2]>.002)&(co[:,2]<.012)
+  else:k=np.abs(r[:,None]-walk[None]).argmin(1);ok=(np.abs(co[:,2]-.009)<.0015)&(np.abs(r-walk[k])<.012)
+  if not ok.any():continue
+  faces=[p.index for p in me.polygons if all(ok[v] for v in p.vertices)]
+  if not faces:continue
+  found.append((o,faces))
+  if kind=='bar':bars+=len(faces)//12
+  else:seen|={int(k[v]) for i in faces for v in me.polygons[i].vertices}
+ if bars!=56 or len(seen)!=6:return 0
+ if not take:return 1
+ gone=0
+ for o,faces in found:
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(faces)
+ return gone
+
+def real_strips():
+ # The joints of the terrazzo under the dome: under the feet at `commons` and across the floor of every picture of the
+ # courtyard. The walk draws them as dark bars and steel rings that lie on top of the floor (see field_joints), so
+ # in a traced picture each one stood up with a shadow beside it, as wide as a thumb and black: lines drawn on the
+ # floor with a marker. A terrazzo floor is cast in panels between metal divider strips, and floor and strips are
+ # ground flat together. Here the joints are those strips, on the same lines:
+ #   strips   brass, 1/4 in wide, ground flush with the floor: no height and no shadow. NTMA G-25: "For exterior
+ #            use, plastic and brass strips are recommended."; G-12 gives a "heavy top/wider metal divider strip 1/8
+ #            inch to 1/4 inch". 56 run out from the middle and six run round it, so a panel is at most 1.9 x 1.5 m
+ #            (G-25: in a bonded floor "the strips can be positioned to the expanded spacing of 6 or 8 ft. centers")
+ #   edge     the sixth ring strip lies where the navy border begins (G-29: strips serve "as terminations and to
+ #            separate colors"); the walk had its ring a centimetre short of the navy, with a sliver of pale floor between
+ #   joints   a ring strip runs through and each strip from the middle butts against it with a hair line; a ring
+ #            is set in lengths of 12 ft, with a hair line where two meet; a hair line where brass meets stone
+ #   wear     brass is bright where soles keep it so and brown where nobody steps, and every length is a tone apart
+ # The dirt the paving kept beside every bar is fainter (STRIP_DIRT): nothing stands up for it to lie against.
+ # It is the skin of the floor, not built: the strips are found by where the walk has its bars and rings.
+ # WITHOUT=dividers leaves the bars and rings of the walk, to compare.
+ gone=field_joints(True)
+ if not gone:
+  if 'dividers' not in os.getenv('WITHOUT',''):print('DIVIDER STRIPS none found: the bars and rings in the terrazzo of commons.js have changed, so the joints stay as the walk draws them',flush=True)
+  return
+ in_=25.4e-3;TAU=2*math.pi;STRIP,STOCK=.25*in_,144*in_;half,soft=STRIP/2,.0004;BRIGHT,BROWN=(.72,.50,.19,1),(.22,.13,.055,1);skins=0
+ for m in [m for m in b.data.materials if m.use_nodes and m.name.startswith('Terrazzo')]:
+  g=Nodes(m)
+  if not g.bs:continue
+  now=lambda k:g.bs.inputs[k].links[0].from_socket if g.bs.inputs[k].is_linked else g.bs.inputs[k].default_value
+  col0,rough0=now('Base Color'),now('Roughness');under=g.bs.inputs['Normal'].links[0].from_socket if g.bs.inputs['Normal'].is_linked else None
+  xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);x,y=xyz.outputs[0],xyz.outputs[1]
+  times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q);blend=lambda f,p,q:plus(p,times(f,minus(q,p)))
+  # Metres to the nearest strip from the middle and to the nearest ring strip, and which length of strip this is.
+  rad=g.math('SQRT',plus(times(x,x),times(y,y)));ang=g.math('ARCTAN2',y,x);u=g.math('DIVIDE',ang,TAU/56);k=g.math('ROUND',u);across=times(g.math('ABSOLUTE',minus(u,k)),times(rad,TAU/56))
+  along=None;band=0.;ring=0.
+  for ri in HOOPS:
+   d=g.math('ABSOLUTE',minus(rad,ri));along=d if along is None else g.math('MINIMUM',along,d);band=plus(band,g.math('GREATER_THAN',rad,ri));ring=plus(ring,g.math('GREATER_THAN',rad,ri-.02))
+  field=times(g.math('GREATER_THAN',rad,8.1),g.math('LESS_THAN',rad,HOOPS[-1]+half))
+  hoop=g.span(along,half-soft,half+soft,1.,0.,True);spoke=times(g.span(across,half-soft,half+soft,1.,0.,True),field);metal=most(hoop,spoke)
+  def luck(p,q,r_):
+   v=g.node('CombineXYZ');g.put(v,0,p);g.put(v,1,q);g.put(v,2,r_);w=g.node('TexWhiteNoise',noise_dimensions='3D');g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs['Value']
+  piece=g.math('DIVIDE',plus(times(plus(ang,math.pi),rad),times(ring,1.731)),STOCK);fp=g.math('FRACT',piece);meet=times(g.math('MINIMUM',fp,minus(1.,fp)),STOCK)
+  own=blend(hoop,luck(k,band,0.),luck(g.math('FLOOR',piece),ring,1.))
+  # Brass: bright where people cross, brown where nobody steps, each length a tone apart.
+  path=g.span(g.noise(.45,3.,.6,(11,3,5)),.42,.62,0.,1.,True);brown=times(most(g.span(g.noise(1.7,4.,.6,(13,1,8)),.38,.70,0.,.8,True),times(own,.35)),minus(1.,times(path,.6)))
+  brass=g.vec('SCALE',g.mix(brown,BRIGHT,BROWN),scale=times(g.span(own,0.,1.,.9,1.1),g.span(g.noise(260.,2.,.5,(4,9,2)),.3,.7,.9,1.1)))
+  # Hair lines: where brass meets stone, where a strip from the middle butts against a ring strip, where two lengths of a ring meet.
+  hair=most(most(times(times(g.span(g.math('ABSOLUTE',minus(across,half)),0.,.0007,1.,0.,True),minus(1.,hoop)),field),g.span(g.math('ABSOLUTE',minus(along,half)),0.,.0007,1.,0.,True)),times(hoop,g.span(meet,.0003,.0010,1.,0.,True)))
+  col=g.mix(times(hair,.75),g.mix(metal,col0,brass),(.02,.015,.01,1))
+  g.set(Base_Color=col,Roughness=plus(blend(metal,rough0,plus(.2,times(brown,.22))),times(hair,.3)),Metallic=times(metal,g.span(brown,0.,1.,1.,.8)),Normal=g.bump(times(hair,-.3),1.,.0012,under=under));skins+=1
+ print('DIVIDER STRIPS in the terrazzo under the dome: 56 out from the middle and %d round it (at %s m), brass, %.2f mm wide, flush with the floor, in %d skin; %d faces of the walk\'s bars and rings taken out'%(len(HOOPS),', '.join('%.3f'%r for r in HOOPS),STRIP*1000,skins,gone),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -3230,7 +3312,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_foot,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_foot,real_strips,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
@@ -3502,6 +3584,7 @@ if stop.get('paving'):
  # gathers unevenly beside the strips and the rings, a few dried water marks stay, and the walked
  # band round the lounge and some loose paths across the floor are a little paler and more polished.
  shade,grime,wear=stop['paving'];tau=2*math.pi;rings=(9.55,11.,12.5,14.,15.5,16.88)
+ if field_joints():rings=HOOPS;grime*=env('STRIP_DIRT',.4)   # divider strips ground flush (real_strips): the last one lies where the navy border begins, and no bar stands up for dirt to lie against
  for m in b.data.materials:
   if not m.use_nodes or not m.name.startswith('Terrazzo'):continue
   nt=m.node_tree;bs=next((n for n in nt.nodes if n.type=='BSDF_PRINCIPLED'),None)
