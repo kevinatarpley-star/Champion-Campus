@@ -4081,6 +4081,151 @@ def real_stools():
    stand(me,None,Matrix.Translation((x,y,FL[k]))@Matrix.Rotation(turn[grp],4,'Z')@(lean if grp=='seat' else Matrix.Identity(4)),'Coffee bar stool %d %s %s'%(k,grp,skin));made+=len(me.polygons)
  print('STOOLS at the coffee bar: %d, bolted down where the walk has them, the floor %.0f mm up (the walk hangs its disc %.0f mm above it); seat %.0f mm across and %.0f mm above the floor (the walk %.0f and %.0f), band %.0f mm, column %.1f mm, bell %.0f mm across and %.0f mm high, footrest ring %.0f mm across of %.1f mm bar, %.0f mm above the floor; %d faces for %d taken out'%(len(AX),FLOOR*1000,(BASEW-FLOOR)*1000,2*RS*1000,H*1000,502.,(SEATW-FLOOR)*1000,HBAND*1000,2*RC*1000,2*RB*1000,HB*1000,2*(RF+RT)*1000,2*RT*1000,ZF*1000,made,gone),flush=True)
 
+def real_footrail():
+ # The foot rail of the coffee bar: it runs across the first look of a visitor at `cafe`, two and a half metres off
+ # and below the eye, behind the stools. The walk makes it from a brass cylinder 48 mm across that five plain rods
+ # hold to the bar 255 mm up, over a bare box of light that hangs in front of the lower ends of the bar's ribs
+ # (hangout.js), so the picture had a brass bar on a ladder of lit rib ends over a white line. Here it is a foot rail
+ # as its maker sells one (KegWorks), along the walk's bar and of the walk's length:
+ #   tube      2 in across ("2" outside diameter (OD) tubing ... in brass"), sold in "2', 4', 6' and 8' lengths": two
+ #             lengths cut to meet inside the middle bracket, a domed cap in each end ("domed, flush, or decorative
+ #             end caps")
+ #   brackets  combination brackets, which stand on the floor and hold to the bar ("The weight on the bracket is
+ #             distributed between the bar face and floor."). Spec sheet, 2 in OD: "Height 7.10"", "Width 7.25"",
+ #             "Diameter 2.01"", "Center Point 1 6.13"", "Center Point 2 5.99"", and "Secures tubing 6" off the floor
+ #             and 6-7" away from bar face.": the middle of the tube is 5.99 in above the floor and 6.13 in out of the
+ #             face of the ribs, the ring round it 2.01 in inside and 2.22 in outside (7.10 less 5.99, twice). A leg
+ #             down to the floor and an arm back to the bar, each with a round foot that one screw holds ("#10 1-1/2"
+ #             Mounting Screws" (2)), and a set screw up through the ring ("#8 3/4" Self-Drilling Set Screw";
+ #             "through hole in the bottom of bracket")
+ #   places    the walk's five, each moved to the nearest rib so that its arm lands on solid timber (the maker asks
+ #             "a solid backing at least 3/4" deep" of its bar mount bracket): 1.09 m apart and 12 cm from the ends
+ #             ("a bracket 2-6 inches from the end of your tubing ... and an additional bracket every 3-4 feet
+ #             thereafter")
+ #   light     the walk's line of light as an LED channel on the bar under the ends of the ribs, 5/8 x 3/8 in of black
+ #             aluminium with a frosted lens 3/8 in wide that looks down (the channel of the lounge's steps and
+ #             bench): the lamp is not seen, its light lies on the floor at the foot of the bar
+ # Wear: the top of the tube rubbed dull by soles, with dark scuffs; brown tarnish underneath and in the castings,
+ # which are a little rougher than the drawn tube; grime low on the legs and round the feet on the floor. The sheet
+ # does not say what its two centre points measure: they are read as out of the bar face and above the floor, which
+ # fits its own "6" off the floor and 6-7" away". The maker's drawing of the bracket could not be opened, so the
+ # section of the leg and the arm, the feet and where their screws sit, the width of the ring and the dome of the caps
+ # are this lane's, and so are the channel, its place, how bright it is and every mark of wear.
+ # The rail, the rods and the light are found by their finish and their place. WITHOUT=footrail leaves them as the
+ # walk has them, to compare. RAIL_LIGHT is how bright the lens is (8; the lounge's steps have 4.5).
+ if 'footrail' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi;BX,BY=-13.29,-3.47   # The bar in hangout.js: its front looks east, its length runs north to south.
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def named(prefix):return [o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith(prefix)]
+ def part(prefix,x0,x1,z0,z1,y=2.6):
+  # The faces of one finish whose corners all lie in a box at the bar: metres out of its middle line, above the ground, along it.
+  for o in named(prefix):
+   if not len(o.data.vertices):continue
+   co=world(o);ok=(co[:,0]>BX+x0)&(co[:,0]<BX+x1)&(co[:,2]>z0)&(co[:,2]<z1)&(np.abs(co[:,1]-BY)<y)
+   faces=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)] if ok.any() else []
+   if faces:return o,faces,co[sorted({v for i in faces for v in o.data.polygons[i].vertices})]
+  return None
+ brass=part('Finish caa56a',1.21,1.45,.19,.32);glow=part('LED',1.24,1.29,.07,.125);ribs=part('Walnut',1.17,1.26,.05,1.03)
+ RODS=[];L=0.
+ if brass:
+  co=brass[2];rail=co[co[:,0]>BX+1.37];back=co[co[:,0]<BX+1.33]
+  if len(rail) and len(back):
+   Y0,Y1=float(rail[:,1].min()),float(rail[:,1].max());L=Y1-Y0;ys=np.sort(back[:,1]);RODS=[float((q.min()+q.max())/2) for q in np.split(ys,np.where(np.diff(ys)>.2)[0]+1)]
+   OLDX=float((rail[:,0].min()+rail[:,0].max())/2);OLDZ=float((rail[:,2].min()+rail[:,2].max())/2);OLDR=float(rail[:,2].max()-rail[:,2].min())/2
+ if not brass or not glow or not 4.<L<5.2 or not 2<=len(RODS)<=9:
+  print('FOOT RAIL not found: the foot rail of the coffee bar in hangout.js has changed (brass %s, light %s, length %.2f m, rods %d), so it stays as the walk draws it'%(bool(brass),bool(glow),L,len(RODS)),flush=True);return
+ YM=(Y0+Y1)/2;gl=glow[2];G0,G1=float(gl[:,1].min()),float(gl[:,1].max())
+ if ribs:
+  # A rib shows as its two sides: corners in two planes 47 mm apart, and 52 mm of air to the next rib.
+  rc=ribs[2];FACE=float(rc[:,0].max());RIBBOT=float(rc[:,2].min());ys=np.sort(rc[:,1]);side=[float((q.min()+q.max())/2) for q in np.split(ys,np.where(np.diff(ys)>.01)[0]+1)]
+  RIBS=list(zip(side[::2],side[1::2])) if len(side)%2==0 else []
+  if not RIBS or max(c-a for a,c in RIBS)-min(c-a for a,c in RIBS)>.004 or not .03<RIBS[0][1]-RIBS[0][0]<.08:ribs=None
+ if not ribs:FACE=BX+1.247;RIBBOT=.0935;RIBS=[(BY+j*.099-.0235,BY+j*.099+.0235) for j in range(-23,24)]
+ MID=[(a+c)/2 for a,c in RIBS];PLACES=sorted({min(MID,key=lambda m:abs(m-y)) for y in RODS});RIBW=float(np.median([c-a for a,c in RIBS]))
+ # ---- The walk's cylinder, rods and box of light go.
+ gone=0
+ for o,faces,_ in (brass,glow):
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();gone+=len(faces)
+ R,CX,CZ,RO,RB=1.*in_,6.13*in_,5.99*in_,(7.10-5.99)*in_,1.005*in_;RW=1.25*in_;RF,TF=13/16*in_,.005
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();FL=[]
+ for y in PLACES:
+  hit,loc,*_=s.ray_cast(dep,Vector((FACE+CX,y,.6)),Vector((0,0,-1)));FL.append(float(loc.z) if hit and -.05<loc.z<.08 else .004)
+ FLOOR=float(np.median(FL));k=len(MID)//2;gap=(RIBS[k][1]+RIBS[k+1][0])/2
+ hit,loc,*_=s.ray_cast(dep,Vector((FACE+.05,gap,.5)),Vector((-1,0,0)));BODY=float(loc.x) if hit and FACE-.09<loc.x<FACE-.015 else FACE-.042
+ bins={}
+ def add(key,V,F,smooth):
+  B=bins.setdefault(key,dict(V=[],F=[],S=[],n=0));B['F']+=[tuple(B['n']+i for i in f) for f in F];B['S']+=[smooth]*len(F);B['V'].append(np.asarray(V,float));B['n']+=len(V)
+ def turned(key,prof,origin,axis,n=32,smooth=True,closed=False):
+  # A section turned round an axis: (metres from the axis, metres along it) from its first point to its last. A
+  # point on the axis is one corner, not a ring of them. `closed` joins the last point to the first.
+  origin=np.asarray(origin,float);a=np.asarray(axis,float);e1=np.cross(a,(0.,0.,1.));e1=e1/np.linalg.norm(e1) if np.linalg.norm(e1)>1e-6 else np.array((1.,0.,0.));e2=np.cross(a,e1);q=np.arange(n)*TAU/n
+  ring=np.outer(np.cos(q),e1)+np.outer(np.sin(q),e2);V=[];rows=[]
+  for r,t in prof:
+   if r<1e-7:rows.append([len(V)]);V.append(origin+a*t)
+   else:rows.append(list(range(len(V),len(V)+n)));V+=list(origin+a*t+r*ring)
+  F=[];pairs=list(zip(rows[:-1],rows[1:]))+([(rows[-1],rows[0])] if closed else [])
+  for A,B_ in pairs:
+   for j in range(n):
+    if len(A)==1 and len(B_)==1:continue
+    if len(A)==1:F.append((A[0],B_[(j+1)%n],B_[j]))
+    elif len(B_)==1:F.append((A[j],A[(j+1)%n],B_[0]))
+    else:F.append((A[j],A[(j+1)%n],B_[(j+1)%n],B_[j]))
+  add(key,V,F,smooth)
+ def arc(c,r,a0,a1,n=5):return [(c[0]+r*math.cos(a),c[1]+r*math.sin(a)) for a in np.linspace(math.radians(a0),math.radians(a1),n)]
+ # The tube with a domed cap in each end, as one skin from tip to tip: seen from the side, a hair line where a cap meets it.
+ h=L/2;DOME=.011;LIP=.003;cap=[(R*math.sin(p),-(h+LIP)-DOME*math.cos(p)) for p in np.linspace(0.,math.pi/2,9)]
+ half=cap+[(R,-h-.0003),(R-.0005,-h),(R,-h+.0003)];steps=[(R,t) for t in np.linspace(-h+.02,h-.02,46)]
+ turned(('rail','tube'),half+steps+[(r,-t) for r,t in half[::-1]],(CX,0.,CZ),(0.,1.,0.),40)
+ # One bracket, cast in one piece: the ring, the leg with its foot on the floor, the arm with its foot on the bar.
+ w=RW/2;e=.0022;ringp=[(RB,-w)]+arc((RO-e,-w+e),e,-90,0,4)+[(RO+.0006,0.)]+arc((RO-e,w-e),e,0,90,4)+[(RB,w)]
+ turned(('bracket','cast'),ringp,(CX,0.,CZ),(0.,1.,0.),48,True,True)
+ def limb(length,r0=.0085,r1=.0098):
+  # From the mounting face to the ring: the foot, a fillet, a shaft that thickens a little, a flare into the ring.
+  p=[(0.,0.),(RF-.0005,0.),(RF,.0005)]+[(RF,TF-.0016)]+arc((RF-.0016,TF-.0016),.0016,0,90,4)+[(r0+.0022,TF)]+arc((r0+.0022,TF+.0022),.0022,270,180,4)
+  f0=length-.016;p+=[(r0+(r1-r0)*x,TF+.0022+(f0-TF-.0022)*x) for x in np.linspace(.15,1.,5)]+[(r1+.0045*x**2,f0+.016*x) for x in np.linspace(.25,1.,5)]+[(r1+.0045,length+.012)]
+  return p
+ turned(('bracket','cast'),limb(CZ-RO),(CX,0.,0.),(0.,0.,1.),28);turned(('bracket','cast'),limb(CX-RO),(0.,0.,CZ),(1.,0.,0.),28)
+ def head(key,c,axis,r,rise):turned(key,[(r,-.0002),(r,rise*.35),(r*.72,rise*.85),(r*.3,rise),(0.,rise)],c,axis,14)
+ head(('bracket','screw'),(CX,.0148,TF),(0.,0.,1.),.0046,.0016);head(('bracket','screw'),(TF,0.,CZ-.0148),(1.,0.,0.),.0046,.0016)
+ q=math.radians(-58);d=np.array((math.cos(q),0.,math.sin(q)));head(('bracket','screw'),np.array((CX,0.,CZ))+d*RO,d,.0037,.0022)
+ # The light channel on the bar under the ends of the ribs, and its lens.
+ CW,CH,LENS=5/8*in_,3/8*in_,3/8*in_;x0=BODY-FACE;x1=x0+CW;z1=RIBBOT-FLOOR-.0005;z0=z1-CH;g0,g1=G0-YM,G1-YM
+ P=[(x,y,z) for x in (x0,x1) for y in (g0,g1) for z in (z0,z1)];add(('light','channel'),P,[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)],False)
+ xa=(x0+x1-LENS)/2;xb=xa+LENS;zl=z0-.0003;add(('light','lens'),[(xa,g0+.004,zl),(xa,g1-.004,zl),(xb,g1-.004,zl),(xb,g0+.004,zl)],[(0,1,2,3)],False)
+ # ---- Skins. Each knows where on its own piece a point is: how far out of the bar, how far along it, how high.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q)
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ def own():
+  tc=g.node('TexCoord');xyz=g.node('SeparateXYZ');g.L.new(tc.outputs['Object'],xyz.inputs[0]);who=g.node('ObjectInfo').outputs['Random']
+  sh=g.node('CombineXYZ');g.put(sh,0,times(who,31.));g.put(sh,1,times(who,17.));g.put(sh,2,times(who,7.));up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  return g.vec('ADD',tc.outputs['Object'],sh.outputs[0]),xyz.outputs[2],up.outputs[2]
+ gold=(.78,.54,.23);BROWN=(.36,.21,.08,1.);DARK=(.10,.085,.07,1.)
+ tube,g=skin_of('Coffee bar foot rail tube');at,z,nz=own();cloud=g.noise(2.2,2.,.5,(1,2,3),at);smear=g.noise(21.,3.,.6,(8,2,6),at)
+ top=g.span(nz,.25,.85,0.,1.,True);under=g.span(nz,-.15,-.8,0.,1.,True)
+ long=g.node('Mapping',vector_type='POINT');g.L.new(at,long.inputs['Vector']);long.inputs['Scale'].default_value=(1.,.12,1.)
+ dull=times(top,g.span(g.noise(7.,3.,.6,(3,9,1),at),.32,.62,.35,1.,True));scuff=times(top,g.span(g.noise(46.,3.,.65,(6,3,8),long.outputs[0]),.60,.74,0.,1.,True))
+ tarn=times(g.span(cloud,.42,.72,0.,1.,True),plus(.2,times(under,.8)))
+ col=g.vec('SCALE',gold,scale=g.span(cloud,.3,.7,.94,1.05));col=g.mix(times(tarn,.22),col,BROWN);col=g.mix(times(dull,.16),col,(.62,.50,.30,1.));col=g.mix(times(scuff,.38),col,DARK)
+ g.set(Base_Color=col,Metallic=1.,Roughness=plus(plus(plus(g.span(smear,.3,.7,.15,.22),times(tarn,.08)),times(dull,.16)),times(scuff,.2)),Normal=g.bump(times(g.noise(260.,2.,.5,(4,4,4),long.outputs[0]),top),.12,.0002))
+ cast,g=skin_of('Coffee bar foot rail bracket');at,z,nz=own();cloud=g.noise(9.,2.,.5,(2,7,3),at);smear=g.noise(60.,3.,.6,(1,5,2),at)
+ low=g.span(z,.0,.045,1.,0.,True);tarn=times(g.span(cloud,.4,.7,0.,1.,True),plus(.35,times(low,.65)));grime=times(g.span(z,.0,.012,1.,0.,True),g.span(smear,.3,.6,.5,1.,True))
+ col=g.vec('SCALE',(.74,.51,.22),scale=g.span(cloud,.3,.7,.92,1.05));col=g.mix(times(tarn,.26),col,BROWN);col=g.mix(times(grime,.55),col,DARK)
+ g.set(Base_Color=col,Metallic=1.,Roughness=plus(plus(g.span(smear,.3,.7,.27,.36),times(tarn,.08)),times(grime,.3)),Normal=g.bump(g.noise(420.,2.,.5,(5,1,5),at),.2,.00025))
+ screw,g=skin_of('Coffee bar foot rail screw');g.set(Base_Color=(.70,.52,.26,1.),Roughness=.33,Metallic=1.)
+ channel,g=skin_of('Coffee bar light channel');g.set(Base_Color=(.012,.012,.014,1.),Roughness=.42,Metallic=0.)
+ lens=glow[0].data.materials[0].copy();lens.name='Coffee bar foot light';g=Nodes(lens);g.bs.inputs['Emission Strength'].default_value=env('RAIL_LIGHT',8.);lens.cycles.emission_sampling='FRONT'
+ skins=dict(tube=tube,cast=cast,screw=screw,channel=channel,lens=lens);meshes={};made=0
+ for (grp,skin),B in bins.items():
+  me=b.data.meshes.new('Coffee bar foot rail '+grp+' '+skin);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.polygons.foreach_set('use_smooth',np.asarray(B['S'],bool));me.update()
+  if skin!='lens':
+   bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=bm.faces[:]);bm.to_mesh(me);bm.free();me.update()
+  me.materials.append(skins[skin]);meshes[(grp,skin)]=me
+ for (grp,skin),me in meshes.items():
+  for k_,y in enumerate(PLACES if grp=='bracket' else [YM]):
+   stand(me,None,Matrix.Translation((FACE,y,FL[k_] if grp=='bracket' else FLOOR)),'Coffee bar foot rail %s %s %d'%(grp,skin,k_));made+=len(me.polygons)
+ print('FOOT RAIL of the coffee bar: a tube %.1f mm across and %.3f m long, its middle %.1f mm above the floor and %.1f mm out of the ribs (the walk: %.0f mm across, %.0f and %.0f mm), the floor %.0f mm up; %d brackets with a ring %.1f mm across and %.1f mm wide, %.3f m apart and %.0f mm from the ends, each on one of %d ribs %.0f mm wide (the walk\'s rods moved by up to %.0f mm); a light channel of %.1f x %.1f mm, %.3f m long, on the bar %.0f mm behind the ribs, its lens %.1f mm wide and %.0f mm above the floor, %.1f bright; %d faces for %d taken out'%(2*R*1000,L,CZ*1000,CX*1000,2*OLDR*1000,(OLDZ-FLOOR)*1000,(OLDX-FACE)*1000,FLOOR*1000,len(PLACES),2*RO*1000,RW*1000,float(np.median(np.diff(PLACES))) if len(PLACES)>1 else 0.,(PLACES[0]-Y0)*1000,len(RIBS),RIBW*1000,max(abs(p-min(RODS,key=lambda r:abs(r-p))) for p in PLACES)*1000,CW*1000,CH*1000,G1-G0,(FACE-BODY)*1000,LENS*1000,(z0)*1000,env('RAIL_LIGHT',8.),made,gone),flush=True)
+
 def real_billiards():
  # The billiards table: the middle of the first look of a visitor at `billiards`, its near corner 2.3 m from the eye
  # and below it. The walk builds its top from boxes (hangout.js): four rails that run through the corners, six strips
@@ -4301,7 +4446,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_stools,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
