@@ -3221,6 +3221,126 @@ def real_foot():
   me.update();me.normals_split_custom_set_from_vertices(np.concatenate(B['N']).tolist());stand(me,skins[name],None,'Column foot '+name);faces+=len(B['F'])
  print('COLUMN FEET %d: a pier %.0f x %.0f cm, %.1f cm out of the floor, with %.0f mm chamfers; %.0f mm of grout; a plate %.1f x %.1f x %.1f cm with a %.1f mm weld round the column; %d anchor rods of %.1f mm with nuts %.2f mm across the flats; a joint of %.1f mm; %d batten corners raised; %d faces for %d taken out'%(len(feet),HX*200,HY*200,ZP*100,CH*1000,(ZG-ZP)*1000,PX*200,PY*200,(ZT-ZG)*100,WELD*1000,nuts,ROD*2000,AF*1000,JOINT*1000,raised,faces,gone),flush=True)
 
+def real_surround():
+ # The dark band with its brass line round the sunken lounge, where the terrazzo under the dome ends at the steps
+ # down: 1.5 m in front of a visitor at `commons`. The walk lays it as two flat rings (commons.js): a sheet of dark
+ # steel 28 cm wide that hangs 4 mm above the top step, and a brass sheet 5 cm wide 2 mm above that, 50 m round
+ # without a joint. So it read as a strip of dark tape with a printed gold line. Here it is the border a terrazzo
+ # floor has where it ends, at the same place and to the same widths, ground flush with the field, the twin of the
+ # border at the foot of the dome (real_border):
+ #   border   navy terrazzo: broken marble of 2 to 13 mm in a navy binder, most of it blue-black and slate, one chip
+ #            in ten pale, honed like the field, each panel a shade apart. Dark against the pale field and the grey
+ #            slate, so the top of the steps shows (Access Board, Guide to the ADA Standards, Stairways: "Visual
+ #            contrast on stair nosings or the leading edges of treads is helpful for people with low vision";
+ #            it is "not required by the Standards except at escalators")
+ #   strips   a brass divider strip 1/4 in wide across the border at every second joint of the field (28 of them,
+ #            1.78 m apart: NTMA G-25 puts the strips of a bonded floor at "6 or 8 ft. centers"), and one along
+ #            its inner edge, where the terrazzo ends (Guide Detail E-7: "A divider strip can be used as a
+ #            termination of a Terrazzo topping, to separate colors or as an aesthetic feature")
+ #   band     the walk's brass band, 5 cm wide, as flat bar let in flush between the field and the border: lengths
+ #            cut from 12 ft stock, a hair line where two meet and each a tone apart, brushed streaks; the strips of
+ #            the field butt against it
+ #   joint    a 1/2 in joint filled with grey sealant between the terrazzo and the slate of the top step, a little
+ #            hollow, its far side at the level of the slate (G-25: strips "provide a neat transition between
+ #            terrazzo and other materials"; "a flexible sealant on all working joints")
+ #   wear     everybody who goes down to the seats crosses it: the hone is duller where soles have rubbed, brass is
+ #            bright where people cross and brown along its edges and where nobody steps, fine grit lies in the
+ #            sealant and against it
+ # It is found by its shape: a flat ring of the walk's dark steel at floor level, 7.7 to 8.2 m from the middle of the
+ # Commons, with a ring of the brass finish at its outer edge. WITHOUT=surround leaves the rings of the walk, to compare.
+ if 'surround' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi;STRIP,JOINT,STOCK=.25*in_,.5*in_,144*in_
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def flat_ring(prefix,zlo,zhi):
+  for o in b.data.objects:
+   if o.type!='MESH' or not any(sl.material and sl.material.name.startswith(prefix) for sl in o.material_slots):continue
+   co=world(o);r=np.hypot(co[:,0],co[:,1]);ok=(r>7.7)&(r<8.2)&(co[:,2]>zlo)&(co[:,2]<zhi)
+   if ok.sum()<64:continue
+   faces=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)]
+   if len(faces)>=64:return o,faces,float(r[ok].min()),float(r[ok].max())
+  return None
+ dark=flat_ring('Finish 262f33',.002,.006);gold=flat_ring('Finish caa56a',.004,.008)
+ if not dark or not gold:print('SURROUND none found: no flat ring of dark steel with a ring of brass at its edge round the lounge, so the band stays as the walk draws it',flush=True);return
+ S0,S1,B0,B1=dark[2],dark[3],gold[2],gold[3];gone=0;field=.003;step=0.;hole=S0
+ for o,faces,_,_ in (dark,gold):
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(faces)
+ for o in b.data.objects:
+  # The height of the terrazzo where it ends, and of the slate of the top step: the border is ground with the one and sealed against the other.
+  if o.type!='MESH':continue
+  names=[sl.material.name for sl in o.material_slots if sl.material]
+  for prefix,r_ in (('Terrazzo',B1),('Lounge floor',S0)):
+   if not any(n.startswith(prefix) for n in names):continue
+   co=world(o);at=(np.abs(np.hypot(co[:,0],co[:,1])-r_)<.02)&(np.abs(co[:,2])<.05)
+   if at.any():
+    if prefix=='Terrazzo':field=float(co[at,2].max())
+    else:step=float(co[at,2].max())
+ # Where the plaza's own slab ends at the lounge: it lies in the plane of the slate and under its outer 2 cm, and
+ # two faces in one plane shade each other, so a black line ran along the step there. The border covers that rim.
+ for o in b.data.objects:
+  if o.type=='MESH' and o.name.startswith('Surface') and o.dimensions.x>100.:
+   co=world(o);r=np.hypot(co[:,0],co[:,1]);at=(r>S0-.3)&(r<S0+.001)&(np.abs(co[:,2]-step)<.002)
+   if at.sum()>=32:hole=min(hole,float(r[at].min()))
+ # The ring: the sealant, which comes up from the slate of the top step, then the terrazzo with its strips, then the flat bar.
+ # It laps 4 mm over the slate and a millimetre over the field: each ends in a rim of straight pieces.
+ N=1440;Z=field+.0006;a=np.arange(N)*TAU/N;J0=hole-.004;T0=J0+JOINT;rings=((J0,step+.0004),(T0,Z),(B1+.0012,Z));i=np.arange(N);j=(i+1)%N
+ V=np.concatenate([np.stack([r*np.cos(a),r*np.sin(a),np.full(N,z)],1) for r,z in rings]);F=np.concatenate([np.stack([k*N+i,(k+1)*N+i,(k+1)*N+j,k*N+j],1) for k in range(len(rings)-1)])
+ LENGTHS=math.ceil(TAU*(B0+B1)/2/STOCK);TURN=math.radians(105.)   # the angle is counted from a line on the far side of the lounge from `commons`
+ MATRIX,DARK,BLUE,SLATE,PALE,WHITE=(.008,.017,.036,1),(.006,.012,.026,1),(.020,.040,.085,1),(.055,.078,.120,1),(.17,.20,.25,1),(.46,.45,.43,1);BRIGHT,BROWN,DUST=(.72,.50,.19,1),(.22,.13,.055,1),(.33,.30,.25,1)
+ m=b.data.materials.new('Lounge border');g=Nodes(m)
+ xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);x,y=xyz.outputs[0],xyz.outputs[1];cs,sn=math.cos(TURN),math.sin(TURN)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);less=lambda mark,share:minus(1.,times(mark,share));blend=lambda f,p,q:plus(p,times(f,minus(q,p)))
+ rad=g.math('SQRT',plus(times(x,x),times(y,y)));th=plus(g.math('ARCTAN2',plus(times(x,sn),times(y,cs)),minus(times(x,cs),times(y,sn))),math.pi);along=times(th,(S0+B1)/2)
+ def line(every,at=0.):
+  # Which piece along the ring this is, and metres along the ring to the nearest line between two such pieces. One of the lines lies at the angle `at`.
+  t=g.math('DIVIDE',minus(th,(at+math.pi+TURN)%every),every);f=g.math('FRACT',t);return t,times(times(g.math('MINIMUM',f,minus(1.,f)),every),rad)
+ def luck(t,seed,turn=.6180339887):return g.math('FRACT',plus(times(g.math('FLOOR',t),turn),seed))
+ def within(v,lo,hi,soft=.0007):return times(g.span(v,lo-soft,lo+soft,0.,1.,True),g.span(v,hi-soft,hi+soft,1.,0.,True))
+ def stretched(by,across,detail=2.):
+  # A cloud that is long one way: so many to the metre along the ring, and so many across it.
+  v=g.node('CombineXYZ');g.put(v,0,times(along,by));g.put(v,1,times(rad,across));w=g.node('TexNoise');g.put(w,'Scale',1.);g.put(w,'Detail',detail);g.put(w,'Roughness',.5);g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs[0]
+ sway=lambda by,scale=9.:times(minus(g.noise(scale,3.,.6,(5,5,2)),.5),by)
+ # What lies where, from the steps outward: the sealant, the strip that ends the terrazzo, the border with the strips across it, the flat bar.
+ seal=g.span(rad,T0-.0010,T0-.0002,1.,0.,True);rim=within(rad,T0-.0003,T0+STRIP,.0005);bar=g.span(rad,B0-.0007,B0+.0007,0.,1.,True)
+ tp,near=line(TAU/28);cross=times(g.span(near,STRIP/2-.0005,STRIP/2+.0005,1.,0.,True),minus(1.,bar));metal=times(g.math('MINIMUM',plus(plus(bar,rim),cross),1.),minus(1.,seal))
+ # Marble chips in a navy binder: two sizes, each chip its own stone (as in real_border, so the two borders are one floor).
+ wob=g.node('TexNoise');g.put(wob,'Scale',35.);g.L.new(g.spot,wob.inputs['Vector']);P=g.vec('ADD',g.spot,g.vec('SCALE',wob.outputs[1],scale=.004))
+ def chips(scale,shift,share,gap):
+  at=g.vec('ADD',P,shift);v=g.node('TexVoronoi',voronoi_dimensions='2D');g.put(v,'Scale',scale);g.L.new(at,v.inputs['Vector']);sep=g.node('SeparateColor');g.L.new(v.outputs['Color'],sep.inputs[0])
+  e=g.node('TexVoronoi',voronoi_dimensions='2D',feature='DISTANCE_TO_EDGE');g.put(e,'Scale',scale);g.L.new(at,e.inputs['Vector'])
+  return times(g.span(e.outputs['Distance'],gap,gap+.04,0.,1.,True),g.math('LESS_THAN',sep.outputs[1],share)),sep.outputs[0],sep.outputs[2]
+ def marble(pick,tone):
+  col=g.mix(g.math('LESS_THAN',pick,.58),DARK,BLUE);col=g.mix(g.math('LESS_THAN',pick,.28),col,SLATE);col=g.mix(g.math('LESS_THAN',pick,.10),col,PALE);col=g.mix(g.math('LESS_THAN',pick,.028),col,WHITE);return g.vec('SCALE',col,scale=g.span(tone,0.,1.,.78,1.22))
+ big,p1,t1=chips(78.,(0,0,0),.36,.05);small,p2,t2=chips(215.,(7.3,2.1,0),.72,.06)
+ stone=g.mix(times(small,minus(1.,big)),MATRIX,marble(p2,t2));stone=g.mix(big,stone,marble(p1,t1))
+ stone=g.vec('SCALE',stone,scale=times(g.span(luck(tp,.37,.7548776662),0.,1.,.90,1.10),g.span(g.noise(.9,4.,.6,(3,8,1)),.3,.7,.92,1.08)))
+ # Wear and dirt: dull marks where a sole has rubbed across the border, stretches where more people go down, and
+ # fine grit against the sealant, thinner than at the foot of the dome: here soles sweep it along.
+ scuff=g.span(stretched(46.,7.),.64,.74,0.,1.,True);path=g.span(g.noise(.45,3.,.6,(11,3,5)),.42,.62,0.,1.,True)
+ grit=times(times(g.span(plus(minus(rad,T0),sway(.03)),-.02,.04,1.,0.,True),g.span(g.noise(2.7,3.,.6,(9,2,6)),.3,.66,.15,1.,True)),less(path,.5))
+ # Brass: bright where soles keep it so, brown along its edges and where nobody steps, each length a tone apart.
+ tl,nearl=line(TAU/LENGTHS,.37*TAU/LENGTHS);edge=g.math('MINIMUM',g.math('ABSOLUTE',minus(rad,B0)),g.math('ABSOLUTE',minus(rad,B1)))
+ brown=g.math('MAXIMUM',g.span(plus(edge,sway(.006,30.)),.001,.014,.85,0.,True),g.span(g.noise(1.7,4.,.6,(13,1,8)),.40,.72,0.,.75,True))
+ brown=blend(bar,g.span(g.noise(5.,3.,.6,(2,9,4)),.3,.7,.3,.7),brown);brown=g.math('MINIMUM',plus(times(brown,less(path,.55)),times(luck(tl,.21),.16)),1.)
+ swirls=g.node('TexVoronoi',voronoi_dimensions='2D');g.put(swirls,'Scale',6.);g.L.new(g.spot,swirls.inputs['Vector']);swirl=g.math('SINE',times(swirls.outputs['Distance'],TAU*8.))
+ # The brushed streaks lie across the bar, 4 mm apart, the grain of the hone is finer still, and the grinder's swirl
+ # marks are rings 2 cm apart in the shine: from more than two metres the first two are finer than a dot of the
+ # picture and came out as a row of dashes, and the rings stood in the glare of the sun as a chain of dark dots
+ # along the bar. So on the brass all three fade with distance, as the grain of the paving does.
+ close=g.span(g.node('CameraData').outputs['View Distance'],1.2,2.2,1.,0.,True)
+ brass=g.vec('SCALE',g.mix(brown,BRIGHT,BROWN),scale=times(blend(close,1.,g.span(stretched(240.,14.),.3,.7,.86,1.14)),g.span(stretched(30.,60.,3.),.3,.7,.95,1.05)))
+ hair=times(g.math('MAXIMUM',g.span(nearl,.0004,.0013,1.,0.,True),g.span(edge,0.,.0018,1.,0.,True)),bar)   # where two lengths meet, and where brass meets stone
+ brass=g.mix(times(hair,.8),brass,(.02,.015,.01,1))
+ speck=g.span(g.noise(420.,2.,.5,(8,3,7)),.56,.68,0.,1.,True);sealant=g.vec('SCALE',(.150,.150,.145),scale=times(g.span(g.noise(30.,3.,.6,(2,2,9)),.3,.7,.8,1.15),less(speck,.45)))
+ stone=g.mix(times(grit,.6),stone,DUST);stone=g.mix(times(scuff,.16),stone,(.25,.25,.25,1));brass=g.mix(times(grit,.45),brass,DUST)
+ col=g.mix(metal,stone,brass);col=g.mix(seal,col,g.mix(times(grit,.5),sealant,DUST))
+ rough=blend(metal,plus(plus(g.span(g.noise(1.3,3.,.6,(6,1,4)),.3,.7,.30,.40),times(path,.06)),plus(times(scuff,.2),times(grit,.38))),plus(plus(.17,times(brown,.24)),plus(times(times(swirl,.012),close),times(grit,.3))))
+ s_=g.math('MINIMUM',g.math('MAXIMUM',g.math('DIVIDE',minus(rad,J0),JOINT),0.),1.);hollow=times(seal,g.math('SINE',times(s_,math.pi)))
+ g.set(Base_Color=col,Roughness=blend(seal,rough,.88),Metallic=times(metal,g.span(brown,0.,1.,1.,.8)),
+  Normal=g.bump(minus(minus(times(times(g.noise(700.,2.,.5,(1,4,4)),.04),less(metal,minus(1.,close))),hollow),times(hair,.25)),1.,.0015))
+ stand(mesh_of('Lounge border',V,F),m)
+ print('SURROUND navy terrazzo from %.3f to %.3f m round the lounge, %.1f mm above the slate of the top step, flush with the field: 28 strips of %.2f mm across it, %.2f m apart, and one along its inner edge; the brass band from %.3f to %.3f m in %d lengths of %.2f m; a joint of %.1f mm with sealant against the slate; %d faces for %d taken out'%(T0,B0,(Z-step)*1000,STRIP*1000,TAU*(T0+B0)/2/28,B0,B1,LENGTHS,TAU*(B0+B1)/2/LENGTHS,JOINT*1000,len(F),gone),flush=True)
+
 HOOPS=(9.55,11.,12.5,14.,15.5,16.896-.125*25.4e-3)   # where the ring strips of the terrazzo field lie, metres from the middle of the Commons: five as commons.js has them, the sixth where the navy border begins
 def field_joints(take=False):
  # The joints of the terrazzo under the dome as the walk draws them (commons.js): 56 dark bars out from the middle,
@@ -3312,7 +3432,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_foot,real_strips,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_foot,real_strips,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
