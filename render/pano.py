@@ -1560,6 +1560,200 @@ def real_roadside():
     hit,loc,_,_,ob,_=s.ray_cast(dep,Vector((sd['xm']+(sd['xk']-sd['xm'])*t,y,sd['road']+.01)),Vector((0,0,-1)),distance=.5);over+=bool(hit and ob is not road)
  print('ROADSIDE KERB',len(sides),'sides,',count['pieces'],'pieces,',count['grooves'],'grooves,',count['boards'],'joints with a board,',int(count['cracks']),'hair cracks, %.0f mm out of the road, the road falls %.0f mm to it,'%(REVEAL*1000,(REVEAL-(sides[0]['walk']-sides[0]['road']))*1000),total,'faces,',cut,'faces of turf cut away,',over,'of',len(sides)*180,'places with something over the road'+(' (LOOK: the turf shows through there)' if over else ''),flush=True)
 
+def real_rim():
+ # The kerb round the outside of the ring road at the roundabout. In the walk the ring road is a flat ribbon whose
+ # rim hangs over the lawn, and the half metre of lawn between road and sidewalk lies 11 cm below both, like a
+ # trench (approach.js). At `roundabout` that rim lies 1.75 m from the visitor. Here it is built the way the outside
+ # of a roundabout is built:
+ #   road     the ring road falls from the island to its outer edge, 13 cm in 8 m (1.6 %), so water runs to the kerb
+ #            and the kerb can stand 6 in out of the road with its top level with the sidewalk. Where another road
+ #            joins there is no kerb, and over the last 4 m before it the outer edge comes back up, so the kerb runs
+ #            out to a lip of 1 in where the sidewalk crosses that road
+ #   section  the vertical kerb of the boulevard (real_roadside): 6 in out of the road, 6 in wide on top, a face that
+ #            leans back 1 in, a front edge rounded to 1 in, a contraction joint about every 10 ft
+ #   verge    the strip of lawn between kerb and sidewalk is brought up level with both, with soil and thatch where it
+ #            meets the back of the kerb; real_grass grows its blades on it
+ #   wear     the concrete of the median kerb (real_kerb), and silt in patches at the foot of the face
+ # The turf of the valley and the mown lawns are cut away under the ring road, because its low side lies under them.
+ # It is found by its shape: a closed ribbon of Road edge with a closed ribbon of Walk paving round it.
+ # WITHOUT=ringkerb leaves the rim as the walk has it, to compare.
+ if 'ringkerb' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;REVEAL,LEAN,EDGE,TOPW,PITCH,EVERY,GROOVE,LIP,EASE,UNDER,FINE=6*in_,1*in_,1*in_,6*in_,120*in_,9,1.5*in_,.003,4.,.008,384;HALF={'g':.0025,'x':.25*in_}
+ Z=np.array((0.,0.,1.));rnd=np.random.default_rng(83);BACK=LEAN+TOPW;TAU=2*math.pi;FACE=LEAN/(REVEAL-EDGE)   # how far the face leans back for a metre of height
+ skins={k:b.data.materials.get(n) for k,n in (('kerb','Median kerb'),('filler','Kerb joint filler'),('silt','Kerb silt'),('soil','Kerb soil'))}
+ named=lambda start:next((o for o in b.data.objects if o.type=='MESH' and not o.name.startswith('Rim of') and any(sl.material and sl.material.name.startswith(start) for sl in o.material_slots)),None)
+ road,walk,turf=named('Road edge'),named('Walk paving'),named('Spring turf')
+ def rings_of(o):
+  # Closed ribbons whose two edges are circles round one middle: the middle, both radii and the height.
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3];out=[]
+  for lo,hi,faces in parts_of(o):
+   if len(faces)<60:continue
+   idx=np.unique([v for f in faces for v in me.polygons[int(f)].vertices]);c=(lo[:2]+hi[:2])/2;r=np.hypot(co[idx,0]-c[0],co[idx,1]-c[1]);ri,ro=float(r.min()),float(r.max())
+   if ri>3. and ro-ri>1. and float(np.minimum(r-ri,ro-r).max())<.02:out.append((c,ri,ro,float(co[idx,2].max())))
+  return out
+ found=None
+ if road and walk and turf and all(skins.values()):
+  for c,ri,ro,z in rings_of(road):
+   for wc,wri,wro,wz in rings_of(walk):
+    if float(np.hypot(*(wc-c)))<.05 and .1<wri-ro<1.5:found=(c,ri,ro,z,wri,wz)
+ if not found:print('RING KERB none built: no ring road with a walk round it, or the median kerb was left out (it lends its concrete)',flush=True);return
+ c,RI,RO,ROAD,WALK,TOP=found;DROP=REVEAL-(TOP-ROAD);LAWN=TOP+.006;C3=np.array((c[0],c[1],0.))
+ # Where another road joins the ring there is no kerb: look down on the strip beside the road, all the way round.
+ # The wood on the hills stands aside meanwhile, as in real_grass, or every ray is tried against 12,000 trees.
+ woods=[o for o in b.data.objects if o.name.startswith(('Forest ','Far forest '))]
+ for o in woods:o.hide_viewport=True
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();N=2880;rows=(RO+.08,RO+BACK,(RO+BACK+WALK)/2,WALK-.02);lawn=np.ones((N,len(rows)),bool)
+ def lawn_at(x,y):
+  hit,loc,_,ix,ob,_=s.ray_cast(dep,Vector((x,y,TOP+.4)),Vector((0,0,-1)),distance=1.)
+  if not hit:return True
+  ms=ob.data.materials if ob.type=='MESH' else None;m=ms[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0] if ms else None
+  return bool(m and m.name.startswith(('Spring turf','Mown lawn')))
+ for k in range(N):
+  a=k*TAU/N
+  for i,r in enumerate(rows):lawn[k,i]=lawn_at(c[0]+r*math.cos(a),c[1]+r*math.sin(a))
+ # The kerb runs as far as lawn lies at the edge of the road. The verge behind it ends a little sooner or later at each
+ # distance from the road, because the road that joins there does not come in square to the ring.
+ runs=[];ends=[];shut=lawn[:,0]
+ if shut.any() and not shut.all():
+  k0=int(np.argmin(shut));seq=np.roll(shut,-k0);j=0
+  while j<N:
+   if not seq[j]:j+=1;continue
+   e=j
+   while e<N and seq[e]:e+=1
+   if (e-1-j)*TAU/N*RO>3.:
+    runs.append(((j+k0)*TAU/N,(e-1+k0)*TAU/N));mid=(j+e-1)//2+k0;span=[]
+    for i in range(1,len(rows)):
+     a0=a1=mid
+     while a0>mid-N//2 and lawn[(a0-1)%N,i]:a0-=1
+     while a1<mid+N//2 and lawn[(a1+1)%N,i]:a1+=1
+     span.append(((a0-1)*TAU/N,(a1+1)*TAU/N))
+    ends.append(span)
+   j=e
+ if not runs:
+  for o in woods:o.hide_viewport=False
+  print('RING KERB none built: no road joins the ring, or no lawn lies beside it',flush=True);return
+ fall=lambda d:(lambda t:t*t*(3.-2.*t))(np.clip(np.asarray(d,float)/EASE,0.,1.))
+ def drop_at(a):
+  # How far the outer edge of the road lies under the walk's own road, at an angle round the ring.
+  a=np.atleast_1d(np.asarray(a,float));out=np.zeros(len(a))
+  for lo,hi in runs:
+   t=(a-lo)%TAU;out=np.where(t<=hi-lo,DROP*fall(RO*np.minimum(t,hi-lo-t)),out)
+  return out
+ whole=lambda bm:bm.verts[:]+bm.edges[:]+bm.faces[:]
+ def with_edges(faces):return faces+list({e for f in faces for e in f.edges})+list({v for f in faces for v in f.verts})
+ # The ring road: cut finer round the ring, then let its outer edge down. It ends 8 mm inside the face of the kerb.
+ bm=bmesh.new();bm.from_mesh(road.data);M=road.matrix_world.copy();bm.transform(M);near=lambda v:math.hypot(v.co.x-c[0],v.co.y-c[1])<RO+.5
+ for j in range(FINE//2):
+  a=j*TAU/FINE;bmesh.ops.bisect_plane(bm,geom=with_edges([f for f in bm.faces if all(near(v) for v in f.verts)]),dist=1e-5,plane_co=(c[0],c[1],0.),plane_no=(-math.sin(a),math.cos(a),0.))
+ for v in bm.verts:
+  dx,dy=v.co.x-c[0],v.co.y-c[1];r=math.hypot(dx,dy)
+  if r>RO+.5:continue
+  a=math.atan2(dy,dx);t=min(1.,max(0.,(r-RI)/(RO-RI)));d=float(drop_at(a)[0]);v.co.z-=d*t
+  if t>.997 and any((a-lo)%TAU<=hi-lo for lo,hi in runs):
+   # Where the road has come up, it meets the face higher, and the face leans back.
+   reach=RO+UNDER+FACE*(DROP-d);v.co.x,v.co.y=c[0]+reach*dx/r,c[1]+reach*dy/r
+ bm.transform(M.inverted());bm.to_mesh(road.data);bm.free()
+ # The turf of the valley, the mown lawns and the rims real_walks gave them go from under the ring road: a round
+ # hole with 192 sides, its edge under the kerb.
+ RC=RO+BACK-.008;SQ=RO+1.;cut=0;GROUND=-.06
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(('Spring turf','Mown lawn')):continue
+  M=o.matrix_world.copy()
+  if max((M@Vector(q)).z for q in o.bound_box)>.1:continue   # The lawns of the island and of the median sit in their own kerbs.
+  bm=bmesh.new();bm.from_mesh(o.data);bm.transform(M)
+  for co,no in (((c[0]-SQ,0.,0.),(1.,0.,0.)),((c[0]+SQ,0.,0.),(1.,0.,0.)),((0.,c[1]-SQ,0.),(0.,1.,0.)),((0.,c[1]+SQ,0.),(0.,1.,0.))):bmesh.ops.bisect_plane(bm,geom=whole(bm),dist=1e-5,plane_co=co,plane_no=no)
+  box_=lambda f:(lambda p:abs(p.x-c[0])<SQ and abs(p.y-c[1])<SQ)(f.calc_center_median())
+  for j in range(192):
+   a=(j+.5)*TAU/192;geom=[f for f in bm.faces if box_(f)]
+   if not geom:break
+   bmesh.ops.bisect_plane(bm,geom=with_edges(geom),dist=1e-5,plane_co=(c[0]+RC*math.cos(a),c[1]+RC*math.sin(a),0.),plane_no=(math.cos(a),math.sin(a),0.))
+  gone=[f for f in bm.faces if box_(f) and all(math.hypot(v.co.x-c[0],v.co.y-c[1])<RC*1.00014+1e-4 for v in f.verts)]
+  if o is turf and gone:GROUND=float(gone[0].verts[0].co.z)
+  cut+=len(gone);bmesh.ops.delete(bm,geom=gone,context='FACES');bm.transform(M.inverted());bm.to_mesh(o.data);bm.free()
+ mt=turf.data.materials[0]
+ # A bed of turf from under the road's edge to under the kerb's back, so nothing is open where a road joins.
+ NA=768;a=np.arange(NA)*TAU/NA;rad=np.stack([np.cos(a),np.sin(a),np.zeros(NA)],1);low=np.minimum(GROUND,ROAD-drop_at(a)-.03)
+ stand(mesh_of('Ring kerb bed',np.concatenate([C3+rad*(RO-.06)+np.outer(low,Z),C3+rad*(RO+BACK+.03)+Z*(GROUND+.001)]),np.array([(k,k+NA,(k+1)%NA+NA,(k+1)%NA) for k in range(NA)])),mt,None,'Ring kerb bed')
+ # The section, measured from the foot of the face (out to the road, up from the top of the kerb), as in real_roadside.
+ tilt=math.atan2(LEAN,REVEAL-EDGE);arc=np.linspace(0.,math.pi/2-tilt,7);tc=-LEAN-EDGE;nf=np.array((math.cos(tilt),math.sin(tilt)))
+ E=np.array((tc+EDGE*nf[0],-EDGE+EDGE*nf[1]));down=np.array((0.,-REVEAL))-E;down/=np.linalg.norm(down);B=np.array((0.,-REVEAL))+down*(.05/abs(down[1]))
+ P0=np.array([(-BACK,-.06),(-BACK,0.),(-BACK,0.)]+[(tc+EDGE*math.sin(x),-EDGE+EDGE*math.cos(x)) for x in arc]+[tuple(B)])
+ N0=np.array([(-1.,0.),(-1.,0.),(0.,1.)]+[(math.sin(x),math.cos(x)) for x in arc]+[tuple(nf)])
+ Q0=np.array([-(tc+BACK)-.06,-(tc+BACK),-(tc+BACK)]+[EDGE*x for x in arc]+[EDGE*arc[-1]+float(np.linalg.norm(B-E))]);K=len(P0);QUADS=[i for i in range(K-1) if i!=1]
+ def sect(sink):
+  P=P0-N0*sink
+  if sink>EDGE*.8:
+   e=E-nf*sink;P[3:3+len(arc)]=e+down*((-sink-e[1])/down[1])   # Deep in a joint the rounded edge has closed to a corner.
+  return P
+ bins={k:[[],[],[],[],0] for k in skins}
+ def add(skin,P,Q,A,faces):
+  V,Nq,U,F,n=bins[skin];P=np.asarray(P,float).reshape(-1,3);V.append(P);Nq.append(np.asarray(Q,float).reshape(-1,3));U.append(np.asarray(A,float).reshape(len(P),-1));F.extend(tuple(i+n for i in f) for f in faces);bins[skin][4]=n+len(P)
+ count=dict(pieces=0,grooves=0,boards=0,cracks=0);length=0.;verge=0
+ for k,(lo,hi) in enumerate(runs):
+  # The kerb runs clockwise, with the road on the same hand as in real_roadside, so its faces look up and out.
+  L=(hi-lo)*RO;soff=1300.+300.*k;ph=rnd.uniform(0,6.28,6);length+=L
+  def frame(S):
+   # Points on the foot of the kerb face, the way the kerb runs there and the way out to the road.
+   a=hi-np.atleast_1d(np.asarray(S,float))/RO;rad=np.stack([np.cos(a),np.sin(a),np.zeros(len(a))],1);return C3+rad*RO,np.stack([np.sin(a),-np.cos(a),np.zeros(len(a))],1),-rad
+  roadz=lambda S:ROAD-DROP*fall(np.minimum(S,L-np.asarray(S,float)))
+  def waver(S):
+   S=np.asarray(S,float);return .003*np.sin(S*.86+ph[0])+.0015*np.sin(S*2.17+ph[1])+.0006*np.sin(S*7.9+ph[2]),.0025*np.sin(S*.71+ph[3])+.0012*np.sin(S*2.6+ph[4])+.0005*np.sin(S*9.3+ph[5])
+  def rows_(stations,pour,crack,s0):
+   # Sections one after the other. A station: where, how far sunk, which way its facing leans, metres to the nearest joint.
+   S=np.array([st[0] for st in stations]);C,T,Nn=frame(S);dn,dz=waver(S);rz=roadz(S);out=[]
+   for j,(at,sink,lean,near_) in enumerate(stations):
+    P=sect(sink);X=C[j]+np.outer(P[:,0]+dn[j],Nn[j])+np.outer(TOP+P[:,1]+dz[j],Z);Q=np.outer(N0[:,0],Nn[j])+np.outer(N0[:,1],Z)
+    if lean:Q=Q+T[j]*lean;Q=Q/np.linalg.norm(Q,axis=1)[:,None]
+    out.append((X,Q,np.column_stack([Q0,np.full(K,soff+at),np.full(K,near_),np.full(K,pour),P0[:,0]+BACK,TOP+P0[:,1]-rz[j],np.full(K,at-s0),np.full(K,crack)]),T[j]))
+   return out
+  def length_(skin,rows):
+   for (Xa,Qa,Aa,_),(Xb,Qb,Ab,_) in zip(rows,rows[1:]):add(skin,np.concatenate([Xa,Xb]),np.concatenate([Qa,Qb]),np.concatenate([Aa,Ab]),[(i,i+1,i+1+K,i+K) for i in QUADS])
+  def cap(row,way):
+   X,Q,A,t=row;keep=[0,1]+list(range(3,K));pts=np.vstack([X[keep],(X[0]-Z*(REVEAL+.05))[None]]);m_=len(pts);order=list(range(m_))
+   if float(sum(np.cross(pts[i],pts[(i+1)%m_]) for i in range(m_))@t)*way<0:order.reverse()
+   add('kerb',pts,np.tile(t*way,(m_,1)),np.vstack([A[keep],A[:1]]),[tuple(order)])
+  m=max(1,round(L/PITCH));first=int(rnd.integers(0,EVERY));pour=rnd.random()
+  marks=[(L*j/m,'x' if j and j%EVERY==first else 'g') for j in range(m)]+[(L,'g')]
+  for (sa,ka),(sb,kb) in zip(marks,marks[1:]):
+   if ka=='x':pour=rnd.random()
+   a0,a1=sa+HALF[ka],sb-HALF[kb];crack=rnd.random();near_=lambda at:min(at-a0,a1-at)
+   st=[(a0,LIP,-1.,0.)]+[(at,0.,0.,near_(at)) for at in np.linspace(a0+LIP,a1-LIP,max(2,int(math.ceil((a1-a0)/.3))+1))]+[(a1,LIP,1.,0.)]
+   rows=rows_(st,pour,crack,a0);length_('kerb',rows);cap(rows[0],-1.);cap(rows[-1],1.);count['pieces']+=1;count['cracks']+=crack<.2
+   # The bottom of a groove, and in an expansion joint the filler board, 6 mm down.
+   if sa>0 and ka=='g':length_('kerb',rows_([(sa-HALF['g']-.001,GROOVE,0.,0.),(sa+HALF['g']+.001,GROOVE,0.,0.)],.5,1.,sa));count['grooves']+=1
+   elif sa>0:length_('filler',rows_([(sa-HALF['x']-.001,.006,0.,0.),(sa+HALF['x']+.001,.006,0.,0.)],.5,1.,sa));count['boards']+=1
+  # Soil and thatch where the verge lies against the back of the kerb: the turf stands 6 mm above the concrete.
+  S=np.arange(.04,L-.04,.04);q=len(S);C,T,Nn=frame(S);dn,dz=waver(S);knots=np.arange(0.,L+.2,.13);wide=np.interp(S,knots,.006+.034*rnd.random(len(knots))**1.5);lift=TOP+dz+(LAWN-TOP)*np.interp(S,knots,rnd.uniform(.5,.9,len(knots)))
+  P=np.stack([C-Nn*(BACK+.015)+Z*(LAWN-.003),C+Nn*(.35*wide-BACK)[:,None]+np.outer(lift,Z),C+Nn*(wide-BACK)[:,None]+np.outer(TOP+dz+.0004,Z)],1)
+  Q=np.stack([np.tile(Z,(q,1)),Nn*.45+Z*.9,Nn*.8+Z*.6],1);Q/=np.linalg.norm(Q,axis=2)[...,None]
+  add('soil',P,Q,np.zeros((q*3,8)),[(j*3+i,j*3+i+1,j*3+i+4,j*3+i+3) for j in range(q-1) for i in (0,1)])
+  # Silt and grit in patches at the foot of the face, where the road runs its water and the sweeper does not reach.
+  S=np.arange(0.,L,.05);q=len(S);C,T,Nn=frame(S);dn,dz=waver(S);rz=roadz(S);knots=np.arange(0.,L+.5,.4);wide=np.interp(S,knots,.006+.07*np.clip((rnd.random(len(knots))-.25)*1.4,0.,1.)**1.3);tall=np.minimum(.008,wide*.2);rise=(ROAD-rz)/(RO-RI)
+  P=np.stack([C+Nn*(dn-.03)[:,None]+np.outer(rz+tall,Z),C+Nn*(dn+wide*.45)[:,None]+np.outer(rz+tall*.45+.0006+rise*wide*.45,Z),C+Nn*(dn+wide)[:,None]+np.outer(rz+.0006+rise*wide,Z)],1)
+  Q=np.stack([Nn*.3+Z,Nn*.25+Z,np.tile(Z,(q,1))],1);Q/=np.linalg.norm(Q,axis=2)[...,None]
+  add('silt',P,Q,np.zeros((q*3,8)),[(j*3+i,j*3+i+1,j*3+i+4,j*3+i+3) for j in range(q-1) for i in (0,1)])
+  # The verge: the strip of lawn between the back of the kerb and the sidewalk, level with both, never quite flat.
+  q=max(2,int(L/.12)+1);u=np.linspace(0.,1.,q);a=np.stack([e1-u*(e1-e0) for e0,e1 in ends[k]],1);rad=np.stack([np.cos(a),np.sin(a),np.zeros((q,3))],2);rr=np.array((RO+BACK,(RO+BACK+WALK)/2,WALK));up=np.array((LAWN,LAWN+.002,TOP+.004))
+  V=(C3+rad*rr[None,:,None]+Z*(up[None,:,None]+rnd.uniform(-.0015,.0015,(q,3,1)))).reshape(-1,3);F=[(j*3+i,(j+1)*3+i,(j+1)*3+i+1,j*3+i+1) for j in range(q-1) for i in (0,1)]
+  for j in (0,q-1):
+   n0=len(V);V=np.concatenate([V,V[j*3:j*3+3]*(1.,1.,0.)+Z*(GROUND-.03)]);F+=[(j*3+i,j*3+i+1,n0+i+1,n0+i) for i in (0,1)]
+  stand(mesh_of('Ring verge %d'%k,V,np.array(F)),mt,None,'Ring verge %d'%k);verge+=len(F)
+ total=0
+ for name,(V,Nq,U,F,n) in bins.items():
+  if not F:continue
+  me=b.data.meshes.new('Ring kerb '+name);me.from_pydata(np.concatenate(V).tolist(),[],F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));U=np.concatenate(U)
+  ix=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',ix)
+  for j,layer in enumerate(('UV','Joint','Back','Piece')):me.uv_layers.new(name=layer).data.foreach_set('uv',U[ix][:,2*j:2*j+2].astype(np.float32).ravel())
+  me.update();me.normals_split_custom_set_from_vertices(np.concatenate(Nq).tolist());stand(me,skins[name],None,'Ring kerb '+name);total+=len(F)
+ # Nothing may lie over the low side of the road: look down on it in forty places a run.
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();over=tried=0
+ for lo,hi in runs:
+  for a in np.linspace(lo+.02,hi-.02,40):
+   for t in (.7,.85,.97):
+    r=RI+(RO-RI)*t;tried+=1;hit,loc,_,_,ob,_=s.ray_cast(dep,Vector((c[0]+r*math.cos(a),c[1]+r*math.sin(a),ROAD+.02)),Vector((0,0,-1)),distance=.5);over+=bool(hit and ob is not road)
+ for o in woods:o.hide_viewport=False
+ print('RING KERB middle x %.1f z %.1f,'%(c[0],-c[1]),len(runs),'runs, %.1f m of kerb,'%length,count['pieces'],'pieces,',count['grooves'],'grooves,',count['boards'],'joints with a board,',int(count['cracks']),'hair cracks, %.0f mm out of the road, the road falls %.0f mm to it,'%(REVEAL*1000,DROP*1000),total,'faces of kerb,',verge,'of verge,',cut,'faces of lawn cut away,',over,'of',tried,'places with something over the road'+(' (LOOK: the lawn shows through there)' if over else ''),flush=True)
+
 def real_deck():
  # The raised walks of the bridge and of its two ramps. The walk only paints them on the asphalt (pavement('deck') in
  # approach.js: the outer 13 % of the ribbon on each side, pale, flush with the road, a line every 2 m). At `span` a
@@ -1778,7 +1972,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_ground,real_deck,real_ring,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_ring,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
