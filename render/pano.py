@@ -3341,6 +3341,145 @@ def real_surround():
  stand(mesh_of('Lounge border',V,F),m)
  print('SURROUND navy terrazzo from %.3f to %.3f m round the lounge, %.1f mm above the slate of the top step, flush with the field: 28 strips of %.2f mm across it, %.2f m apart, and one along its inner edge; the brass band from %.3f to %.3f m in %d lengths of %.2f m; a joint of %.1f mm with sealant against the slate; %d faces for %d taken out'%(T0,B0,(Z-step)*1000,STRIP*1000,TAU*(T0+B0)/2/28,B0,B1,LENGTHS,TAU*(B0+B1)/2/LENGTHS,JOINT*1000,len(F),gone),flush=True)
 
+def real_steps():
+ # The four steps down into the sunken lounge: 1.7 m behind a visitor at `detail`, who sits below them and looks at
+ # their risers, and 2 m in front of one at `commons`. The walk draws each step as a flat ring of slate with a flat
+ # brass ring 29 mm wide lying 4 mm on its edge, a near-black band for a riser and a band of light 18 mm high printed
+ # on that (commons.js). So from the seats they were black stripes with white lines drawn across them. Here each step
+ # is built the way a stone step is, at the same place and to the walk's heights and depths:
+ #   tread    a slab of the lounge's slate 1-1/4 in thick that stands 1 in out over the riser (Access Board, Guide to
+ #            the ADA Standards, Stairways: "Nosings cannot project more than 1½ inches over the tread"), its leading
+ #            edge rounded to 3/8 in ("The radius of curvature at the leading edge of the tread must be ½ inches
+ #            maximum") and the arris under it cut back at 31 degrees ("the underside of the leading edge of the
+ #            nosing must be curved or beveled"). Stones of ten degrees round each (36 to a step, 1.1 to
+ #            1.4 m long), with a 1/8 in joint that runs out from the middle and down the edge, each step's joints
+ #            half a stone from those of the next; the walk's square net of joints lay across the treads slantwise
+ #   brass    the walk's brass, as flat bar 2 in wide let into the tread flush, 3/4 in behind the edge (the Guide:
+ #            "Providing visual contrast (light-on-dark or dark-on-light) on the top and bottom steps that is
+ #            approximately 2 inches wide ... located either on nosings or at the leading edges of treads is
+ #            helpful for people with low vision"; here on every step). Three grooves 1/8 in wide along it for the
+ #            sole to grip, lengths from 12 ft stock with a hair line where two meet, bright where soles rub and
+ #            brown in the grooves, along its edges and where nobody steps
+ #   riser    honed black slate in stones that carry on the joints of the tread above, where the walk had a band
+ #            darker than any stone. Grit lies along its foot and toes have left dull marks low on it
+ #   light    the walk's line of light, as an LED channel in the corner under the tread's edge, against the riser:
+ #            black aluminium 5/8 in wide and 3/8 in high (aspectLED, GloTread guide: the channel "adds approximately
+ #            ⅜ inch" under the edge and sits "flush against the stair tread edge") with a frosted lens 3/8 in wide
+ #            that looks down (KLUS STEKO at Super Bright LEDs: "Lens Type | Frosted", "Compatible Strip Width | 7 mm
+ #            (0.28 in.)"). The lamp is not seen from above: its light lies on the riser and on the back of the
+ #            tread below, where the shade lets it show
+ #   wear     dust in the corner where a riser stands on a tread, the rounded edge a little paler with a nick here
+ #            and there
+ # They are found by their shape: four flat rings of the brass finish 2.9 cm wide, 6.4 to 7.6 m from the middle of
+ # the Commons, with a band of the walk's dark finish and a band of light under each. WITHOUT=steps leaves the steps
+ # of the walk, to compare. STEP_LIGHT is how bright the lens is (4.5: three times the other light lines of the courtyard).
+ if 'steps' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi;NOSE,RADIUS,THICK,SET,BAR,GROOVE,CW,CH,LENS,JOINT,STOCK=1.*in_,.375*in_,1.25*in_,.75*in_,2.*in_,.125*in_,.625*in_,.375*in_,.375*in_,.125*in_,144*in_
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def part(prefix,zlo,zhi,rlo=6.4,rhi=7.6,at=None,off=0.):
+  # The faces of one finish that lie wholly in the ring of the steps, and with `at` only those that stand at one of those distances from the middle.
+  out=[]
+  for o in b.data.objects:
+   if o.type!='MESH' or not any(sl.material and sl.material.name.startswith(prefix) for sl in o.material_slots):continue
+   co=world(o);r=np.hypot(co[:,0],co[:,1]);ok=(r>rlo)&(r<rhi)&(co[:,2]>zlo)&(co[:,2]<zhi)
+   if at is not None:ok&=np.abs(r[:,None]-(np.asarray(at)[None]+off)).min(1)<.003
+   if ok.sum()<64:continue
+   faces=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)]
+   if faces:out.append((o,faces,co,r))
+  return out
+ gold=part('Finish caa56a',-.5,.02);found={}
+ for o,faces,co,r in gold:
+  for i in faces:
+   for v in o.data.polygons[i].vertices:
+    z_=round(float(co[v,2]),4);lo,hi=found.get(z_,(99.,0.));found[z_]=(min(lo,float(r[v])),max(hi,float(r[v])))
+ steps=sorted((lo,z_-.004) for z_,(lo,hi) in found.items() if abs(hi-lo-.029)<.004);E=[r for r,_ in steps];Y=[y for _,y in steps]
+ dark=part('Finish 222626',-.65,.02,at=E) if steps else [];lamp=part('LED',-.55,0.,at=E,off=-.004) if steps else [];slate=part('Lounge floor',-.5,.02,6.45,7.9);floor=None
+ for o in b.data.objects:
+  if o.type=='MESH' and any(sl.material and sl.material.name.startswith('Lounge floor') for sl in o.material_slots):
+   co=world(o);low=(np.hypot(co[:,0],co[:,1])<6.45)&(co[:,2]<-.3)
+   if low.any():floor=float(co[low,2].max())
+ if len(steps)!=4 or not dark or not lamp or not slate or floor is None:print('STEPS none found: the steps of the lounge in commons.js have changed (%d brass rings, %d risers, %d lights), so they stay as the walk draws them'%(len(steps),len(dark),len(lamp)),flush=True);return
+ glow=(1.,.74,.42,1.)
+ for sl in lamp[0][0].material_slots:
+  bs=next((n for n in sl.material.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if sl.material and sl.material.use_nodes else None
+  if bs and not bs.inputs['Emission Color'].is_linked:glow=tuple(bs.inputs['Emission Color'].default_value)
+ gone=0
+ for o,faces,_,_ in gold+dark+lamp:
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(faces)
+ # The section of a step, band by band round the lounge: (metres in front of the riser, height), from the tread over the edge and down.
+ N=720;a=np.arange(N)*TAU/N;ca,sa=np.cos(a),np.sin(a);i=np.arange(N);j=(i+1)%N;bins={}
+ def strip(kind,ri,A,B,nA=None,nB=None):
+  d=np.array(B,float)-np.array(A,float);n=np.array((-d[1],d[0]))/np.hypot(*d);nA=n if nA is None else nA;nB=n if nB is None else nB
+  ring=lambda p:np.stack([(ri-p[0])*ca,(ri-p[0])*sa,np.full(N,p[1])],1);face=lambda q:np.stack([-q[0]*ca,-q[0]*sa,np.full(N,q[1])],1)
+  B_=bins.setdefault(kind,dict(V=[],Q=[],F=[],n=0));k=B_['n'];B_['V']+=[ring(A),ring(B)];B_['Q']+=[face(nA),face(nB)];B_['F'].append(np.stack([k+i,k+j,k+N+j,k+N+i],1));B_['n']+=2*N
+ turn=np.linspace(0.,math.pi/2,6)
+ for k,(ri,y) in enumerate(steps):
+  ylow=(floor if k==0 else Y[k-1])+.0004;top=y+.0004;under=y-THICK;half=y-THICK/2;e=(CW-LENS)/2
+  strip('stone',ri,(-.06,top),(NOSE-RADIUS,top))
+  for q in range(5):strip('stone',ri,(NOSE-RADIUS+RADIUS*math.sin(turn[q]),top-RADIUS+RADIUS*math.cos(turn[q])),(NOSE-RADIUS+RADIUS*math.sin(turn[q+1]),top-RADIUS+RADIUS*math.cos(turn[q+1])),np.array((math.sin(turn[q]),math.cos(turn[q]))),np.array((math.sin(turn[q+1]),math.cos(turn[q+1]))))
+  strip('stone',ri,(NOSE,top-RADIUS),(NOSE,half));strip('stone',ri,(NOSE,half),(CW,under))
+  strip('metal',ri,(CW,under),(CW,under-CH));strip('metal',ri,(CW,under-CH),(CW-e,under-CH));strip('lens',ri,(CW-e,under-CH),(e,under-CH));strip('metal',ri,(e,under-CH),(0.,under-CH))
+  strip('riser',ri,(0.,under-CH),(0.,ylow))
+  if k:strip('stone',ri,(0.,ylow),(.004,ylow))
+ # ---- Skins. Each finds its step by its height, and its place on the step by its distance from the middle.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q);least=lambda p,q:g.math('MINIMUM',p,q)
+ less=lambda mark,share:minus(1.,times(mark,share));blend=lambda f,p,q:plus(p,times(f,minus(q,p)))
+ def polar():
+  xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);x,y_,z=xyz.outputs[0],xyz.outputs[1],xyz.outputs[2];up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  return g.math('SQRT',plus(times(x,x),times(y_,y_))),plus(g.math('ARCTAN2',y_,x),math.pi),z,up.outputs[2]
+ def line(count,shift=0.):
+  # Which piece along the ring this is, of `count` all the way round, and metres along the ring to the nearest line between two.
+  t=times(g.math('FRACT',g.math('DIVIDE',plus(th,shift),TAU)),count);f=g.math('FRACT',t);return t,times(times(least(f,minus(1.,f)),TAU/count),rad)
+ def luck(p,q,r_=0.):
+  v=g.node('CombineXYZ');g.put(v,0,p);g.put(v,1,q);g.put(v,2,r_);w=g.node('TexWhiteNoise',noise_dimensions='3D');g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs['Value']
+ def within(v,lo,hi,soft=.0007):return times(g.span(v,lo-soft,lo+soft,0.,1.,True),g.span(v,hi-soft,hi+soft,1.,0.,True))
+ COUNT=36;LENGTHS=math.ceil(TAU*E[-1]/STOCK);MID=[(Y[k-1]+Y[k])/2 for k in range(1,4)];LOWS=[floor]+Y[:-1]
+ TINT,RISER,DUST,BRIGHT,BROWN=(.150,.147,.139),(.085,.087,.092),(.33,.30,.25,1),(.72,.50,.19,1),(.22,.13,.055,1)
+ step_=b.data.materials.new('Lounge step');g=Nodes(step_);rad,th,z,nz=polar();flat=g.span(nz,.90,.98,0.,1.,True)
+ ri,rnext,k_=E[0],E[1],0.
+ for k in range(1,4):
+  on=g.math('GREATER_THAN',z,MID[k-1]);ri=plus(ri,times(on,E[k]-E[k-1]));rnext=plus(rnext,times(on,(E[k+1] if k<3 else 99.)-E[k]));k_=plus(k_,on)
+ rho=minus(ri,rad);far=g.node('CameraData').outputs['View Distance'];close=g.span(far,3.,6.,1.,0.,True)
+ ts,near=line(COUNT,times(k_,TAU/COUNT/2));joint=g.span(near,JOINT/2-.0005,JOINT/2+.0005,1.,0.,True);own=luck(g.math('FLOOR',ts),k_,3.)
+ # The brass bar with its three grooves. From further off the grooves are finer than a dot of the picture: there the bar is only a little darker.
+ B0,B1=NOSE-SET-BAR,NOSE-SET;bar=times(within(rho,B0,B1),flat);off_=g.math('ABSOLUTE',minus(rho,(B0+B1)/2));dg=least(off_,g.math('ABSOLUTE',minus(off_,.5*in_)))
+ groove=times(times(g.span(dg,GROOVE/2-.0004,GROOVE/2+.0004,1.,0.,True),bar),close)
+ tl,nearl=line(LENGTHS,plus(times(k_,.21),.4));edge=least(g.math('ABSOLUTE',minus(rho,B0)),g.math('ABSOLUTE',minus(rho,B1)));path=g.span(g.noise(.45,3.,.6,(11,3,5)),.42,.62,0.,1.,True)
+ brown=most(g.span(edge,.001,.010,.85,0.,True),g.span(g.noise(1.7,4.,.6,(13,1,8)),.40,.72,0.,.75,True));brown=most(least(plus(times(brown,less(path,.6)),times(luck(g.math('FLOOR',tl),k_,7.),.16)),1.),times(groove,.9))
+ hair=times(most(g.span(nearl,.0004,.0012,1.,0.,True),g.span(edge,0.,.0016,1.,0.,True)),bar)
+ brass=g.mix(times(hair,.8),g.mix(brown,BRIGHT,BROWN),(.02,.015,.01,1));brass=g.vec('SCALE',g.mix(times(groove,.55),brass,(.035,.028,.02,1)),scale=blend(close,.88,1.))
+ # The slate: each stone a tone apart, dust in the corner under the next riser, the rounded edge paler and nicked.
+ mid=g.noise(1.7,4.,.55,(3,9,1));fine=g.noise(19.,3.,.6);tone=times(times(g.span(own,0.,1.,.93,1.07),g.span(mid,.3,.7,.90,1.08)),g.span(fine,.3,.7,.965,1.03))
+ corner=times(times(g.span(plus(minus(rnext,rad),times(minus(g.noise(9.,3.,.6,(5,5,2)),.5),.02)),0.,.04,1.,0.,True),g.span(g.noise(2.7,3.,.6,(9,2,6)),.3,.66,.25,1.,True)),flat)
+ round_=g.span(rho,NOSE-RADIUS-.003,NOSE-RADIUS+.004,0.,1.,True)
+ chip=times(times(g.span(g.noise(170.,2.,.5,(4,4,6)),.69,.73,0.,1.,True),g.span(g.noise(12.,3.,.6,(1,6,2)),.52,.62,0.,1.,True)),times(round_,g.span(nz,.15,.5,0.,1.,True)))
+ stone=g.mix(times(round_,.22),g.vec('SCALE',TINT,scale=tone),(.20,.20,.19,1));stone=g.mix(chip,stone,(.34,.34,.33,1));stone=g.mix(times(corner,.55),stone,DUST);seam=times(joint,minus(1.,bar));stone=g.mix(seam,stone,(.02,.02,.021,1))
+ g.set(Base_Color=g.mix(bar,stone,brass),Roughness=blend(bar,plus(plus(g.span(mid,.3,.7,.30,.41),times(seam,.4)),plus(times(corner,.4),times(chip,.5))),plus(plus(.22,times(brown,.24)),times(groove,.3))),
+  Metallic=times(times(bar,g.span(brown,0.,1.,1.,.8)),less(groove,.8)),Normal=g.bump(minus(minus(minus(times(g.noise(2.1,2.,.5,(5,1,7)),.05),seam),times(groove,.6)),plus(times(hair,.25),times(chip,.5))),.35,.0022))
+ # The riser: which one by the tread it stands on, and how high above that tread.
+ riser=b.data.materials.new('Lounge riser');g=Nodes(riser);rad,th,z,nz=polar();k_,ylow=0.,LOWS[0]
+ for k in range(1,4):
+  on=g.math('GREATER_THAN',z,LOWS[k]+.001);k_=plus(k_,on);ylow=plus(ylow,times(on,LOWS[k]-LOWS[k-1]))
+ h=minus(z,ylow);ts,near=line(COUNT,times(k_,TAU/COUNT/2));joint=g.span(near,JOINT/2-.0005,JOINT/2+.0005,1.,0.,True);own=luck(g.math('FLOOR',ts),k_,5.)
+ mid=g.noise(1.9,4.,.55,(7,2,4));fine=g.noise(23.,3.,.6,(1,8,3));tone=times(times(g.span(own,0.,1.,.88,1.12),g.span(mid,.3,.7,.88,1.10)),g.span(fine,.3,.7,.95,1.05))
+ foot=times(g.span(plus(h,times(minus(g.noise(8.,3.,.6,(5,5,2)),.5),.012)),0.,.022,1.,0.,True),g.span(g.noise(2.7,3.,.6,(9,2,6)),.3,.66,.3,1.,True))
+ v=g.node('CombineXYZ');g.put(v,0,times(times(th,rad),30.));g.put(v,1,times(h,90.));g.put(v,2,k_);w=g.node('TexNoise');g.put(w,'Scale',1.);g.put(w,'Detail',2.);g.put(w,'Roughness',.5);g.L.new(v.outputs[0],w.inputs['Vector'])
+ path=g.span(g.noise(.45,3.,.6,(11,3,5)),.42,.62,.35,1.,True);scuff=times(times(g.span(w.outputs[0],.60,.70,0.,1.,True),g.span(h,.01,.10,1.,0.,True)),path)
+ col=g.mix(times(scuff,.35),g.vec('SCALE',RISER,scale=tone),(.16,.155,.15,1));col=g.mix(times(foot,.6),col,DUST);col=g.mix(joint,col,(.012,.012,.013,1))
+ g.set(Base_Color=col,Roughness=plus(plus(g.span(mid,.3,.7,.36,.46),times(scuff,.25)),plus(times(foot,.35),times(joint,.3))),Metallic=0.,Normal=g.bump(minus(times(fine,.04),joint),.35,.002))
+ metal=b.data.materials.new('Lounge step light channel');g=Nodes(metal);g.set(Base_Color=(.012,.012,.014,1.),Roughness=.42,Metallic=0.)
+ lens=b.data.materials.new('Lounge step light');g=Nodes(lens);g.set(Base_Color=(.8,.8,.8,1.),Roughness=.5,Metallic=0.);g.bs.inputs['Emission Color'].default_value=glow;g.bs.inputs['Emission Strength'].default_value=env('STEP_LIGHT',4.5);lens.cycles.emission_sampling='FRONT'
+ # The treads the walk laid keep their place and take the skin of the steps, so stone and joints run on from tread to edge.
+ for o,faces,_,_ in slate:
+  o.data.materials.append(step_);slot=len(o.data.materials)-1
+  for f in faces:o.data.polygons[f].material_index=slot
+ skins=dict(stone=step_,riser=riser,metal=metal,lens=lens);made=0
+ for kind,B_ in bins.items():
+  F=np.concatenate(B_['F']);me=b.data.meshes.new('Lounge step '+kind);me.from_pydata(np.concatenate(B_['V']).tolist(),[],F.tolist());me.polygons.foreach_set('use_smooth',np.ones(len(F),bool))
+  me.update();me.normals_split_custom_set_from_vertices(np.concatenate(B_['Q']).tolist());stand(me,skins[kind],None,'Lounge step '+kind);made+=len(F)
+ print('STEPS %d round the lounge, at %s m: slate %.1f mm thick, %.1f mm out over the riser, the edge rounded to %.1f mm, %d stones to a step with joints of %.1f mm; a brass bar %.1f mm wide, %.1f mm behind the edge, with three grooves of %.1f mm, in %d lengths; risers of black slate; a light channel %.1f x %.1f mm under each edge with a lens of %.1f mm, %.1f bright; %d faces for %d taken out'%(len(steps),', '.join('%.3f'%r for r in E),THICK*1000,NOSE*1000,RADIUS*1000,COUNT,JOINT*1000,BAR*1000,SET*1000,GROOVE*1000,LENGTHS,CW*1000,CH*1000,LENS*1000,env('STEP_LIGHT',4.5),made,gone),flush=True)
+
 HOOPS=(9.55,11.,12.5,14.,15.5,16.896-.125*25.4e-3)   # where the ring strips of the terrazzo field lie, metres from the middle of the Commons: five as commons.js has them, the sixth where the navy border begins
 def field_joints(take=False):
  # The joints of the terrazzo under the dome as the walk draws them (commons.js): 56 dark bars out from the middle,
@@ -3432,7 +3571,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_foot,real_strips,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
