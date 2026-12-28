@@ -1891,6 +1891,152 @@ def real_deck():
   me.update();me.normals_split_custom_set_from_vertices(np.concatenate(N).tolist());stand(me,skins[name],None,'Bridge sidewalk '+name);faces+=len(F)
  print('SIDEWALK',len(ribbons),'ribbons,',count['slabs'],'slabs,',count['grooves'],'grooves,',count['boards'],'joints with a board (%d kerb joints known),'%len(RAIL_JOINTS),faces,'faces',flush=True)
 
+MEETS=[]   # where a sidewalk has been cast against the ring walk: (middle x, middle y, first angle, last angle), for real_ring
+def real_meet():
+ # Where a sidewalk of the boulevard meets the walk round the roundabout. In the walk each sidewalk of the boulevard is
+ # a straight ribbon that ends square at one line (approach.js, B0), and the ring walk is a circle that passes that
+ # line at a slant. So the sidewalk ended like a sheet of plywood laid on the lawn: its square end stood 12 cm out of
+ # the grass a step short of the walk it leads to, with a wedge of lawn up to 1.9 m deep between the two, and its
+ # other corner lay under the ring walk, 11 mm lower. At `roundabout` that end lies 4 m from the visitor, on the way
+ # they came. Here the two walks are joined the way a crew joins them:
+ #   slab     the sidewalk is cut back to its last joint clear of the ring, and from there one closing slab is cast
+ #            across its whole width up to the ring walk, its end following the curve. It is struck off between the
+ #            two walks it joins, so it is flush with both: it rises the 8 to 11 mm between them over its length
+ #   joint    where the sidewalk joins the ring walk, a 1/2 in expansion joint with a filler board 6 mm down, the
+ #            same board the kerbs have. Toward the lawn the board ends between the two slabs
+ #   joints   the two joints along the sidewalk run on to the curve. The joint across it is cut from the lawn side
+ #            to the nearer of those and stops there, not out to a point at the curve, and the corner at the lawn
+ #            is not cut off: no piece ends in a splinter
+ #   finish   broomed across the walk like the ring walk beside it, smooth where the edger and the jointer ran,
+ #            grit in patches against the expansion joint, soil and thatch where the lawn meets the slab
+ #   edge     on the lawn side the slab has a face down into the ground, as real_walks gives every sidewalk, and the
+ #            ring walk holds no soil along the stretch where concrete lies against it now and not lawn
+ # It is found by its shape: a straight ribbon of Walk paving running north and south, 2 to 5 m wide, with one corner
+ # of an end outside the ring walk and less than 3 m from it. It runs after real_walks and real_roadside (it reads
+ # the heights and the edge they left) and before real_ring and real_grass. WITHOUT=meet leaves the end as it was.
+ del MEETS[:]
+ if 'meet' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;GAP,SINK,PITCH,LINE,CLEAR,ROWS=.5*in_,.006,1.5,6./512.,.9,14
+ walk=next((o for o in b.data.objects if o.type=='MESH' and not o.name.startswith('Rim of') and any(sl.material and sl.material.name.startswith('Walk paving') for sl in o.material_slots)),None)
+ if walk is None:print('MEET none built: no Walk paving',flush=True);return
+ paving=next(sl.material for sl in walk.material_slots if sl.material and sl.material.name.startswith('Walk paving'))
+ filler=b.data.materials.get('Kerb joint filler')
+ if filler is None:
+  filler=b.data.materials.new('Kerb joint filler');g=Nodes(filler);g.set(Base_Color=(.045,.04,.035,1.),Roughness=.9)
+ me=walk.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(walk.matrix_world);co=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ parts=[(lo,hi,np.unique([v for f in np.unique(faces) for v in me.polygons[int(f)].vertices])) for lo,hi,faces in parts_of(walk)];rings=[]
+ for lo,hi,vs in parts:
+  if len(vs)<60:continue
+  c=(lo[:2]+hi[:2])/2;r=np.hypot(co[vs,0]-c[0],co[vs,1]-c[1]);ri,ro=float(r.min()),float(r.max())
+  if ri>5. and 1.<ro-ri<5. and float(np.minimum(r-ri,ro-r).max())<.02:rings.append((c,ro,float(hi[2]),co[vs[r>ro-.02]][:,:2]))
+ dep=b.context.evaluated_depsgraph_get();lawns=('Spring turf','Mown lawn','Finish 66733f');made=[];moved=[]
+ def ground(x,y,top):
+  hit,loc,_,ix,ob,_=s.ray_cast(dep,Vector((x,y,top+.5)),Vector((0,0,-1)),distance=1.5)
+  if not hit or ob.type!='MESH' or not ob.data.materials:return None
+  m=ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0]
+  return float(loc.z) if m and m.name.startswith(lawns) else None
+ bins={'slab':[[],[]],'face':[[],[]],'board':[[],[]]}
+ def add(skin,P,F):
+  V,Q=bins[skin];k=sum(len(v) for v in V);V.append(np.asarray(P,float).reshape(-1,3));Q.extend(tuple(i+k for i in f) for f in F)
+ for c,ro,hr,rim in rings:
+  for lo,hi,vs in parts:
+   x0,x1,hs=float(lo[0]),float(hi[0]),float(hi[2])
+   if len(vs)>8 or not 2.<x1-x0<5. or hi[1]-lo[1]<20. or hi[2]-lo[2]>.005:continue
+   ye=float(hi[1] if abs(hi[1]-c[1])<abs(lo[1]-c[1]) else lo[1]);sy=1. if ye>c[1] else -1.;rc=[math.hypot(x-c[0],ye-c[1]) for x in (x0,x1)]
+   if abs(ye-c[1])<ro*.5 or max(rc)<=ro+.02 or min(rc)>ro+3. or max(abs(x0-c[0]),abs(x1-c[0]))>=ro-.5:continue
+   # The edge of the ring walk on this side, as it is drawn: straight from corner to corner of the ribbon.
+   near=rim[(rim[:,1]-c[1])*sy>0];near=near[np.argsort(near[:,0])];edge=lambda x:np.interp(x,near[:,0],near[:,1])
+   xs=np.unique(np.concatenate([np.linspace(x0,x1,72),near[(near[:,0]>x0)&(near[:,0]<x1),0]]));ey=edge(xs);lean=np.gradient(ey,xs);py=ey+sy*GAP*np.sqrt(1.+lean*lean)
+   # The slab is cut back to the first joint of the square grid that lies CLEAR of the ring walk all the way across.
+   far=-(c[1]+sy*(float((sy*(py-c[1])).max())+CLEAR));k=math.ceil((far-LINE)/PITCH) if sy<0 else math.floor((far-LINE)/PITCH);cut=-(LINE+PITCH*k)   # far: the campus z that lies CLEAR beyond the joint
+   if sy*(cut-ye)<-1e-6 and abs(cut-ye)>PITCH*4:continue
+   # Which side is lawn: the slab gets a face into the ground there. The other side has the kerb.
+   mid=(cut+float(py.mean()))/2;sides=[(x,d,ground(x+d*.06,mid,hs)) for x,d in ((x0,-1.),(x1,1.))]
+   # The slab: rows from the cut joint to the expansion joint, each column struck off from one walk to the other.
+   t=np.linspace(0.,1.,ROWS+1);rise=t*t*(3.-2.*t);J=len(xs)
+   P=np.stack([np.stack([np.full(ROWS+1,x),cut+(yp-cut)*t,hs+(hr-hs)*rise],1) for x,yp in zip(xs,py)])   # column, row, xyz
+   flip=sy>0;quad=lambda a,b_,c_,d:(a,d,c_,b_) if flip else (a,b_,c_,d)
+   add('slab',P,[quad(j*(ROWS+1)+i,(j+1)*(ROWS+1)+i,(j+1)*(ROWS+1)+i+1,j*(ROWS+1)+i+1) for j in range(J-1) for i in range(ROWS)])
+   # Its face at the expansion joint, 3 cm down, and the board between the two walks, 6 mm down.
+   W=np.stack([np.column_stack([xs,py,np.full(J,hr)]),np.column_stack([xs,py,np.full(J,hr-.03)])],1)
+   add('face',W,[quad(j*2,j*2+2,j*2+3,j*2+1) for j in range(J-1)])
+   Bd=np.stack([np.column_stack([xs,ey-sy*.004,np.full(J,hr-SINK)]),np.column_stack([xs,py+sy*.004,np.full(J,hr-SINK)])],1)
+   add('board',Bd,[quad(j*2,j*2+1,j*2+3,j*2+2) for j in range(J-1)])
+   for x,d,g0 in sides:
+    if g0 is None:continue
+    j=0 if d<0 else J-1;col=P[j];low=col.copy();low[:,2]=g0-.03
+    add('face',np.stack([col,low],1),[(i*2,i*2+1,i*2+3,i*2+2) if d*sy<0 else (i*2,i*2+2,i*2+3,i*2+1) for i in range(ROWS)])
+    add('board',[(x,ey[j],hr-SINK),(x,py[j],hr-SINK),(x,py[j],g0-.03),(x,ey[j],g0-.03)],[(0,1,2,3)])
+   # The old end goes back to the cut joint, and so do the faces real_walks hung on it.
+   for i in vs:
+    if abs(co[i,1]-ye)<.005:moved.append((int(i),cut))
+   for o in list(b.data.objects):
+    if not o.name.startswith('Rim of Walk paving'):continue
+    Mo=o.matrix_world.copy();Moi=Mo.inverted()
+    for v in o.data.vertices:
+     q=Mo@v.co
+     if x0-.25<q.x<x1+.25 and abs(q.y-ye)<.005:q.y=cut;v.co=Moi@q
+    o.data.update()
+   # The joints of this slab: the grid of the sidewalk, without the cuts that would leave a splinter.
+   skin=paving.copy();skin.name=paving.name+' closing';nt=skin.node_tree;qa=sy*(cut-c[1])-PITCH;stop_=None
+   cross=xs[np.where(np.diff(np.sign(sy*(py-c[1])-qa))!=0)[0]]
+   lawn=next((d for x,d,g0 in sides if g0 is not None),-1. if rc[0]>rc[1] else 1.)
+   if len(cross):stop_=LINE+PITCH*(math.floor((float(cross[0])-LINE)/PITCH) if lawn<0 else math.ceil((float(cross[0])-LINE)/PITCH))
+   def calc(op,one,two):
+    nd=nt.nodes.new('ShaderNodeMath');nd.operation=op
+    for i,v in enumerate((one,two)):
+     if isinstance(v,b.types.NodeSocket):nt.links.new(v,nd.inputs[i])
+     else:nd.inputs[i].default_value=v
+    return nd.outputs[0]
+   for node in [nd for nd in nt.nodes if nd.bl_idname=='ShaderNodeSeparateXYZ' and nd.inputs[0].is_linked and nd.inputs[0].links[0].from_node.bl_idname=='ShaderNodeNewGeometry']:
+    # The grid is worked out from where a point lies. Past the last joint that is kept, a point is taken to lie in the
+    # middle of its slab, so no joint is drawn there: beyond the joint across on the lawn side, beyond the cut on the other.
+    links=[l.to_socket for l in node.outputs['Y'].links]
+    if not links:continue
+    lim=float(c[1]+sy*(qa-PITCH/2))
+    if stop_ is not None:lim=calc('ADD',calc('MULTIPLY',calc('GREATER_THAN' if lawn<0 else 'LESS_THAN',node.outputs['X'],float(stop_)),float(sy*PITCH)),lim)
+    held=calc('MINIMUM' if sy<0 else 'MAXIMUM',node.outputs['Y'],lim)
+    for to in links:nt.links.new(held,to)
+   # The finish. The sidewalks of the walk are cast stone with chips of 6 to 14 mm that show within 7 m (real_paving),
+   # and this slab lies 2 m from the eye. A slab cast in place is broomed across the walk, like the ring walk beside it:
+   # fine lines and bands a finger and a hand wide, smooth where the edger ran along its edges and the jointer along
+   # its joints. Grit lies in patches against the expansion joint, and soil and thatch where the lawn meets the slab.
+   g=Nodes(skin);col=g.colour()
+   for nd in g.N:
+    if nd.bl_idname=='ShaderNodeMapRange' and nd.inputs['Value'].is_linked and nd.inputs['Value'].links[0].from_node.bl_idname=='ShaderNodeCameraData' and abs(nd.inputs['From Min'].default_value-2.)<1e-4 and abs(nd.inputs['From Max'].default_value-7.)<1e-4:nd.inputs['To Min'].default_value=0.
+   if isinstance(col,b.types.NodeSocket):
+    xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);X,Y=xyz.outputs[0],xyz.outputs[1];xl,xk=(x0,x1) if lawn<0 else (x1,x0)
+    dx=g.math('SUBTRACT',X,float(c[0]));dy=g.math('SUBTRACT',Y,float(c[1]));off=g.math('SUBTRACT',g.math('SQRT',g.math('ADD',g.math('MULTIPLY',dx,dx),g.math('MULTIPLY',dy,dy))),ro)
+    to=lambda v,at:g.math('ABSOLUTE',g.math('SUBTRACT',v,float(at)))
+    gx=g.math('DIVIDE',g.math('SUBTRACT',X,LINE),PITCH);along=g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',gx,g.math('ROUND',gx))),PITCH);across=to(Y,c[1]+sy*qa)
+    if stop_ is not None:across=g.math('ADD',across,g.math('GREATER_THAN' if lawn<0 else 'LESS_THAN',X,float(stop_)))
+    tool=g.math('MINIMUM',g.math('MINIMUM',along,across),g.math('MINIMUM',to(Y,cut),g.math('MINIMUM',to(X,xl),g.math('MINIMUM',to(X,xk),g.math('MAXIMUM',off,0.)))))
+    smooth=g.span(tool,.032,.046,1.,0.,True);broomed=g.math('SUBTRACT',1.,smooth)
+    def brush(a,l,detail=2.):
+     v=g.node('CombineXYZ');g.put(v,0,g.math('MULTIPLY',X,a));g.put(v,1,g.math('MULTIPLY',Y,l));w=g.node('TexNoise');g.put(w,'Scale',1.);g.put(w,'Detail',detail);g.put(w,'Roughness',.5);g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs[0]
+    finger,hand=brush(2.,70.),brush(1.2,22.);tone=g.math('SUBTRACT',1.,g.math('MULTIPLY',smooth,.07))
+    for value,share in ((finger,.1),(hand,.07)):tone=g.math('MULTIPLY',tone,g.math('ADD',1.,g.math('MULTIPLY',g.math('MULTIPLY',g.math('SUBTRACT',value,.5),share),broomed)))
+    grit=g.math('MULTIPLY',g.span(off,.01,g.span(g.noise(2.3,3.,.6,(4,9,2)),.3,.7,.025,.075),1.,0.,True),g.span(g.noise(5.1,3.,.6,(13,5,7)),.3,.66,.3,1.,True))
+    soil=g.math('MULTIPLY',g.span(g.math('ADD',to(X,xl),g.math('MULTIPLY',g.math('SUBTRACT',g.noise(8.,3.,.6,(5,5,2)),.5),.08)),0.,.11,1.,0.,True),g.span(g.noise(1.9,3.,.6,(9,2,6)),.3,.7,.5,1.,True))
+    soil=g.math('MULTIPLY',soil,g.span(to(Y,cut),.2,2.2,0.,1.,True))   # the sidewalk it is cast on to has a clean edge: the soil thins out toward it
+    col=g.mix(g.math('MULTIPLY',grit,.3),g.vec('SCALE',col,scale=tone),(.075,.065,.05,1.));col=g.mix(g.math('MULTIPLY',soil,.85),col,(.085,.07,.05,1.))
+    under=g.bs.inputs['Normal'].links[0].from_socket if g.bs.inputs['Normal'].is_linked else None
+    g.set(Base_Color=col,Normal=g.bump(g.math('MULTIPLY',g.math('ADD',brush(4.,330.),g.math('MULTIPLY',finger,.9)),broomed),.8,.002,under=under))
+   made.append((x0,x1,ye,cut,hs,hr,stop_,lawn,next((g0 for _,_,g0 in sides if g0 is not None),None),sum(len(q) for _,q in bins.values())))
+   a=np.arctan2(ey-c[1],xs-c[0])+math.pi;MEETS.append((float(c[0]),float(c[1]),float(a.min()),float(a.max())))
+   # Each end: its slab, the faces at its lawn side and in the joint (the plain concrete of the sidewalk), its board.
+   for name,mat in (('slab',skin),('face',paving),('board',filler)):
+    V,Q=bins[name]
+    if not Q:continue
+    m_=b.data.meshes.new('Walk meets ring '+name);m_.from_pydata(np.concatenate(V).tolist(),[],Q);m_.polygons.foreach_set('use_smooth',np.zeros(len(Q),bool));m_.update();stand(m_,mat,None,'Walk meets ring '+name);bins[name]=[[],[]]
+ Mi=np.linalg.inv(M)
+ for i,cut in moved:
+  q=co[i].copy();q[1]=cut;me.vertices[i].co=(Mi[:3,:3]@q+Mi[:3,3]).tolist()
+ me.update();b.context.view_layer.update()
+ if not made:print('MEET none built: no sidewalk of the boulevard ends a step short of a ring walk (approach.js has changed, or the ring was not found)',flush=True);return
+ for x0,x1,ye,cut,hs,hr,stop_,lawn,g0,faces in made:
+  print('MEET sidewalk x %.2f to %.2f: cut back from z %.2f to the joint at z %.3f, one slab cast from there to the ring walk, rising %.0f mm, the joint across it stops at %s, the lawn is on the %s side%s, %d faces'%(x0,x1,-ye,-cut,(hr-hs)*1000,('x %.3f'%stop_) if stop_ is not None else 'no joint',('west' if lawn<0 else 'east'),(', %.0f cm under the slab'%((hs-g0)*100)) if g0 is not None else '',faces),flush=True)
+
 def real_ring():
  # The walk round the roundabout. Every sidewalk of the grounds takes its joints from one square grid, 1.5 m wide,
  # that follows the halls (the walk does the same: api.slabs). On a straight walk that runs with the grid it reads as
@@ -1941,6 +2087,9 @@ def real_ring():
    seam=g.math('MULTIPLY',g.span(g.math('ADD',near,sway(.03)),.004,.05,1.,0.,True),g.span(g.noise(3.3,3.,.6,(23,3,8)),.3,.66,.3,1.,True))
    rim=g.math('MULTIPLY',g.span(g.math('ADD',edge,sway(.08)),0.,.11,1.,0.,True),g.span(g.noise(1.9,3.,.6,(9,2,6)),.3,.7,.5,1.,True))
    stain=g.span(g.noise(1.1,4.,.65,(11,3,5)),.54,.7,0.,1.,True)
+   for mx,my,a0,a1 in MEETS:
+    # Where a sidewalk is cast against the outer edge (real_meet) there is concrete beside the ring walk, not lawn: no soil.
+    if abs(mx-c[0])<.01 and abs(my-c[1])<.01:rim=g.math('MULTIPLY',rim,g.math('SUBTRACT',1.,g.math('MULTIPLY',g.math('MULTIPLY',g.math('GREATER_THAN',th,a0),g.math('LESS_THAN',th,a1)),g.math('GREATER_THAN',rad,mid))))
    # A hair crack across one slab in eight, somewhere in its middle third, wandering as it goes.
    at=g.math('ADD',g.math('ADD',.34,g.math('MULTIPLY',luck(t,.53,.7548776662),.32)),g.math('MULTIPLY',g.math('SUBTRACT',g.noise(1.6,3.,.6,(4,7,2)),.5),.22))
    off=g.math('MULTIPLY',g.math('MULTIPLY',g.math('ABSOLUTE',g.math('SUBTRACT',f,at)),step),rad);split=g.math('GREATER_THAN',luck(t,.51),.875)
@@ -1972,7 +2121,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_ring,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_meet,real_ring,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
