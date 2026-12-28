@@ -4081,6 +4081,213 @@ def real_stools():
    stand(me,None,Matrix.Translation((x,y,FL[k]))@Matrix.Rotation(turn[grp],4,'Z')@(lean if grp=='seat' else Matrix.Identity(4)),'Coffee bar stool %d %s %s'%(k,grp,skin));made+=len(me.polygons)
  print('STOOLS at the coffee bar: %d, bolted down where the walk has them, the floor %.0f mm up (the walk hangs its disc %.0f mm above it); seat %.0f mm across and %.0f mm above the floor (the walk %.0f and %.0f), band %.0f mm, column %.1f mm, bell %.0f mm across and %.0f mm high, footrest ring %.0f mm across of %.1f mm bar, %.0f mm above the floor; %d faces for %d taken out'%(len(AX),FLOOR*1000,(BASEW-FLOOR)*1000,2*RS*1000,H*1000,502.,(SEATW-FLOOR)*1000,HBAND*1000,2*RC*1000,2*RB*1000,HB*1000,2*(RF+RT)*1000,2*RT*1000,ZF*1000,made,gone),flush=True)
 
+def real_billiards():
+ # The billiards table: the middle of the first look of a visitor at `billiards`, its near corner 2.3 m from the eye
+ # and below it. The walk builds its top from boxes (hangout.js): four rails that run through the corners, six strips
+ # of cloth for cushions that leave no opening, and a brass ring on a dark disc lying on the rail for each pocket, so
+ # no ball could ever drop. Its cushions stand 2,610 x 1,350 mm apart, which is no table size. Here the top is the
+ # top of a 9 ft table as the rule book and a maker have it, on the walk's body, legs and bed height:
+ #   field     World Pool-Billiard Association, Tournament Table & Equipment Specifications: "100 (+ 1/8) x 50 (+ 1/8)
+ #             inches (except cushions)", taken between the noses of the cushions
+ #   outside   Brunswick Billiards, Gold Crown VI sell sheet: "9 ft: 114.6" x 64.8" (291.1 x 164.6 cm)", so the rails
+ #             are 7.3 and 7.4 in wide (WPA: "between 4 [10.16 cm] and 7 ½ inches [19.05 cm] including the rubber
+ #             cushions")
+ #   heights   the nose of a cushion 63.5% of a ball above the bed (WPA: "Rail height (nose-line to table-bed) should
+ #             be 63 ½% (+1 %) or between 62 ½% and 64 ½ % of the diameter of the ball"), the top of the rails 1.8 in
+ #             above it (Brunswick: floor to top of slate "30.5" (77.5 cm)", floor to top of rails "32.3" (82 cm)");
+ #             the bed stays where the walk has it, inside the WPA's "between 29 ¼ inches [74.295 cm] and 31 inches
+ #             [78.74 cm]"
+ #   cushions  "triangular in shape", 2 in from the featherstrip to the nose (WPA: "between 1 7/8 [4.76 cm] and 2
+ #             inches [5.40 cm]"), under the cloth of the bed, six lengths, each cut at a pocket as the WPA has it:
+ #             "142 degrees (+1)" at a corner, "104 degrees (+1)" at a side, leaning back "12 degrees minimum to15
+ #             degrees maximum"
+ #   pockets   the mouth between the points of the cushions: corner "between 4.5 [11.43 cm] and 4.625 inches [11.75
+ #             cm]", side "between 5 [12.7 cm] and 5.125 inches [13.0175 cm]"; the shelf to the cut of the slate:
+ #             corner "between 1 [2.54 cm] and 2 ¼ inches [5.715 cm]", side "between 0 and .375 inches [.9525 cm]".
+ #             The cloth runs to the cut and down into it. Behind it a liner ("The pocket liners and boots should be
+ #             of long wearing plastic, rubber or leather.") set into a casting that joins the rails (Brunswick:
+ #             "new corner and rail castings in a brushed nickel finish"), in the walk's brass
+ #   sights    "18 sights (or 17 and a name plate)", "12 ½ inches [31.75 cm] from sight to sight on a 9-foot
+ #             regulation table", their middles "3 11/16 (+ ) inches [93.6625 mm (+ 3.175 mm)] from the nose of the
+ #             cushion", diamonds "between 1 x 7/16 [25.4 x 11.11 mm] and 1 ¼ x 5/8 inch [31.75 x 15.875 mm]", let
+ #             flush into the rail caps
+ #   rails     the walk's walnut (Brunswick has "High Pressure Laminate over Solid Hardwood"), one board to a rail,
+ #             with a blind of the same wood under it and a brass cap round each corner of the blind
+ #   balls     "2 ¼ (+.005) inches [5.715 cm (+ .127 mm)]" (the walk's are 62 mm), racked tight with the first ball
+ #             on the foot spot, a quarter of the field from the foot cushion, and the chalk let down onto the rail
+ # Not from a document: the size of the cut in the slate and where its middle lies, the liner's thickness, the
+ # length of the castings and their rounded corner, the depth of the rail caps and the blind, the section of the
+ # cushion under its nose, which way the diamonds lie, the brass and its brushed finish, the chalk marks in the cloth
+ # and on the rails and every other mark of wear.
+ # The table is found by its six cushions. WITHOUT=billiards leaves it as the walk has it, to compare.
+ if 'billiards' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def named(prefix):return [o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith(prefix)]
+ cush=None
+ for o in named('Finish 135e4a'):
+  if len(o.data.vertices)!=144:continue
+  co=world(o)
+  if co[:,2].min()>.6 and co[:,2].max()<1.:cush=(o,co);break
+ if not cush:print('BILLIARDS not found: the cushions of the table in hangout.js have changed, so it stays as the walk draws it',flush=True);return
+ lo,hi=cush[1].min(0),cush[1].max(0);cx,cy=float(lo[0]+hi[0])/2,float(lo[1]+hi[1])/2;turned=bool(hi[1]-lo[1]>hi[0]-lo[0]);hx,hy=(.90,1.55) if turned else (1.55,.90)
+ def here(co,z0,z1):return (np.abs(co[:,0]-cx)<hx)&(np.abs(co[:,1]-cy)<hy)&(co[:,2]>=z0)&(co[:,2]<=z1)
+ def faces_in(o,ok):return [p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)]
+ slab=None
+ for o in named('Surface'):
+  if len(o.data.vertices)!=24:continue
+  co=world(o)
+  if here(co,.6,1.).all() and max(co[:,0].max()-co[:,0].min(),co[:,1].max()-co[:,1].min())>2.:slab=(o,co);break
+ if not slab:print('BILLIARDS not found: the bed of the table in hangout.js has changed, so it stays as the walk draws it',flush=True);return
+ BED=float(slab[1][:,2].max());take={cush[0].name:(cush[0],set(faces_in(cush[0],here(cush[1],0.,2.)))),slab[0].name:(slab[0],set(range(len(slab[0].data.polygons))))};count={};walnut=None;ZA=BED;RAILW=BED
+ # The frame and the rails; the brass line round the frame and the rings of the pockets (the brass ring of the cue,
+ # which lies on the bed between them, stays); the dark discs under the rings; the sights.
+ for prefix,z0,z1 in (('Walnut',BED-.0915,BED+.07),('Finish caa56a',BED-.0915,BED-.075),('Finish caa56a',BED+.045,BED+.08),('Finish 131c24',BED+.03,BED+.07),('Finish ede6cf',BED+.04,BED+.07)):
+  count.setdefault(prefix,0)
+  for o in named(prefix):
+   co=world(o);ok=here(co,z0,z1);fs=faces_in(o,ok) if ok.any() else []
+   if not fs:continue
+   take.setdefault(o.name,(o,set()))[1].update(fs);count[prefix]+=len(fs)
+   if prefix=='Walnut':walnut=o.data.materials[0];ZA=min(ZA,float(co[ok][:,2].min()));RAILW=max(RAILW,float(co[ok][:,2].max()))
+ if not walnut or not count['Finish caa56a'] or not count['Finish 131c24']:
+  print('BILLIARDS not found: the rails and the pockets of the table in hangout.js have changed (%s), so it stays as the walk draws it'%count,flush=True);return
+ gone=0
+ for o,fs in take.values():
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in sorted(fs)],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();gone+=len(fs)
+ # ---- Measures, in metres. u runs along the table from its middle, v across it; heights are the walk's own.
+ L,WD,f=50*in_,25*in_,2*in_;OL,OW=114.6*in_/2,64.8*in_/2;BALL=2.25*in_;ZN=BED+.635*BALL;ZT=BED+1.8*in_;ZC=ZT-1.75*in_
+ MC,MS=4.5625*in_,5.0625*in_;a=MC/math.sqrt(2);hs=MS/2;RH=2.25*in_;RO=RH+.006;cc=1.75*in_/math.sqrt(2);dc=.25*in_+RH;LX,LC,ro=3.5*in_,4*in_,2*in_
+ T52,T14,T13=(math.tan(math.radians(v)) for v in (52,14,13));SIGHT=3.6875*in_;STEP=12.5*in_
+ bins={};WV=[];WUV=[];WP=[];rnd=np.random.default_rng(31)
+ def nrm(P):
+  Q=np.roll(P,-1,0);return np.array((((P[:,1]-Q[:,1])*(P[:,2]+Q[:,2])).sum(),((P[:,2]-Q[:,2])*(P[:,0]+Q[:,0])).sum(),((P[:,0]-Q[:,0])*(P[:,1]+Q[:,1])).sum()))
+ def face(skin,P,toward=None,away=None):
+  # One flat piece with corners of its own, turned to look the way asked: along `toward`, or away from the point `away`.
+  P=np.asarray(P,float);d=np.asarray(toward,float) if toward is not None else P.mean(0)-np.asarray(away,float)
+  if nrm(P)@d<0:P=P[::-1]
+  B=bins.setdefault(skin,dict(V=[],F=[],n=0));B['F'].append(tuple(range(B['n'],B['n']+len(P))));B['V'].append(P);B['n']+=len(P)
+ def board(P,UV,piece,toward=None,away=None):
+  P=np.asarray(P,float);UV=np.asarray(UV,float);d=np.asarray(toward,float) if toward is not None else P.mean(0)-np.asarray(away,float)
+  if nrm(P)@d<0:P,UV=P[::-1],UV[::-1]
+  WV.append(P);WUV.append(UV);WP.append(piece)
+ def prism(skin,p0,p1,out,prof,cut0=0.,cut1=0.,draft=0.):
+  # A section (metres behind the nose line, height) drawn along a nose line from p0 to p1; `out` looks from the cloth
+  # into the rail. Each end is cut on a slant: the further behind the nose and the higher, the nearer the pocket.
+  p0,p1,out=np.asarray(p0,float),np.asarray(p1,float),np.asarray(out,float);t=(p1-p0)/np.linalg.norm(p1-p0)
+  def end(p,way,cut):return [np.array((*(p+out*d+t*way*(d*cut+(z-ZN)*draft)),z)) for d,z in prof]
+  A,B_=end(p0,-1.,cut0),end(p1,1.,cut1);mid=(np.mean(A,0)+np.mean(B_,0))/2;n=len(prof)
+  for i in range(n):face(skin,[A[i],A[(i+1)%n],B_[(i+1)%n],B_[i]],away=mid)
+  face(skin,A,away=mid);face(skin,B_,away=mid)
+ def plank(p0,p1,out,prof,low=None):
+  # A length of wood with its grain along it: the faces between the points of its section, one figure for the piece.
+  p0,p1,out=np.asarray(p0,float),np.asarray(p1,float),np.asarray(out,float);n=float(np.linalg.norm(p1-p0));piece=float(rnd.uniform());r1,r2=rnd.uniform(0,7),rnd.uniform(0,3);run=0.
+  mid=np.array((*((p0+p1)/2+out*np.mean([d for d,_ in prof])),np.mean([z for _,z in prof])-(.05 if low is None else low)))
+  for (d0,z0),(d1,z1) in zip(prof[:-1],prof[1:]):
+   w=math.hypot(d1-d0,z1-z0);board([(*(p0+out*d0),z0),(*(p1+out*d0),z0),(*(p1+out*d1),z1),(*(p0+out*d1),z1)],[(r1,r2+run/.8),(r1+n/.8,r2+run/.8),(r1+n/.8,r2+(run+w)/.8),(r1,r2+(run+w)/.8)],piece,away=mid);run+=w
+ # ---- Cushions: six lengths under the cloth, cut at the pockets.
+ nose=[(f,ZT-.0015),(.0030,ZN+.0020),(.0012,ZN+.0013),(.0002,ZN+.0004),(0.,ZN-.0006),(.0006,ZN-.0018),(.0020,ZN-.0032),(.0200,BED+.0090),(.0215,BED+.0030),(.0215,BED-.0005),(f,BED-.0005)]
+ for sv in (1,-1):
+  for su in (1,-1):prism('cloth',(su*hs,sv*WD),(su*(L-a),sv*WD),(0,sv),nose,T14,T52,T13)
+ for su in (1,-1):prism('cloth',(su*L,-(WD-a)),(su*L,WD-a),(su,0),nose,T52,T52,T13)
+ # ---- Rail caps and the blind under them, between the castings.
+ def cap(W):
+  rr=.006;return [(f,ZT)]+[(W-rr+rr*math.sin(q),ZT-rr+rr*math.cos(q)) for q in np.linspace(0.,math.pi/2,6)]+[(W,ZC)]
+ for sv in (1,-1):
+  for su in (1,-1):plank((su*LC,sv*WD),(su*(L-LX),sv*WD),(0,sv),cap(OW-WD))
+  plank((-(OL-ro),sv*WD),(OL-ro,sv*WD),(0,sv),[(OW-WD-.004,ZC),(OW-WD-.004,ZA),(OW-WD-.094,ZA)],low=-.05)
+ for su in (1,-1):
+  plank((su*L,-(WD-LX)),(su*L,WD-LX),(su,0),cap(OL-L))
+  plank((su*L,-(OW-ro)),(su*L,OW-ro),(su,0),[(OL-L-.004,ZC),(OL-L-.004,ZA),(OL-L-.094,ZA)],low=-.05)
+ # ---- Pockets: the casting that joins the rails, the liner in it, the boot under the slate.
+ UP=(0.,0.,1.)
+ def pocket(to,mid,arc,inner,outer):
+  # `to` takes a point of the pocket's own plan to the table; `mid` is the middle of the cut in the slate.
+  top=[(*to(p),ZT) for p in inner+outer];face('brass',top,toward=UP);c3=np.array((*to(mid),ZT))
+  for p,q in zip(outer[:-1],outer[1:]):face('brass',[(*to(p),ZT),(*to(q),ZT),(*to(q),ZC-.004),(*to(p),ZC-.004)],away=c3)
+  ring=lambda r,z:[np.array((*to((mid[0]+r*math.cos(q),mid[1]+r*math.sin(q))),z)) for q in arc]
+  lip0,lip1,deep=ring(RH,ZT-.0008),ring(RO,ZT-.0008),ring(RH,BED-.11)
+  for i in range(len(arc)-1):
+   face('rubber',[lip0[i],lip0[i+1],lip1[i+1],lip1[i]],toward=UP);q=[lip0[i],lip0[i+1],deep[i+1],deep[i]];face('rubber',q,toward=np.array((*to(mid),np.mean([p[2] for p in q])))-np.mean(q,0))
+  full=np.linspace(0.,TAU,33);hi_=[np.array((*to((mid[0]+RH*math.cos(q),mid[1]+RH*math.sin(q))),BED-.027)) for q in full];lo_=[p-np.array((0.,0.,.083)) for p in hi_]
+  for i in range(32):q=[hi_[i],hi_[i+1],lo_[i+1],lo_[i]];face('rubber',q,toward=np.array((*to(mid),q[0][2]-.04))-np.mean(q,0))
+  face('rubber',lo_[:-1],toward=UP)
+  # Under the straight inner edge of the casting, behind the cushion: where the cushion is cut back, the liner shows.
+  for p,q in ((inner[0],inner[1]),(inner[-2],inner[-1])):
+   p,q=np.array(to(p)),np.array(to(q));back=-(p+q)/np.linalg.norm(p+q)*.0003;p,q=p-back,q-back;face('rubber',[(*p,ZT-.0008),(*q,ZT-.0008),(*q,BED-.03),(*p,BED-.03)],toward=(*(-(p+q)),0.))
+ for su in (1,-1):
+  for sv in (1,-1):
+   to=lambda p,su=su,sv=sv:(su*(L-p[0]),sv*(WD-p[1]));W1,W2=OW-WD,OL-L;xi=-cc+math.sqrt(RO**2-(f-cc)**2);t2=math.atan2(-(f-cc),xi+cc);arc=np.linspace(t2,math.pi/2-t2-TAU,49)
+   inner=[(LX,-f)]+[(-cc+RO*math.cos(q),-cc+RO*math.sin(q)) for q in arc]+[(-f,LX)]
+   outer=[(-W2,LX)]+[(-W2+ro+ro*math.cos(q),-W1+ro+ro*math.sin(q)) for q in np.linspace(math.pi,1.5*math.pi,9)]+[(LX,-W1)]
+   pocket(to,(-cc,-cc),arc,inner,outer)
+   # The brass cap round the corner of the blind.
+   k=np.linspace(math.pi,1.5*math.pi,9);r_=ro-.0025;cap_=[to((-W2+ro+r_*math.cos(q),-W1+ro+r_*math.sin(q))) for q in k];c3=np.array((*to((-W2+ro,-W1+ro)),(ZC+ZA)/2))
+   for p,q in zip(cap_[:-1],cap_[1:]):face('brass',[(*p,ZC-.004),(*q,ZC-.004),(*q,ZA-.003),(*p,ZA-.003)],away=c3)
+ for sv in (1,-1):
+  to=lambda p,sv=sv:(p[0],sv*(WD-p[1]));W1=OW-WD;xi=math.sqrt(RO**2-(dc-f)**2);t2=math.atan2(dc-f,xi);arc=np.linspace(t2,-math.pi-t2,49)
+  pocket(to,(0.,-dc),arc,[(LC,-f)]+[(RO*math.cos(q),-dc+RO*math.sin(q)) for q in arc]+[(-LC,-f)],[(-LC,-W1),(LC,-W1)])
+ # ---- The bed: the cloth out to the featherstrip, cut round at the six pockets, and down into each cut.
+ A_,B_=L+f,WD+f;xc=-cc+math.sqrt(RH**2-(f-cc)**2);xs=math.sqrt(RH**2-(dc-f)**2);edge=[]
+ def cut(mid,p,q):
+  # Round the cut in the slate from p to q, on the side that looks at the middle of the table.
+  mid=np.asarray(mid,float);a0=math.atan2(p[1]-mid[1],p[0]-mid[0]);sweep=(math.atan2(q[1]-mid[1],q[0]-mid[0])-a0)%TAU
+  if math.cos(a0+sweep/2-math.atan2(-mid[1],-mid[0]))<0:sweep-=TAU
+  pts=[(mid[0]+RH*math.cos(a0+sweep*k/20),mid[1]+RH*math.sin(a0+sweep*k/20)) for k in range(21)];edge.extend(pts)
+  for p_,q_ in zip(pts[:-1],pts[1:]):
+   w=[(*p_,BED),(*q_,BED),(*q_,BED-.028),(*p_,BED-.028)];face('cloth',w,toward=np.array((*mid,BED-.014))-np.mean(w,0))
+ cut((0,-(WD+dc)),(-xs,-B_),(xs,-B_));cut((L+cc,-(WD+cc)),(L-xc,-B_),(A_,-(WD-xc)));cut((L+cc,WD+cc),(A_,WD-xc),(L-xc,B_))
+ cut((0,WD+dc),(xs,B_),(-xs,B_));cut((-(L+cc),WD+cc),(-(L-xc),B_),(-A_,WD-xc));cut((-(L+cc),-(WD+cc)),(-A_,-(WD-xc)),(-(L-xc),-B_))
+ face('cloth',[(*p,BED) for p in edge],toward=UP)
+ # ---- Sights: eighteen diamonds, flush in the caps.
+ for k in (-3,-2,-1,1,2,3):
+  for sv in (1,-1):
+   u,v=k*STEP,sv*(WD+SIGHT);face('pearl',[(u-.3125*in_,v,ZT+.0002),(u,v-.625*in_,ZT+.0002),(u+.3125*in_,v,ZT+.0002),(u,v+.625*in_,ZT+.0002)],toward=UP)
+ for k in (-1,0,1):
+  for su in (1,-1):
+   u,v=su*(L+SIGHT),k*STEP;face('pearl',[(u-.625*in_,v,ZT+.0002),(u,v-.3125*in_,ZT+.0002),(u+.625*in_,v,ZT+.0002),(u,v+.3125*in_,ZT+.0002)],toward=UP)
+ # ---- Skins.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q)
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ def plain(name,col,rough,metal=0.):m,g_=skin_of(name);g_.set(Base_Color=col,Roughness=rough,Metallic=metal);return m
+ cloth,g=skin_of('Billiards cloth');cloud=g.noise(2.6,3.,.6,(3,1,7));nap=g.noise(900.,2.,.5,(5,2,1));patch=g.span(g.noise(1.3,2.,.5,(8,4,2)),.35,.65,.15,1.,True)
+ chalk=times(g.span(g.noise(75.,2.,.55,(1,6,3)),.69,.80,0.,1.,True),patch);rubbed=times(g.span(g.noise(7.,4.,.65,(2,9,5)),.60,.80,0.,1.,True),patch)
+ col=g.vec('SCALE',(.0045,.110,.0735),scale=times(g.span(cloud,.3,.7,.93,1.07),g.span(nap,.3,.7,.95,1.05)));col=g.mix(times(rubbed,.10),col,(.020,.20,.15,1.));col=g.mix(times(chalk,.30),col,(.17,.36,.52,1.))
+ g.set(Base_Color=col,Roughness=.94,Sheen_Weight=.04,Sheen_Roughness=.5)
+ brass,g=skin_of('Billiards casting brass');cloud=g.noise(5.,2.,.5,(1,2,3));smear=g.noise(34.,3.,.6,(8,2,6));tarn=g.span(cloud,.48,.78,0.,1.,True)
+ col=g.vec('SCALE',(.78,.54,.23),scale=g.span(cloud,.3,.7,.97,1.03));col=g.mix(times(tarn,.05),col,(.36,.21,.08,1.));edge_=g.node('Bevel',samples=4);edge_.inputs[0].default_value=.0015
+ brush=g.noise(1.,2.,.5,(0,0,0),g.vec('MULTIPLY',g.spot,(9.,700.,9.)))
+ g.set(Base_Color=col,Metallic=1.,Roughness=plus(plus(g.span(smear,.3,.7,.31,.37),times(tarn,.03)),g.span(brush,.3,.7,-.03,.03)),Normal=g.bump(brush,.12,.0002,edge_.outputs[0]))
+ # The rails take the walk's walnut, with chalk dust where it settles on what faces up.
+ caps=walnut.copy();caps.name='Billiards rail wood';g=Nodes(caps);col=g.colour()
+ if not isinstance(col,tuple):
+  up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  dust=times(times(g.span(g.noise(46.,3.,.6,(4,4,9)),.62,.80,0.,1.,True),g.span(g.noise(2.2,2.,.5,(1,7,2)),.35,.65,.1,1.,True)),g.span(up.outputs[2],.5,.9,0.,1.,True));g.set(Base_Color=g.mix(times(dust,.26),col,(.20,.38,.52,1.)))
+ skins=dict(cloth=cloth,brass=brass,rubber=plain('Billiards pocket liner',(.014,.014,.015,1.),.58),pearl=plain('Billiards sight',(.80,.79,.74,1.),.16))
+ M=Matrix.Translation((cx,cy,0.))@(Matrix.Rotation(math.pi/2,4,'Z') if turned else Matrix.Identity(4));made=0
+ for skin,B in bins.items():
+  me=b.data.meshes.new('Billiards table '+skin);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();me.materials.append(skins[skin]);stand(me,None,M,'Billiards table '+skin);made+=len(me.polygons)
+ V=np.concatenate(WV);me=mesh_of('Billiards table rails',V,np.arange(len(V)).reshape(-1,4),np.concatenate(WUV));me.uv_layers[0].name='Grain';me.attributes.new('Piece','FLOAT','FACE').data.foreach_set('value',np.asarray(WP,np.float32))
+ me.materials.append(caps);stand(me,None,M,'Billiards table rails');made+=len(me.polygons)
+ # ---- The balls at their true size, racked tight on the foot spot, and the chalk down on the rail.
+ e=np.array((0.,1.) if turned else (1.,0.));side=np.array((-e[1],e[0]));racked='the balls stay as the walk has them'
+ for o in named('Surface'):
+  n=len(o.data.vertices)
+  if n<800 or n%16:continue
+  co=world(o)
+  if not here(co,BED-.002,BED+.09).all():continue
+  q=co.reshape(16,-1,3);mid=(q.max(1)+q.min(1))/2;wide=q.max(1)-q.min(1);r0=float(np.linalg.norm(q-mid[:,None,:],axis=2).mean());r1=BALL/2
+  if not .028<r0<.034 or np.abs(wide-2*r0).max()>.004:continue
+  rel=mid[:,:2]-np.array((cx,cy));al,ac=rel@e,rel@side;cue=int(np.abs(al-np.median(al)).argmax());rack=np.array([i for i in range(16) if i!=cue]);way=1. if np.median(al[rack])>0 else -1.
+  first=rack[np.argmin(al[rack]*way)];row=np.round((al[rack]-al[first])*way/.055);off=np.round((ac[rack]-ac[first])/.0315);new=mid.copy();new[:,2]=BED+r1
+  new[rack,:2]=np.array((cx,cy))+np.outer(way*(L/2+row*2*r1*math.sin(math.pi/3)),e)+np.outer(off*r1,side)
+  out=(new[:,None,:]+(q-mid[:,None,:])*(r1/r0)).reshape(-1,3);Mi=np.array(o.matrix_world.inverted());o.data.vertices.foreach_set('co',(out@Mi[:3,:3].T+Mi[:3,3]).astype(np.float32).ravel());o.data.update()
+  racked='16 balls %.1f mm across (the walk %.1f), the first on the foot spot'%(2*r1*1000,2*r0*1000);break
+ for o in named('Finish 2d6599'):
+  co=world(o)
+  if len(co)==24 and here(co,BED,BED+.12).all():o.matrix_world=Matrix.Translation((0.,0.,ZT-float(co[:,2].min())))@o.matrix_world
+ print('BILLIARDS table: field %.0f x %.0f mm between the noses (the walk %.0f x %.0f), outside %.0f x %.0f mm, bed %.0f mm up, noses %.1f mm and rail tops %.1f mm above it (the walk %.0f); corner mouths %.1f mm, side mouths %.1f mm, cuts in the slate %.0f mm across; 18 sights; %s; %d faces for %d taken out (%s)'%(2*L*1000,2*WD*1000,(max(hi[0]-lo[0],hi[1]-lo[1])-.1)*1000,(min(hi[0]-lo[0],hi[1]-lo[1])-.092)*1000,2*OL*1000,2*OW*1000,BED*1000,(ZN-BED)*1000,(ZT-BED)*1000,(RAILW-BED)*1000,MC*1000,MS*1000,2*RH*1000,racked,made,gone,', '.join('%s %d'%kv for kv in count.items())),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -4094,7 +4301,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_stools,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_stools,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
