@@ -3796,6 +3796,142 @@ def real_toollamp():
  bm=bmesh.new();bm.from_mesh(old.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in gone],context='FACES');bm.to_mesh(old.data);bm.free();b.data.objects.remove(lamp,do_unlink=True)
  print('TOOL LAMP: a hood of %.1f mm sheet %.2f m long, %.1f cm out of the wall (%.1f cm of air closed), lip %.0f mm, flange %.0f mm with %d screws; the channel %.1f x %.1f mm and %.2f m long, %.1f cm out of the wall, its cover at %.3f m, %d brackets; the light at %.1f (%.2f times the box); %d faces'%(T*1000,2*A,D*100,gap*100,LIP*1000,FLANGE*1000,len(screws),CW*1000,CH*1000,L,EC*100,cbot,len(clips),bs.inputs['Emission Strength'].default_value if bs else 0.,share,faces),flush=True)
 
+def real_bench():
+ # The timber seat round the tree in the sunken lounge: the nearest built thing in the first look of a visitor at
+ # `detail`, two metres off and below the eye, and the middle of the first look at `commons`. The walk lays 72 boxes of
+ # walnut 23 cm wide round the tree, which run into each other at their inner ends and stand 4 cm apart at their outer
+ # ends, 2.5 mm above 18 steel slabs 5 cm thick that carry only every fourth of them, with a ring of light hanging in
+ # the air under them that showed through the gaps (commons.js). Here it is a bench as a maker builds one (Factory
+ # Furniture, Tree Radial Bench: "Slats - FSC® certified hardwood" on a "Frame / Base" of steel; Streetlife,
+ # Rough&Ready Circular Benches: "Frame and supports made from galvanised, powder-coated or corten steel"), at the
+ # same place and to the walk's height, depth and thickness:
+ #   slats    two for each of the walk's boards, cut to a taper from 6 in boards so the 1/4 in gap between two is the
+ #            same from end to end: 106 mm wide at the planter and 131 mm at the front, each a hair higher or lower
+ #            than its neighbour and its ends not quite in line. The walk's walnut, its grain along every slat, the
+ #            top edges eased to 1/8 in, end grain darker
+ #   rails    two rings of 2 x 5/16 in flat bar under the slats, 14 cm from their inner ends and where the walk's ring
+ #            of light hangs, which carry every slat
+ #   legs     the walk's 18, each a 1/2 in plate under both rails, welded to a base plate 4 in wide and 5/16 in thick
+ #            that two anchors hold to the floor (Factory Furniture: "2 off Resin fixed anchors per base"): a washer,
+ #            a nut and the end of the stud. The plate is notched where the light passes
+ #   light    the walk's ring of light as an LED channel under the outer rail, 5/8 x 3/8 in of black aluminium with a
+ #            frosted lens 3/8 in wide that looks down (the channel of the lounge's steps): from above the lamp is not
+ #            seen, its light lies on the floor under the front of the seat
+ # Wear: the oil rubbed thin and the wood paler and smoother where people sit and along the front edge, grime beside
+ # every gap, dust from the bed on the inner ends; on the steel dust on what faces up, pale scuffs low on the legs
+ # and chips to the metal on the edges of the base plates. None of the makers' sheets gives the section of a slat,
+ # the gap, a steel section or how the slats are held, so those are this lane's.
+ # The slats, the legs and the light are found by their finish and their place. WITHOUT=bench leaves them as the walk
+ # has them, to compare. BENCH_LIGHT is how bright the lens is (4.5, as under the steps).
+ if 'bench' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi;Z=np.array((0.,0.,1.))
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def part(prefix,test,count):
+  # The faces of one finish whose corners all lie in a place, if as many corners lie there as the walk puts there.
+  for o in b.data.objects:
+   if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith(prefix):continue
+   co=world(o);ok=test(np.hypot(co[:,0],co[:,1]),co[:,2])
+   if ok.sum()==count:return o,[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)],co[ok]
+  return None
+ wood=part('Walnut',lambda r,z:(r<3.3)&(z>-.2)&(z<0.),72*24);legs=part('Finish 262f33',lambda r,z:(r>2.55)&(r<3.2)&(z>-.62)&(z<-.09),18*24);belt=part('LED',lambda r,z:(np.abs(r-3.02)<.006)&(z>-.14)&(z<-.11),258)
+ size=None
+ if wood:q=wood[2][:24];C=(q.min(0)+q.max(0))/2;_,_,vt=np.linalg.svd(q-C,full_matrices=False);size=sorted(float(2*np.abs((q-C)@v).max()) for v in vt)
+ if not wood or not legs or not belt or abs(size[0]-.045)>.004 or abs(size[1]-.232)>.01 or abs(size[2]-.56)>.02:
+  print('BENCH not found: the seat round the tree of the lounge in commons.js has changed (boards %s, legs %s, light %s), so it stays as the walk draws it'%(bool(wood),bool(legs),bool(belt)),flush=True);return
+ cw=wood[2];TOP=float(cw[:,2].max());UNDER=float(cw[:,2].min());rr=np.hypot(cw[:,0],cw[:,1]);R0=math.sqrt(rr.min()**2-(size[1]/2)**2);R1=math.sqrt(rr.max()**2-(size[1]/2)**2)
+ cl=legs[2].reshape(-1,24,3);LEGS=[math.atan2(m[1],m[0]) for m in cl.mean(1)];FLOOR=float(cl[...,2].min());L1=float(np.hypot(cl[...,0],cl[...,1]).max());L1=math.sqrt(L1**2-.025**2)
+ RL=float(np.hypot(belt[2][:,0],belt[2][:,1]).mean());RI=R0+.14
+ N=2*len(cw)//24;dth=TAU/N;GAP=.25*in_;RW,RT,PL,BW,BT=2*in_,.3125*in_,.5*in_,4*in_,.3125*in_;CW,CH,LENS=.625*in_,.375*in_,.375*in_
+ RAILTOP=UNDER-.0007;RAILBOT=RAILTOP-RT;LS0=RI-RW/2-.01;LS1=L1;rnd=np.random.default_rng(11)
+ # ---- The slats: corners face by face, where each lies in the scan of the wood, and a number of its own for each slat.
+ BV,BUV,BP=[],[],[];quads=((4,5,6,7),(0,3,2,1),(1,2,6,5),(0,4,7,3),(0,1,5,4),(3,7,6,2))
+ for k in range(N):
+  a=(k+.5)*dth;e=np.array((math.cos(a),math.sin(a)));f=np.array((-e[1],e[0]));g0,g1=GAP/2+rnd.uniform(-.0006,.0006,2);s0=R0+rnd.uniform(-.001,.001);s1=R1+rnd.uniform(-.0015,.0015);dz=rnd.uniform(-.0005,.0005)
+  def side(sign,half,s_):
+   # Where the side of the slat that looks along the ring (sign 1) or against it crosses the cut s_ metres out.
+   t=a+sign*dth/2;u=np.array((math.cos(t),math.sin(t)));v=np.array((-u[1],u[0]));return (s_+sign*half*(v@e))/(u@e)*u-sign*half*v
+  P2=[side(-1,g0,s0),side(1,g1,s0),side(1,g1,s1),side(-1,g0,s1)];P=np.array([(p[0],p[1],z_) for z_ in (UNDER+dz,TOP+dz) for p in P2]);mid=P.mean(0);o1,o2,tag=rnd.uniform(0,7.31),rnd.uniform(0,3.77),rnd.uniform()
+  for fi,fq in enumerate(quads):
+   q=P[list(fq)]
+   if np.cross(q[1]-q[0],q[2]-q[0])@(q.mean(0)-mid)<0:q=q[::-1]
+   s_,t_,z_=q[:,:2]@e,q[:,:2]@f,q[:,2];uv=np.stack([s_,t_],1) if fi<2 else np.stack([s_,z_],1) if fi<4 else np.stack([z_,t_],1)
+   BV.append(q);BUV.append(uv/.8+(o1,o2));BP.append(tag)
+ # ---- Rails, legs, base plates, anchors, the light channel.
+ bins={}
+ def solid(skin,P,F):
+  # A closed piece that bulges nowhere inward: every face is turned to look away from its middle.
+  B=bins.setdefault(skin,dict(V=[],F=[],n=0));mid=P.mean(0)
+  for f_ in F:
+   q=P[list(f_)];B['F'].append(tuple(B['n']+i for i in (f_ if np.cross(q[1]-q[0],q[2]-q[0])@(q.mean(0)-mid)>0 else f_[::-1])))
+  B['V'].append(P);B['n']+=len(P)
+ M_=360;tt=np.arange(M_)*TAU/M_;ct,st=np.cos(tt),np.sin(tt);ii=np.arange(M_);jj=(ii+1)%M_
+ def band(skin,A,B_):
+  # A strip all the way round the tree, from one point of a section (metres from the middle, height) to the next.
+  B=bins.setdefault(skin,dict(V=[],F=[],n=0));k=B['n'];B['V']+=[np.stack([p[0]*ct,p[0]*st,np.full(M_,p[1])],1) for p in (A,B_)];B['F']+=[(k+p,k+q,k+M_+q,k+M_+p) for p,q in zip(ii.tolist(),jj.tolist())];B['n']+=2*M_
+ def hoop(skin,r0,r1,z0,z1):
+  for A,B_ in (((r0,z0),(r1,z0)),((r1,z0),(r1,z1)),((r1,z1),(r0,z1)),((r0,z1),(r0,z0))):band(skin,A,B_)
+ def box(skin,at,s0,s1,t0,t1,z0,z1):solid(skin,at([(s,t,z_) for s in (s0,s1) for t in (t0,t1) for z_ in (z0,z1)]),[(0,1,3,2),(4,6,7,5),(0,4,5,1),(2,3,7,6),(0,2,6,4),(1,5,7,3)])
+ def stud(skin,at,s,t,R,z0,z1,k=6,turn=0.):
+  q=turn+np.arange(k)*TAU/k;solid(skin,at([(s+R*math.cos(x),t+R*math.sin(x),z0) for x in q]+[(s+R*math.cos(x),t+R*math.sin(x),z1) for x in q]),[(i,(i+1)%k,k+(i+1)%k,k+i) for i in range(k)]+[tuple(range(k,2*k))]+[tuple(range(k))])
+ hoop('frame',RI-RW/2,RI+RW/2,RAILBOT,RAILTOP);hoop('frame',RL-RW/2,RL+RW/2,RAILBOT,RAILTOP)
+ zb=RAILBOT-CH;NOTCH=RL-CW/2-.003
+ for A,B_ in (((RL-CW/2,zb),(RL-CW/2,RAILBOT)),((RL+CW/2,RAILBOT),(RL+CW/2,zb)),((RL-CW/2,zb),(RL-LENS/2,zb)),((RL+LENS/2,zb),(RL+CW/2,zb))):band('channel',A,B_)
+ band('lens',(RL-LENS/2,zb),(RL+LENS/2,zb));anchors=0
+ for n_,A in enumerate(LEGS):
+  e=np.array((math.cos(A),math.sin(A),0.));f=np.array((-e[1],e[0],0.))
+  at=lambda p,e=e,f=f:(lambda p:p[:,0:1]*e+p[:,1:2]*f+p[:,2:3]*Z)(np.asarray(p,float).reshape(-1,3))
+  box('frame',at,LS0,NOTCH,-PL/2,PL/2,FLOOR+BT,RAILBOT);box('frame',at,NOTCH,LS1,-PL/2,PL/2,FLOOR+BT,zb-.003);box('frame',at,LS0-.012,LS1+.012,-BW/2,BW/2,FLOOR,FLOOR+BT)
+  for s,t in ((LS0+.05,.03),(LS1-.05,-.03)):
+   stud('anchor',at,s,t,.011,FLOOR+BT,FLOOR+BT+.002,16);stud('anchor',at,s,t,.0098,FLOOR+BT+.002,FLOOR+BT+.010,6,rnd.uniform(0,1));stud('anchor',at,s,t,.005,FLOOR+BT+.010,FLOOR+BT+.014,10);anchors+=1
+ # ---- Skins. Each knows how far a point is from the tree, where on the ring, how high, and which way its face looks.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q);least=lambda p,q:g.math('MINIMUM',p,q)
+ def polar():
+  xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);x,y_,z=xyz.outputs[0],xyz.outputs[1],xyz.outputs[2];up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  rad=g.math('SQRT',plus(times(x,x),times(y_,y_)));return rad,plus(g.math('ARCTAN2',y_,x),math.pi),z,up.outputs[2],g.math('DIVIDE',plus(times(up.outputs[0],x),times(up.outputs[1],y_)),rad)
+ DUST=(.33,.30,.25,1)
+ walnut=wood[0].data.materials[0].copy();walnut.name='Lounge bench walnut';g=Nodes(walnut);rad,th,z,nz,nr=polar();col=g.colour();rough_=g.bs.inputs['Roughness'];rough=rough_.links[0].from_socket if rough_.is_linked else rough_.default_value
+ top=g.span(nz,.85,.97,0.,1.,True);f_=g.math('FRACT',times(g.math('FRACT',g.math('DIVIDE',th,TAU)),N));near=times(times(least(f_,minus(1.,f_)),dth),rad)
+ grime=times(g.span(plus(near,times(minus(g.noise(40.,3.,.6,(3,8,1)),.5),.006)),GAP/2+.0005,GAP/2+.011,1.,0.,True),top)
+ sat=times(times(g.span(rad,R0+.10,R0+.22,0.,1.,True),g.span(g.noise(.9,3.,.6,(4,7,2)),.36,.62,.15,1.,True)),g.span(g.noise(14.,3.,.6,(6,2,5)),.25,.7,.55,1.,True))
+ lip=times(g.span(rad,R1-.045,R1-.004,0.,1.,True),g.span(g.noise(3.1,3.,.6,(8,1,6)),.3,.62,.35,1.,True));worn=times(most(times(sat,.6),lip),top)
+ inner=times(times(g.span(plus(rad,times(minus(g.noise(7.,3.,.6,(2,2,9)),.5),.08)),R0+.02,R0+.15,1.,0.,True),g.span(g.noise(31.,3.,.65,(5,3,3)),.35,.7,.3,1.,True)),top)
+ end=g.span(g.math('ABSOLUTE',nr),.6,.85,0.,1.,True);rings=g.span(g.noise(260.,2.,.5,(7,7,1)),.3,.7,.42,.72)
+ if isinstance(col,tuple):col=g.vec('SCALE',col[:3],scale=1.)
+ # The figure of the wood from two metres off: streaks a finger wide and bands a hand wide that run along each slat, its own in every one.
+ uv=g.node('UVMap');uv.uv_map='Grain';su=g.node('SeparateXYZ');g.L.new(uv.outputs[0],su.inputs[0]);who=g.node('Attribute',attribute_name='Piece').outputs['Fac']
+ def streaks(along,across,shift):
+  v=g.node('CombineXYZ');g.put(v,0,times(su.outputs[0],along));g.put(v,1,times(su.outputs[1],across));g.put(v,2,plus(times(who,37.),shift));w=g.node('TexNoise');g.put(w,'Scale',1.);g.put(w,'Detail',3.);g.put(w,'Roughness',.55);g.L.new(v.outputs[0],w.inputs['Vector']);return w.outputs[0]
+ col=g.vec('SCALE',col,scale=times(g.span(streaks(1.,48.,0.),.3,.7,.84,1.16),g.span(streaks(.5,14.,5.),.3,.7,.91,1.09)))
+ c2=g.mix(times(worn,.34),col,(.30,.215,.145,1));c2=g.mix(times(grime,.5),c2,(.028,.021,.016,1));c2=g.mix(times(inner,.5),c2,DUST);c2=g.mix(end,c2,g.vec('SCALE',col,scale=rings))
+ r2=plus(minus(plus(rough,plus(times(inner,.22),times(end,.16))),times(worn,.13)),times(grime,.08));edge=g.node('Bevel',samples=4);edge.inputs[0].default_value=.125*in_
+ g.set(Base_Color=c2,Roughness=r2)
+ if g.bs.inputs['Normal'].is_linked and 'Normal' in g.bs.inputs['Normal'].links[0].from_node.inputs:g.L.new(edge.outputs[0],g.bs.inputs['Normal'].links[0].from_node.inputs['Normal'])
+ else:g.set(Normal=edge.outputs[0])
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ paint=(.0194,.0284,.0331);old=legs[0].data.materials[0];bs=next((n for n in old.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if old.use_nodes else None
+ if bs and not bs.inputs['Base Color'].is_linked:paint=tuple(bs.inputs['Base Color'].default_value)[:3]
+ steel,g=skin_of('Lounge bench steel');rad,th,z,nz,nr=polar();cloud=g.noise(3.,4.,.6,(5,2,8));fine=g.noise(900.,2.,.5,(3,6,1));h=minus(z,FLOOR)
+ dust=times(g.span(nz,.5,.95,0.,1.,True),g.span(g.noise(11.,3.,.6,(7,5,2)),.25,.7,.5,1.,True));scuff=times(times(g.span(h,.012,.13,1.,0.,True),g.span(h,.009,.012,0.,1.,True)),g.span(g.noise(38.,3.,.6,(1,9,4)),.55,.70,0.,1.,True))
+ chip=times(g.span(h,.006,.0085,0.,1.,True),times(g.span(h,.0085,.011,1.,0.,True),g.span(g.noise(210.,2.,.5,(8,8,3)),.65,.71,0.,1.,True)))
+ col=g.vec('SCALE',paint,scale=times(g.span(cloud,.3,.7,.88,1.12),g.span(fine,.3,.7,.95,1.05)));col=g.mix(times(scuff,.3),col,(.12,.12,.12,1));col=g.mix(chip,col,(.30,.29,.28,1));col=g.mix(times(dust,.26),col,DUST)
+ edge=g.node('Bevel',samples=2);edge.inputs[0].default_value=.001
+ g.set(Base_Color=col,Roughness=plus(g.span(cloud,.3,.7,.38,.48),times(dust,.3)),Metallic=chip,Normal=g.bump(minus(times(fine,.1),times(chip,.5)),.3,.0004,under=edge.outputs[0]))
+ zinc=b.data.materials.get('Tool board screws')
+ if not zinc:
+  zinc,g=skin_of('Lounge bench anchors');cloud=g.noise(90.,3.,.6,(3,3,8));g.set(Base_Color=g.vec('SCALE',(.50,.50,.51),scale=g.span(cloud,.3,.7,.8,1.12)),Metallic=1.,Roughness=g.span(cloud,.3,.7,.30,.46))
+ channel,g=skin_of('Lounge bench light channel');g.set(Base_Color=(.012,.012,.014,1.),Roughness=.42,Metallic=0.)
+ lens=belt[0].data.materials[0].copy();lens.name='Lounge bench light';g=Nodes(lens);g.bs.inputs['Emission Strength'].default_value=env('BENCH_LIGHT',4.5);lens.cycles.emission_sampling='FRONT'
+ # ---- The walk's boards, slabs and ring of light go, the bench comes.
+ gone=0
+ for o,faces,_ in (wood,legs,belt):
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(faces)
+ V=np.concatenate(BV);me=mesh_of('Lounge bench slats',V,np.arange(len(V)).reshape(-1,4),np.concatenate(BUV));me.uv_layers[0].name='Grain';me.attributes.new('Piece','FLOAT','FACE').data.foreach_set('value',np.asarray(BP,np.float32));stand(me,walnut,None,'Lounge bench slats');made=len(BV)
+ skins=dict(frame=steel,anchor=zinc,channel=channel,lens=lens)
+ for name,B in bins.items():
+  me=b.data.meshes.new('Lounge bench '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Lounge bench '+name);made+=len(B['F'])
+ print('BENCH round the tree of the lounge: %d slats of walnut %.0f mm thick, %.0f mm wide at the planter and %.0f mm at the front, %.2f to %.2f m from the middle, a gap of %.1f mm, the seat %.0f mm above the floor; two rails of %.0f x %.1f mm flat bar at %.2f and %.2f m; %d legs of %.1f mm plate on base plates of %.0f x %.1f mm with %d anchors; a light channel of %.1f x %.1f mm with a lens of %.1f mm, %.1f bright; %d faces for %d taken out'%(N,(TOP-UNDER)*1000,(TAU*R0/N-GAP)*1000,(TAU*R1/N-GAP)*1000,R0,R1,GAP*1000,(TOP-FLOOR)*1000,RW*1000,RT*1000,RI,RL,len(LEGS),PL*1000,BW*1000,BT*1000,anchors,CW*1000,CH*1000,LENS*1000,env('BENCH_LIGHT',4.5),made,gone),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -3809,7 +3945,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
