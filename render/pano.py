@@ -590,10 +590,11 @@ def real_grass():
   for x,y in zip(X[ok],Y[ok]):
    hit,loc,nor,ix,ob,_=s.ray_cast(dep,Vector((x,y,eye.z+.4)),Vector((0,0,-1)))
    if hit and ob.data.materials and ob.data.materials[0].name.startswith('4x4 earth') and tread(loc):continue
-   if hit and ob.type=='MESH' and ob.data.materials and ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0].name.startswith(names):spots.append(tuple(loc))
+   if hit and ob.type=='MESH' and ob.data.materials and ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0].name.startswith(names):spots.append(tuple(loc)+((nor.x/nor.z,nor.y/nor.z) if abs(nor.z)>.3 else (0.,0.)))
   if not spots:continue
   at=np.array(spots);half=step*1.25;a=rnd.uniform(0,6.28,len(at));size=rnd.uniform(.8,1.2,len(at));c,q=np.cos(a)*size/2,np.sin(a)*size/2
-  V=np.stack([np.stack([at[:,0]+sx*c-sy*q,at[:,1]+sx*q+sy*c,at[:,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
+  # The square a tuft grows on lies in the ground's own plane: flat on the valley floor, tilted on a shoulder or a bank.
+  V=np.stack([np.stack([at[:,0]+sx*c-sy*q,at[:,1]+sx*q+sy*c,at[:,2]-at[:,3]*(sx*c-sy*q)-at[:,4]*(sx*q+sy*c)],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
   o=stand(mesh_of('Grass places %d'%ring,V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
   t=stand(tuft('Tuft %d'%ring,blades,half,tall),blade);t.parent=o;print('GRASS',len(at),'tufts to',r1,'m',flush=True)
  for o in woods:o.hide_viewport=False
@@ -2114,6 +2115,137 @@ def real_ring():
  if not made:print('RING WALK none found: no closed ring of Walk paving, so the walk round the roundabout keeps the square grid',flush=True)
 
 clock=time.time()
+SHOULDER=[]   # what real_shoulder leaves for real_fringe: both edges of the road, station by station
+def real_shoulder():
+ # The edge of the road at the Main entrance. In the walk the road to the outside world is a flat ribbon 9 cm above
+ # the valley's turf (approach.js), so in a picture the asphalt met the lawn in a ruler line, 4.9 m from the visitor
+ # on both sides: no shoulder, no worn edge, mown blades up to a knife cut. Here the edge is built the way the side
+ # of a two-lane road is:
+ #   shoulder  the ground beside the road is brought up flush with the edge of the asphalt (FHWA: "the best practice
+ #             is to pull the adjacent material flush with height of the pavement surface") and falls away from it at
+ #             8 %, the most a turf shoulder may have (NCDOT Roadway Design Manual 1-2B), until it meets the valley
+ #             floor 1.2 m out, so the rim of the road no longer hangs in the air
+ #   bare      beside the asphalt a band of packed soil and crushed stone where no grass holds, 5 to 70 cm wide and
+ #             never the same for a metre, with more stone toward the road, a rut up to 14 mm deep in stretches, where
+ #             wheels have dropped off the edge, and soil washed up to a hand's width onto the asphalt, so the edge of
+ #             the road is no longer a straight line
+ #   grass     real_grass grows the lawn's blades on the shoulder (a tuft now lies in the plane of the ground it grows
+ #             on), and real_fringe adds the longer grass a mower leaves along the edge
+ # It is found by its shape: a straight ribbon of Road two more than 300 m long. From the eye it follows the outer
+ # edge of the asphalt north and south, looking down every 25 cm, as far as flat turf lies beside the road and the
+ # edge runs on without a jump (north to where the kerbed roadways of the boulevard end, south 60 m).
+ # WITHOUT=shoulder leaves the edge as the walk has it, to compare.
+ del SHOULDER[:]
+ if 'shoulder' in os.getenv('WITHOUT',''):return
+ SLOPE,PROUD,NORTH,SOUTH,STEP=.08,.004,40.,60.,.25;rnd=np.random.default_rng(29);eye=pos(*stop['eye']);road=None
+ for o in b.data.objects:
+  if o.type!='MESH' or not any(sl.material and sl.material.name.startswith('Road two') for sl in o.material_slots):continue
+  for lo,hi,_ in parts_of(o):
+   if hi[1]-lo[1]>300. and 6.<hi[0]-lo[0]<12.:road=(lo,hi)
+ mt=next((m for m in b.data.materials if m.name.startswith('Spring turf')),None)
+ if not road or not mt or not (road[0][1]<eye.y<road[1][1]) or abs(eye.x-(road[0][0]+road[1][0])/2)>40.:
+  print('SHOULDER none built: no long straight road of Road two near this stop',flush=True);return
+ lo,hi=road;mid=(lo[0]+hi[0])/2
+ woods=[o for o in b.data.objects if o.name.startswith(('Forest ','Far forest '))]
+ for o in woods:o.hide_viewport=True
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get()
+ def under(x,y):
+  hit,loc,_,ix,ob,_=s.ray_cast(dep,Vector((x,y,hi[2]+.5)),Vector((0,0,-1)),distance=1.5)
+  if not hit or ob.type!='MESH' or not ob.data.materials:return '',0.
+  m=ob.data.materials[ob.data.polygons[ix].material_index if ix<len(ob.data.polygons) else 0];return (m.name if m else ''),loc.z
+ def edge(y,sg):
+  # The outermost asphalt on one side at one place along the road, its height, and the ground beside it.
+  a,c_=mid,mid+sg*11.
+  if not under(a,y)[0].startswith('Road'):return None
+  for _ in range(15):
+   m_=(a+c_)/2
+   if under(m_,y)[0].startswith('Road'):a=m_
+   else:c_=m_
+  g1,z1=under(a+sg*.35,y);g2,z2=under(a+sg*1.3,y)
+  if not (g1.startswith('Spring turf') and g2.startswith('Spring turf') and abs(z1-z2)<.01):return None
+  return a,under(a-sg*.012,y)[1],z1
+ soil=b.data.materials.new('Shoulder soil');g=Nodes(soil);P=g.spot;uv=g.node('UVMap');uv.uv_map='UV';across=g.node('SeparateXYZ');g.L.new(uv.outputs[0],across.inputs[0]);u=across.outputs[0]
+ def cells(scale,feature):
+  n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',scale);g.L.new(P,n.inputs['Vector']);return n
+ tone=g.node('SeparateXYZ');g.L.new(cells(60.,'F1').outputs['Color'],tone.inputs[0]);r1,r2,r3=tone.outputs[0],tone.outputs[1],tone.outputs[2]
+ # Crushed stone lies thick beside the asphalt and thins out toward the grass; between the stones packed soil, pale where it has dried.
+ stone=g.math('MULTIPLY',g.span(g.math('SUBTRACT',cells(60.,'DISTANCE_TO_EDGE').outputs['Distance'],g.math('ADD',.04,g.math('MULTIPLY',r3,.2))),0.,.06,0.,1.,True),g.math('LESS_THAN',r2,g.span(u,0.,.75,.62,.14)))
+ earth=g.mix(g.span(g.noise(2.6,3.,.6,(4,1,7)),.32,.68,0.,1.,True),(.046,.034,.024,1),(.105,.080,.054,1));earth=g.mix(g.span(g.noise(11.,2.,.6,(8,2,5)),.5,.75,0.,.45,True),earth,(.17,.145,.11,1))
+ earth=g.vec('SCALE',earth,scale=g.math('MULTIPLY',g.span(g.noise(230.,2.,.6,(1,5,9)),.25,.75,.78,1.22),g.span(u,.55,1.,1.,.72,True)))
+ col=g.mix(stone,earth,g.vec('SCALE',(.20,.195,.18),scale=g.span(r1,0.,1.,.5,1.3)))
+ g.set(Base_Color=col,Roughness=.95,Normal=g.bump(g.math('ADD',g.math('MULTIPLY',stone,.005),g.math('MULTIPLY',g.noise(150.,3.,.6,(6,3,2)),.003)),1.,1.));g.bs.inputs['Specular IOR Level'].default_value=.15
+ smooth=lambda t:(lambda t:t*t*(3.-2.*t))(np.clip(t,0.,1.))
+ faces=0;said=[]
+ for sg,name in ((1.,'east'),(-1.,'west')):
+  # Coarse: follow the edge away from the eye both ways while it runs on.
+  rows={}
+  for way,far in ((1.,NORTH),(-1.,SOUTH)):
+   last=None
+   for k in range(0 if way>0 else 1,int(far/STEP)+1):
+    y=eye.y+way*k*STEP;e=edge(y,sg)
+    if e is None or (last is not None and abs(e[0]-last)>.2):break
+    rows[y]=e;last=e[0]
+  if len(rows)<40:continue
+  ys=np.array(sorted(rows));zs=-ys[::-1];xs,hs,gs=(np.array([rows[y][i] for y in ys[::-1]]) for i in range(3))   # zs runs south, as the walk counts it
+  st=[zs[0]]
+  while st[-1]<zs[-1]:st.append(st[-1]+min(.6,max(.04,math.hypot(float(np.interp(st[-1],zs,xs))-eye.x,-st[-1]-eye.y)/160.)))
+  zz=np.array(st[:-1]);xe=np.interp(zz,zs,xs);h=np.interp(zz,zs,hs);gr=np.interp(zz,zs,gs);n=len(zz)
+  S=np.concatenate([[0.],np.cumsum(np.hypot(np.diff(xe),np.diff(zz)))]);D=np.stack([np.gradient(xe,zz),-np.ones(n),np.zeros(n)],1);D/=np.linalg.norm(D,axis=1)[:,None]
+  Nn=sg*np.stack([-D[:,1],D[:,0],np.zeros(n)],1);C=np.stack([xe,-zz,h],1);dist=np.hypot(xe-eye.x,-zz-eye.y)
+  knots=lambda step,draw:(lambda k:np.interp(S,k,draw(len(k))))(np.arange(0.,S[-1]+step,step))
+  bare=np.clip(.09+.42*knots(2.3,lambda q:rnd.random(q)**1.7)+.07*knots(.37,lambda q:rnd.uniform(-1,1,q))+rnd.uniform(-.02,.02,n),.05,.7)
+  lap=np.clip(.012+.15*knots(.9,lambda q:rnd.random(q)**3.)+.02*knots(.2,lambda q:rnd.random(q))+rnd.uniform(-.005,.005,n),.004,.17)
+  rut=.014*knots(1.9,lambda q:np.clip(rnd.random(q)*1.7-.6,0.,1.));ease=smooth(S/3.)*smooth((S[-1]-S)/8.);bare=bare*(.3+.7*ease)
+  line=lambda d:h+PROUD-SLOPE*np.maximum(d,0.);W=(h+PROUD-gr)/SLOPE
+  def lift(z):return (gr-.006)+(z-(gr-.006))*ease
+  def sheet(what,ds,zs_,us,skin):
+   K=len(ds);V=np.stack([C[:,:2]+Nn[:,:2]*d[:,None] for d in ds],1);V=np.concatenate([V,np.stack([lift(z) for z in zs_],1)[...,None]],2).reshape(-1,3)
+   F=np.array([((j*K+i,(j+1)*K+i,(j+1)*K+i+1,j*K+i+1) if sg>0 else (j*K+i,j*K+i+1,(j+1)*K+i+1,(j+1)*K+i)) for j in range(n-1) for i in range(K-1)])
+   me=mesh_of(what,V,F,np.stack([np.stack([np.full(n,u_),S],1) for u_ in us],1).reshape(-1,2));me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));me.update();stand(me,skin,None,what);return len(F)
+  part=[0.,.25,.5,.75,1.]
+  faces+=sheet('Shoulder soil '+name,[-lap]+[bare*t for t in part],[h+.0012]+[line(bare*t)-rut*math.sin(math.pi*t) for t in part],[0.]+[.04+.96*t for t in part],soil)
+  faces+=sheet('Shoulder turf '+name,[bare,(bare+W)/2,W+.02,W+.2],[line(bare),line((bare+W)/2),line(W+.02),gr-.03],[0.,.5,1.,1.],mt)
+  SHOULDER.append(dict(C=C,D=D,Nn=Nn,S=S,bare=bare,rut=rut,ease=ease,dist=dist,gr=gr,slope=SLOPE,proud=PROUD))
+  said.append('%s z %.1f to %.1f (%.0f m, %d stations), %.0f cm from the eye at the nearest, bare %.0f to %.0f cm'%(name,zz[0],zz[-1],S[-1],n,dist.min()*100,bare[dist<12].min()*100 if (dist<12).any() else 0,bare[dist<12].max()*100 if (dist<12).any() else 0))
+ for o in woods:o.hide_viewport=False
+ print('SHOULDER',('; '.join(said)+', falling %.0f %%, %d faces'%(SLOPE*100,faces)) if said else 'none built: no edge of the road with flat turf beside it',flush=True)
+
+def real_fringe():
+ # The longer grass along the edge of the road: where a mower leaves it, at the rim of the bare band of the
+ # shoulder (real_shoulder), with a few clumps in the band and a few that lean out over the asphalt. Real blades
+ # up to 20 cm long, most of them 5 to 12 cm, in the lawn's own skin, out to 27 m from the eye. It runs after real_grass, which makes that skin.
+ blade=b.data.materials.get('Grass blades')
+ if not SHOULDER or not blade:return
+ rnd=np.random.default_rng(31)
+ def clump(name,blades,wide,tall):
+  V,F=[],[]
+  for k in range(blades):
+   x,y=rnd.normal(0,.33,2)*wide;a=rnd.uniform(0,6.28);h=tall*rnd.uniform(.4,1.15);lean=rnd.uniform(.15,.95)*h;t=rnd.uniform(.0017,.0032);n=len(V);dx,dy=math.cos(a),math.sin(a)
+   for f,u,q in ((0.,0.,1.),(.55,.25,.85),(.85,.6,.55)):V+=[(x+dx*lean*u-dy*t*q,y+dy*lean*u+dx*t*q,h*f),(x+dx*lean*u+dy*t*q,y+dy*lean*u-dx*t*q,h*f)]
+   V.append((x+dx*lean,y+dy*lean,h));F+=[(n,n+1,n+3),(n,n+3,n+2),(n+2,n+3,n+5),(n+2,n+5,n+4),(n+4,n+5,n+6)]
+  return mesh_of(name,np.array(V),np.array(F))
+ at=[]
+ for e in SHOULDER:
+  S,dist=e['S'],e['dist'];knot=np.arange(0.,S[-1]+1.6,1.6);patch=np.interp(S,knot,2.2*rnd.random(len(knot))**1.5)   # a mower takes the edge in stretches and leaves it in others
+  per=np.where(dist<9.,24.,np.where(dist<17.,13.,np.where(dist<27.,7.,0.)))*patch*np.gradient(S)*e['ease'];total=int(per.sum())
+  if total<1:continue
+  k=rnd.choice(len(S),total,p=per/per.sum());kind=rnd.random(total);b_=e['bare'][k]
+  d=np.where(kind<.55,b_+rnd.normal(0,.05,total),np.where(kind<.75,b_+np.abs(rnd.normal(0,.12,total)),np.where(kind<.92,rnd.uniform(.05,1.,total)*b_,rnd.uniform(-.03,.04,total))))
+  size=np.where(kind<.75,rnd.uniform(.6,1.25,total),rnd.uniform(.4,.8,total));along=rnd.uniform(-.5,.5,total)*np.gradient(S)[k]
+  # Each clump stands on the shoulder where it is: on the fall of the ground, in the rut, or on the asphalt's edge.
+  zf=e['C'][k,2]+e['proud']-e['slope']*np.maximum(d,0.)-e['rut'][k]*np.sin(math.pi*np.clip(d/b_,0.,1.));base=e['gr'][k]-.006;z=base+(zf-base)*e['ease'][k]-.004
+  p=e['C'][k,:2]+e['Nn'][k,:2]*d[:,None]+e['D'][k,:2]*along[:,None];at.append(np.column_stack([p,z,size]))
+ if not at:return
+ at=np.concatenate(at);which=rnd.integers(0,3,len(at));a=rnd.uniform(0,6.28,len(at))
+ for v,(blades,wide,tall) in enumerate(((16,.09,.11),(11,.06,.08),(22,.12,.14))):
+  q=at[which==v]
+  if not len(q):continue
+  c,q_=np.cos(a[which==v])*q[:,3]/2,np.sin(a[which==v])*q[:,3]/2
+  V=np.stack([np.stack([q[:,0]+sx*c-sy*q_,q[:,1]+sx*q_+sy*c,q[:,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
+  o=stand(mesh_of('Edge grass places %d'%v,V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
+  t=stand(clump('Edge grass %d'%v,blades,wide,tall),blade);t.parent=o
+ print('FRINGE',len(at),'clumps of longer grass along the edge of the road',flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -2121,7 +2253,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_meet,real_ring,real_trail,real_grass,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_grass,real_fringe,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
