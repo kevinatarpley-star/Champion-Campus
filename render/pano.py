@@ -2246,6 +2246,84 @@ def real_fringe():
   t=stand(clump('Edge grass %d'%v,blades,wide,tall),blade);t.parent=o
  print('FRINGE',len(at),'clumps of longer grass along the edge of the road',flush=True)
 
+def real_cut():
+ # The banks of the cut where the road leaves the valley, behind a visitor at the Main entrance. The walk lays the
+ # hills as one smooth sheet with a picture of a forest floor on it, and no tree stands in the cut (landscape.js). So
+ # both banks were bare and smooth like a carpet, 33 m and more from the visitor, and met the mown lawn in a ruler
+ # line. A cut bank is seeded when the road is built and then left alone. Here it is grown over the way such a bank
+ # is after some years:
+ #   ground  soil with old thatch on it, a little relief, and rills that run down the bank where rain has washed it
+ #   grass   rough grass that nobody mows, in clumps 20 to 70 cm tall, and in patches the straw of last year's
+ #           broomsedge: a clumping, erect grass 2 to 4 ft tall and 1 to 2 ft wide, often found along roadbeds and
+ #           on poor soil, whose upright leaves stay standing through the year (NC State Extension). Built at
+ #           65 cm to 1.2 m tall and 32 to 55 cm wide. Thin or bare in places and along the rills, thinner under
+ #           the first trees. It starts on the flat lawn before the foot of the bank, in a ragged line, because a
+ #           mower stops short. Every clump keeps its true size; further than 75 m there are fewer of them
+ #   brush   bushes and young oak, ash and pine on the upper part of the bank, where the wood comes back
+ # It runs after real_grass, whose blades it wears. Only for a stop that stands at the cut. WITHOUT=cut leaves the
+ # banks as they were, to compare.
+ if 'cut' in os.getenv('WITHOUT',''):return
+ hills=next((o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Wooded hills')),None)
+ blade=b.data.materials.get('Grass blades');eye=pos(*stop['eye']);MIDX,HALF,RISE,SOUTH,REACH=46.,18.,34.,130.,200.
+ if not hills or not blade or -eye.y<SOUTH+250. or abs(eye.x-MIDX)>70.:
+  print('CUT none built: this stop does not stand at the cut',flush=True);return
+ rnd=np.random.default_rng(37);smooth=lambda t:(lambda t:t*t*(3.-2.*t))(np.clip(t,0.,1.))
+ # How well the bank is grown over, place by place: thin or bare in patches and along rills that run down the bank. The
+ # ground and the clumps both read it, so soil shows where no grass stands.
+ def cloud(x,y,seed):
+  r=np.random.default_rng(seed).random((64,64));i=np.floor(x).astype(int);j=np.floor(y).astype(int);fx,fy=smooth(x-i),smooth(y-j);a=lambda di,dj:r[(i+di)%64,(j+dj)%64]
+  return (a(0,0)*(1-fx)+a(1,0)*fx)*(1-fy)+(a(0,1)*(1-fx)+a(1,1)*fx)*fy
+ grown=lambda x,zw:smooth((.7*cloud(x/7.,zw/7.,1)+.3*cloud(x/1.7,zw/1.7,2)-.2)/.22)*(1.-.9*smooth((cloud(x/9.,(zw+1.6*cloud(x/3.5,zw/5.,6))/.6,3)-.72)/.1))
+ X0,X1,Z0,Z1,CELL=MIDX-HALF-RISE-12.,MIDX+HALF+RISE+12.,SOUTH+250.,SOUTH+580.,.25;gx,gz=np.meshgrid(np.arange(X0,X1,CELL)+CELL/2,np.arange(Z0,Z1,CELL)+CELL/2)
+ im=b.data.images.new('Cut cover',gx.shape[1],gx.shape[0],float_buffer=True,is_data=True);px=np.ones(gx.shape+(4,),np.float32);px[...,:3]=grown(gx,gz)[...,None];im.pixels.foreach_set(px.ravel())
+ im.filepath_raw=base+'/render/exported/cut-cover.exr';im.file_format='OPEN_EXR';im.save()
+ # The ground, in the hills' own skin: soil and old thatch on the open bank, leaf litter under the trees beside it,
+ # and the skin as it was further than 94 m from the middle of the road.
+ m=hills.data.materials[0];g=Nodes(m);old=g.colour();P=g.spot;xyz=g.node('SeparateXYZ');g.L.new(P,xyz.inputs[0]);off=g.math('ABSOLUTE',g.math('SUBTRACT',xyz.outputs[0],MIDX))
+ t=g.span(off,HALF,HALF+RISE,0.,1.,True);here=g.math('MULTIPLY',g.span(off,HALF+RISE+42.,HALF+RISE+90.,1.,0.,True),g.math('LESS_THAN',xyz.outputs[1],-SOUTH))
+ mp=g.node('Mapping',vector_type='POINT');g.L.new(P,mp.inputs['Vector']);mp.inputs['Scale'].default_value=(1/(X1-X0),-1/(Z1-Z0),1.);mp.inputs['Location'].default_value=(-X0/(X1-X0),-Z0/(Z1-Z0),0.)
+ tex=g.node('TexImage',extension='EXTEND',interpolation='Cubic');tex.image=picture(im.filepath_raw,True);g.L.new(mp.outputs[0],tex.inputs[0]);bw=g.node('RGBToBW');g.L.new(tex.outputs[0],bw.inputs[0]);cov=bw.outputs[0]
+ soil=g.mix(g.span(g.noise(2.2,4.,.6,(5,2,9)),.3,.7,0.,1.,True),(.062,.034,.019,1),(.165,.092,.05,1))
+ under=g.mix(g.span(g.noise(.5,4.,.6,(3,8,1)),.36,.66,0.,1.,True),(.032,.055,.015,1),(.078,.086,.032,1))
+ litter=g.mix(g.span(g.noise(.3,4.,.6,(8,3,3)),.52,.72,0.,.5,True),g.vec('MULTIPLY',g.scan3(SCAN+'/forest_floor.jpg',4.),(.36,.3,.2)),(.03,.045,.015,1))
+ col=g.vec('SCALE',g.mix(g.span(t,.42,.8,0.,1.,True),g.mix(g.span(cov,.15,.6,0.,1.,True),soil,under),litter),scale=g.span(g.noise(34.,3.,.65,(1,4,6)),.25,.75,.72,1.28))
+ g.set(Base_Color=g.mix(here,old,col),Normal=g.bump(g.math('MULTIPLY',here,g.math('ADD',g.math('MULTIPLY',g.noise(.8,4.,.6,(6,1,3)),.22),g.math('MULTIPLY',cov,.05))),1.,1.))
+ # Where the hills lie: every place on them near the cut, spread evenly, with the height of the lawn they rise out of.
+ dep=b.context.evaluated_depsgraph_get();hit,loc,*_=s.ray_cast(dep,Vector((MIDX+12.,eye.y-40.,eye.z+2.)),Vector((0,0,-1)));turf=loc.z if hit else -.1
+ me=hills.data;me.calc_loop_triangles();n=len(me.loop_triangles);ix=np.empty(n*3,np.int32);me.loop_triangles.foreach_get('vertices',ix)
+ v=np.empty(len(me.vertices)*3,np.float32);me.vertices.foreach_get('co',v);M=np.array(hills.matrix_world);v=v.reshape(-1,3)@M[:3,:3].T+M[:3,3];T=v[ix.reshape(-1,3)];c=T.mean(1)
+ T=T[(-c[:,1]>SOUTH+270.)&(np.abs(c[:,0]-MIDX)<HALF+RISE+40.)&(np.hypot(c[:,0]-eye.x,c[:,1]-eye.y)<REACH+90.)];area=np.linalg.norm(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0]),axis=1)/2
+ def places(each):
+  n=int(area.sum()/each);k=rnd.choice(len(T),n,p=area/area.sum());r1,r2=np.sqrt(rnd.random(n)),rnd.random(n);p=T[k,0]*(1-r1)[:,None]+T[k,1]*(r1*(1-r2))[:,None]+T[k,2]*(r1*r2)[:,None]
+  return p,smooth((np.abs(p[:,0]-MIDX)-HALF)/RISE),np.hypot(p[:,0]-eye.x,p[:,1]-eye.y)
+ def clump(name,blades,wide,tall,thick,lean_):
+  V,F=[],[]
+  for k in range(blades):
+   x,y=rnd.normal(0,.3,2)*wide;a=rnd.uniform(0,6.28);h=tall*rnd.uniform(.5,1.05);lean=rnd.uniform(*lean_)*h;t_=thick*rnd.uniform(.7,1.3);n=len(V);dx,dy=math.cos(a),math.sin(a)
+   # A clump stands plumb on a bank that falls away under it, so its blades start 12 cm under the place it grows on.
+   for f,u,q in ((0.,0.,1.),(.55,.25,.85),(.85,.6,.55)):V+=[(x+dx*lean*u-dy*t_*q,y+dy*lean*u+dx*t_*q,h*f-.12*(1-f)),(x+dx*lean*u+dy*t_*q,y+dy*lean*u-dx*t_*q,h*f-.12*(1-f))]
+   V.append((x+dx*lean,y+dy*lean,h));F+=[(n,n+1,n+3),(n,n+3,n+2),(n+2,n+3,n+5),(n+2,n+5,n+4),(n+4,n+5,n+6)]
+  return mesh_of(name,np.array(V),np.array(F))
+ straw=b.data.materials.new('Dry grass');g=Nodes(straw);col=g.mix(g.span(g.where.outputs['Random Per Island'],0,1,0,1),(.24,.155,.062,1),(.46,.34,.155,1))
+ g.set(Base_Color=col,Roughness=.6);tr=g.node('BsdfTranslucent');g.put(tr,'Color',col);both=g.node('MixShader');both.inputs[0].default_value=.3;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0])
+ p,ps,dist=places(.1);x,zw,h=p[:,0],-p[:,1],p[:,2]
+ near=np.where(dist<75.,1.,np.where(dist<130.,.4,np.where(dist<REACH,.145,0.)))
+ shade=(1.-.82*smooth((ps-.38)/.35))*(ps<.99);foot=np.clip(1.-(turf-h)/.3,0.,1.)**1.5*np.where(h<turf,.25+.75*cloud(x/2.3,zw/2.3,4),1.)
+ keep=rnd.random(len(p))<near*grown(x,zw)*shade*foot;p,dist,x,zw=p[keep],dist[keep],x[keep],zw[keep];p[:,2]=np.maximum(p[:,2],turf)
+ dry=rnd.random(len(p))<.05+.5*smooth((cloud(x/11.,zw/11.,5)-.5)/.2);size=np.where(dry,rnd.uniform(.8,1.05,len(p)),rnd.uniform(.7,1.3,len(p)));a=rnd.uniform(0,6.28,len(p));which=rnd.integers(0,3,len(p))
+ for v_,(name,mat,is_dry,blades,wide,tall,thick,lean_) in enumerate((('Rough grass',blade,False,46,.35,.42,.004,(.25,.9)),('Rough grass',blade,False,34,.28,.30,.004,(.3,1.)),('Rough grass',blade,False,58,.42,.50,.0045,(.2,.8)),
+   ('Broomsedge',straw,True,60,.16,.95,.0022,(.04,.3)),('Broomsedge',straw,True,44,.13,.78,.002,(.04,.32)),('Broomsedge',straw,True,70,.2,1.1,.0024,(.04,.28)))):
+  q=(dry==is_dry)&(which==v_%3)
+  if not q.any():continue
+  c_,q_=np.cos(a[q])*size[q]/2,np.sin(a[q])*size[q]/2
+  V=np.stack([np.stack([p[q,0]+sx*c_-sy*q_,p[q,1]+sx*q_+sy*c_,p[q,2]],1) for sx,sy in ((-1,-1),(1,-1),(1,1),(-1,1))],1).reshape(-1,3)
+  o=stand(mesh_of('%s places %d'%(name,v_),V,np.arange(len(V)).reshape(-1,4)),None);o.instance_type='FACES';o.use_instance_faces_scale=True;o.show_instancer_for_render=False
+  stand(clump('%s %d'%(name,v_),blades,wide,tall,thick,lean_),mat).parent=o
+ # Brush: more of it the nearer the wood, none on the lowest part of the bank.
+ w,ws,wd=places(13.);ok=(ws>.1)&(ws<.99)&(wd<REACH+60.)&(rnd.random(len(w))<(.2+.8*smooth((ws-.1)/.35))*np.where(ws>.75,.5,1.))&(w[:,2]>turf+.3);w=w[ok];w[:,2]-=.1
+ scatter('Cut brush',w,[('bush-rich',.4,.95,3.),('oak',.1,.28,1.6),('oak-2',.09,.24,1.2),('ash',.1,.28,1.6),('pine',.07,.2,2.2),('pine-2',.06,.15,1.2)],9)
+ print('CUT both banks: %d clumps of rough grass and %d of broomsedge out to %.0f m, the nearest %.0f m from the eye, %d bushes and young trees, lawn at %.3f'%((~dry).sum(),dry.sum(),REACH,dist.min() if len(dist) else 0.,len(w),turf),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -2253,7 +2331,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_grass,real_fringe,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
