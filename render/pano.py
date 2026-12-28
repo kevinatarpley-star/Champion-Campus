@@ -3063,6 +3063,160 @@ def real_border():
  stand(mesh_of('Dome border',V,F),m)
  print('BORDER navy terrazzo from %.3f to %.3f m round the Commons, %.1f mm above the plaza, flush with the field: 56 strips of %.2f mm across it, %.2f m apart, and one along its edge; the brass band from %.3f to %.3f m in %d lengths of %.2f m; a joint of %.1f mm with sealant; %d faces for %d taken out'%(R0,R1,Z*1000,STRIP*1000,TAU*(R0+R1)/2/56,B0,B1,LENGTHS,TAU*(B0+B1)/2/LENGTHS,JOINT*1000,len(F),gone),flush=True)
 
+def real_foot():
+ # The foot of each of the twelve columns that carry the dome, 3.6 m behind a visitor at `foodtruck` and beside one at
+ # `headquarters`. The walk stands the column on a plain dark box, 72 x 85 cm and 30.4 cm high, with a brass slab 4 cm
+ # thick on top (commons.js). So nothing said what carried the column or how it met the floor. Here the foot is built
+ # the way a steel column is set on its foundation, at the same place, to the same plan and the same height:
+ #   pier     a cast concrete pier, the walk's 72 x 85 cm, 10 in out of the floor, every edge broken by a 3/4 in
+ #            chamfer, painted the walk's dark grey. The paint is worn to the concrete along the arrises and chipped at
+ #            the floor, where carts and floor machines knock it; soles have left dull marks low on its faces; a grey
+ #            film from washing the floor stands a few centimetres up; dust lies on what faces up
+ #   band     the walk's brass, as a band of flat bar 1-1/2 in high on each face of the pier, under its top chamfer:
+ #            brushed, brown along its edges and in patches, with three screws to a length
+ #   grout    a bed of grout 1-1/2 in thick between pier and plate, struck off steep at the plate's edge (OSHA
+ #            1926.755(a)(3): columns are set on "pre-grouted leveling plates, leveling nuts, or shim packs")
+ #   plate    a steel base plate 25 x 29 x 1-1/2 in, painted navy with the column, and a 5/16 in fillet weld all round
+ #            the column's foot. AISC, 7.2 Base Plates: "Grouting of base plates can be accomplished for common
+ #            base-plate sizes without the need for grout holes."
+ #   anchors  four 3/4 in galvanized anchor rods, two on each side of the column (OSHA 1926.755(a)(1): "All columns
+ #            shall be anchored by a minimum of 4 anchor rods (anchor bolts)."), each with a washer and a heavy hex nut
+ #            1-1/4 in across the flats and 47/64 in high (ASME B18.2.2), the rod 3/4 in out of the nut
+ #   joint    a 1/2 in joint with grey sealant where the floor meets the pier
+ # The oak battens on the column's outer face, which ran down into the box, end 4 mm above the plate.
+ # The feet are found by their shape: boxes of the walk's dark steel, 30.4 cm high, 16.55 m from the middle of the
+ # Commons, each with a slab of the brass finish on it. WITHOUT=foot leaves the boxes of the walk, to compare.
+ if 'foot' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;Z=np.array((0.,0.,1.));unit=lambda a:np.asarray(a,float)/np.linalg.norm(a)
+ feet=[];drop={};caps=0
+ for o in list(b.data.objects):
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0]:continue
+  name=o.data.materials[0].name;kind='foot' if name.startswith('Finish 262f33') else 'cap' if name.startswith('Finish caa56a') else None
+  if not kind:continue
+  for lo,hi,faces in parts_of(o):
+   mid=(lo+hi)/2
+   if abs(math.hypot(mid[0],mid[1])-16.55)>.06:continue
+   if kind=='foot' and abs(lo[2])<.02 and abs(hi[2]-.304)<.02:feet.append(mid[:2]);drop.setdefault(o.name,[]).append(faces)
+   if kind=='cap' and abs(lo[2]-.292)<.02 and abs(hi[2]-.332)<.02:caps+=1;drop.setdefault(o.name,[]).append(faces)
+ if not feet or caps!=len(feet):print('COLUMN FEET none found: the feet of the dome\'s columns in commons.js have changed (%d boxes, %d brass slabs), so they stay as the walk draws them'%(len(feet),caps),flush=True);return
+ gone=0
+ for name,fs in drop.items():
+  o=b.data.objects[name];bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();out={int(i) for i in np.concatenate(fs)};gone+=len(out)
+  bmesh.ops.delete(bm,geom=[bm.faces[i] for i in out],context='FACES');bm.to_mesh(o.data);bm.free()
+ # Heights above the plaza, and the plan of each part (half sizes: along the ring, then out from the middle).
+ HX,HY,CH=.36,.425,.75*in_;ZP=10*in_;ZG=ZP+1.5*in_;ZT=ZG+1.5*in_;PX,PY=12.5*in_,14.5*in_;CX,CY=.255,.3325;WELD=.3125*in_
+ ROD,AF,NUT,WASH,WT,OUT=.375*in_,1.25*in_,47/64*in_,.734*in_,.136*in_,.75*in_;JOINT=.5*in_;ZS=.0046;B1=ZP-CH-.012;B0=B1-1.5*in_
+ raised=0
+ for o in b.data.objects:
+  # The battens of the outer face end above the plate.
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Oak'):continue
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);w=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+  low=(np.abs(np.hypot(w[:,0],w[:,1])-16.89)<.08)&(w[:,2]>.15)&(w[:,2]<ZT+.004)
+  if low.any():w[low,2]=ZT+.004;me.vertices.foreach_set('co',((w-M[:3,3])@np.linalg.inv(M[:3,:3]).T).astype(np.float32).ravel());me.update();raised+=int(low.sum())
+ bins={}
+ def add(skin,P,Q,U=None,W=None):
+  # One face: its corners, its facing, (across the face, height) and (half the face's width, which kind of face) at each corner.
+  B=bins.setdefault(skin,dict(V=[],N=[],U=[],W=[],F=[],n=0));P=np.asarray(P,float).reshape(-1,3);k=len(P);two=lambda a:np.broadcast_to(np.zeros(2) if a is None else np.asarray(a,float),(k,2)).copy()
+  B['V'].append(P);B['N'].append(np.broadcast_to(np.asarray(Q,float),(k,3)).copy());B['U'].append(two(U));B['W'].append(two(W));B['F'].append(tuple(range(B['n'],B['n']+k)));B['n']+=k
+ octa=lambda hx,hy,c:[(hx,-hy+c),(hx,hy-c),(hx-c,hy),(-hx+c,hy),(-hx,hy-c),(-hx,-hy+c),(-hx+c,-hy),(hx-c,-hy)]
+ rect=lambda hx,hy:[(hx,-hy),(hx,hy),(-hx,hy),(-hx,-hy)]
+ rnd=np.random.default_rng(47);nuts=0
+ for cx,cy in feet:
+  rr=unit((cx,cy,0.));tt=np.cross(rr,Z);C=np.array((cx,cy,0.))   # along the ring, out from the middle, up: a right-handed frame, so every face turns the way it faces
+  at=lambda p:C+np.asarray(p,float).reshape(-1,3)@np.stack([tt,rr,Z])
+  way=lambda q:np.asarray(q,float).reshape(-1,3)@np.stack([tt,rr,Z])
+  def loft(skin,A,za,B_,zb,kind=0.,kinds=None):
+   # Flat faces between two outlines, both anticlockwise seen from above.
+   k=len(A)
+   for i in range(k):
+    j=(i+1)%k;P=at([(*A[i],za),(*A[j],za),(*B_[j],zb),(*B_[i],zb)]);w=float(np.linalg.norm(P[1]-P[0]))/2
+    add(skin,P,unit(np.cross(P[1]-P[0],P[3]-P[0])),[(-w,za),(w,za),(w,zb),(-w,zb)],(w,kinds[i] if kinds else kind))
+  def lid(skin,A,z,U=None,W=None):add(skin,at([(*p,z) for p in A]),Z,U,W)
+  # The pier: its faces with a chamfer down each arris, the chamfer round its top, and the top.
+  loft('pier',octa(HX,HY,CH),-.03,octa(HX,HY,CH),ZP-CH,kinds=[0.,1.]*4);loft('pier',octa(HX,HY,CH),ZP-CH,octa(HX-CH,HY-CH,CH),ZP,2.);lid('pier',octa(HX-CH,HY-CH,CH),ZP,(0.,.21),(1.,3.))
+  # The walk's brass, as a band of flat bar on each face of the pier.
+  A8=octa(HX,HY,CH)
+  for i in (0,2,4,6):
+   p0,p1=np.array(A8[i]),np.array(A8[i+1]);d=(p1-p0)/np.linalg.norm(p1-p0);n=np.array((d[1],-d[0]));w=float(np.linalg.norm(p1-p0))/2;q0,q1=p0+n*.001,p1+n*.001
+   add('brass',at([(*q0,B0),(*q1,B0),(*q1,B1),(*q0,B1)]),way([(n[0],n[1],0.)])[0],[(-w,B0),(w,B0),(w,B1),(-w,B1)],(w,7.))
+  # Grout, plate and weld.
+  loft('grout',rect(PX+.012,PY+.012),ZP,rect(PX+.003,PY+.003),ZG);lid('grout',rect(PX+.003,PY+.003),ZG)
+  loft('plate',rect(PX,PY),ZG,rect(PX,PY),ZT,1.);lid('plate',rect(PX,PY),ZT);loft('plate',rect(CX+WELD,CY+WELD),ZT,rect(CX,CY),ZT+WELD,5.)
+  # Four anchor rods, each with a washer and a heavy hex nut.
+  for sx in (-1,1):
+   for sy in (-1,1):
+    c0=np.array((sx*(CX+(PX-CX)/2),sy*.21));a=np.arange(16)*2*math.pi/16;turn=rnd.uniform(0,1.05);z1=ZT+WT;z2=z1+NUT;z3=z2+OUT*rnd.uniform(.8,1.25);nuts+=1
+    for r,za,zb,n in ((WASH,ZT,z1,16),(ROD,z2,z3,12)):
+     a=np.arange(n)*2*math.pi/n;ring=[(c0[0]+r*math.cos(t),c0[1]+r*math.sin(t)) for t in a]
+     for i in range(n):
+      j=(i+1)%n;q=way([(math.cos(a[i]),math.sin(a[i]),0.),(math.cos(a[j]),math.sin(a[j]),0.)]);add('zinc',at([(*ring[i],za),(*ring[j],za),(*ring[j],zb),(*ring[i],zb)]),[q[0],q[1],q[1],q[0]])
+     lid('zinc',ring,zb)
+    hexa=[(c0[0]+AF/math.sqrt(3)*math.cos(turn+k*math.pi/3),c0[1]+AF/math.sqrt(3)*math.sin(turn+k*math.pi/3)) for k in range(6)];loft('zinc',hexa,z1,hexa,z2);lid('zinc',hexa,z2)
+  # The sealant in the joint between floor and pier.
+  A,B_=octa(HX,HY,CH),octa(HX+JOINT,HY+JOINT,CH+.586*JOINT)
+  for i in range(8):
+   j=(i+1)%8;add('seal',at([(*A[i],ZS),(*B_[i],ZS),(*B_[j],ZS),(*A[j],ZS)]),Z)
+ # ---- Skins.
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ def marks(g):
+  # What the mesh tells the skin: across the face and height, half the face's width and its kind, and how far it faces up.
+  a=g.node('SeparateXYZ');g.L.new(g.node('UVMap',uv_map='UV').outputs[0],a.inputs[0]);c=g.node('SeparateXYZ');g.L.new(g.node('UVMap',uv_map='UV2').outputs[0],c.inputs[0]);up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  return a.outputs[0],a.outputs[1],c.outputs[0],c.outputs[1],up.outputs[2]
+ DUST,CONCRETE,PAINT,NAVYP=(.33,.30,.25,1),(.37,.36,.335),(.0253,.0366,.0424),(.0090,.0221,.0375)
+ pier,g=skin_of('Column pier');u,h,wd,kind,nz=marks(g)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q)
+ cloud=g.noise(3.2,4.,.6,(2,9,4));fine=g.noise(70.,3.,.6,(7,3,1));patch=g.noise(34.,4.,.62,(3,1,7));big=g.noise(9.,3.,.6,(6,6,2));pits=g.span(g.noise(150.,2.,.5,(4,4,6)),.72,.78,0.,1.,True)
+ # How near an arris a point is: 1 on it, 0 two centimetres into a face. A chamfer is all arris.
+ edge=most(most(g.span(minus(wd,g.math('ABSOLUTE',u)),0.,.022,1.,0.,True),g.span(minus(ZP-CH,h),0.,.022,1.,0.,True)),times(g.math('GREATER_THAN',kind,.5),g.math('LESS_THAN',kind,2.5)))
+ low=g.span(h,0.,.035,1.,0.,True)
+ bare=most(g.span(plus(plus(times(edge,.75),times(patch,.5)),times(times(edge,g.span(h,0.,.16,1.,0.,True)),.04)),.995,1.04,0.,1.,True),g.span(plus(times(low,.7),times(big,.5)),.93,.98,0.,1.,True))
+ xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);v=g.node('CombineXYZ');g.put(v,0,plus(times(u,5.),plus(times(xyz.outputs[0],2.3),times(xyz.outputs[1],1.7))));g.put(v,1,times(h,80.));g.put(v,2,minus(times(xyz.outputs[0],.9),times(xyz.outputs[1],1.1)))
+ streak=g.node('TexNoise');g.put(streak,'Scale',1.);g.put(streak,'Detail',3.);g.put(streak,'Roughness',.55);g.L.new(v.outputs[0],streak.inputs['Vector'])
+ scuff=times(times(times(g.span(streak.outputs[0],.58,.70,0.,1.,True),g.span(h,.015,.15,1.,0.,True)),g.span(g.noise(5.,3.,.6,(9,4,4)),.44,.6,0.,1.,True)),minus(1.,bare))
+ film=times(g.span(plus(h,times(minus(g.noise(7.,3.,.6,(1,5,9)),.5),.05)),.02,.075,1.,0.,True),g.span(g.noise(11.,3.,.6,(3,1,5)),.25,.7,.35,1.,True))
+ dust=times(g.span(nz,.3,.9,0.,1.,True),g.span(g.noise(6.,3.,.6,(4,7,2)),.25,.7,.45,1.,True))
+ col=g.vec('SCALE',PAINT,scale=times(g.span(cloud,.3,.7,.88,1.12),g.span(fine,.3,.7,.96,1.04)));col=g.mix(times(scuff,.4),col,(.15,.15,.15,1));col=g.mix(times(film,.42),col,(.21,.20,.18,1))
+ stone=g.vec('SCALE',CONCRETE,scale=times(g.span(cloud,.3,.7,.84,1.12),g.span(fine,.3,.7,.9,1.1)));stone=g.mix(times(pits,.5),stone,(.18,.18,.17,1))
+ col=g.mix(bare,col,stone);col=g.mix(times(dust,.5),col,DUST)
+ rough=plus(g.span(cloud,.3,.7,.36,.46),plus(times(scuff,.22),plus(times(film,.3),times(dust,.36))));rough=g.math('MINIMUM',plus(rough,times(bare,.5)),.93)
+ g.set(Base_Color=col,Roughness=rough,Metallic=0.,Normal=g.bump(minus(minus(times(fine,.3),times(bare,1.2)),times(pits,times(bare,.8))),.45,.0008))
+ grout,g=skin_of('Column grout');u,h,wd,kind,nz=marks(g)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q)
+ cloud=g.noise(5.,4.,.6,(1,7,3));sand=g.noise(520.,2.,.5,(5,2,8));cr=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(cr,'Scale',19.);g.L.new(g.spot,cr.inputs['Vector'])
+ crack=times(g.span(cr.outputs['Distance'],0.,.012,1.,0.,True),g.span(g.noise(4.,3.,.6,(8,8,1)),.5,.62,0.,1.,True))
+ foot=times(g.span(minus(h,ZP),0.,.014,1.,0.,True),g.span(g.noise(13.,3.,.6,(2,6,6)),.25,.7,.4,1.,True));stain=times(g.span(minus(ZG,h),0.,.016,1.,0.,True),g.span(g.noise(9.,3.,.6,(7,1,3)),.45,.7,0.,1.,True))
+ col=g.vec('SCALE',(.44,.42,.375),scale=times(g.span(cloud,.3,.7,.85,1.12),g.span(sand,.3,.7,.9,1.1)));col=g.mix(times(foot,.55),col,(.13,.12,.10,1));col=g.mix(times(stain,.4),col,(.21,.11,.05,1));col=g.mix(times(crack,.6),col,(.09,.09,.085,1))
+ g.set(Base_Color=col,Roughness=.92,Metallic=0.,Normal=g.bump(minus(times(sand,.5),crack),.5,.0009));g.bs.inputs['Specular IOR Level'].default_value=.3
+ plate,g=skin_of('Column plate');u,h,wd,kind,nz=marks(g)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q)
+ cloud=g.noise(2.6,4.,.6,(4,1,7));fine=g.noise(55.,3.,.6,(2,5,3));weld=g.math('GREATER_THAN',kind,4.)
+ dust=times(g.span(nz,.75,.97,0.,1.,True),g.span(g.noise(7.,3.,.6,(5,2,8)),.25,.7,.4,1.,True))
+ chip=times(times(g.span(g.noise(210.,2.,.5,(8,3,1)),.68,.73,0.,1.,True),g.span(g.noise(9.,3.,.6,(1,6,2)),.46,.62,0.,1.,True)),g.math('GREATER_THAN',kind,.5))
+ rust=g.mix(g.span(g.noise(30.,2.,.5,(5,5,9)),.4,.6,0.,1.,True),(.085,.078,.072,1),(.115,.040,.016,1))
+ col=g.vec('SCALE',NAVYP,scale=times(g.span(cloud,.3,.7,.86,1.14),g.span(fine,.3,.7,.95,1.05)));col=g.mix(times(dust,.5),col,DUST);col=g.mix(chip,col,rust)
+ bead=times(weld,g.math('SINE',times(u,820.)));e=g.node('Bevel',samples=2);e.inputs[0].default_value=.002
+ g.set(Base_Color=col,Roughness=plus(plus(g.span(cloud,.3,.7,.28,.38),times(dust,.4)),times(chip,.4)),Metallic=0.,Normal=g.bump(plus(minus(times(g.noise(420.,2.,.5),.25),chip),times(bead,.6)),.3,.0005,under=e.outputs[0]))
+ zinc,g=skin_of('Column anchors');cloud=g.noise(26.,3.,.6,(3,3,8));age=g.span(g.noise(7.,3.,.6,(6,2,2)),.5,.75,0.,1.,True)
+ g.set(Base_Color=g.mix(g.math('MULTIPLY',age,.4),g.vec('SCALE',(.42,.43,.44),scale=g.span(cloud,.3,.7,.8,1.15)),(.16,.075,.035,1)),Metallic=g.math('SUBTRACT',1.,g.math('MULTIPLY',age,.6)),Roughness=g.span(cloud,.3,.7,.42,.62))
+ brass,g=skin_of('Column brass');u,h,wd,kind,nz=marks(g)
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q)
+ xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);v=g.node('CombineXYZ');g.put(v,0,times(u,9.));g.put(v,1,times(h,700.));g.put(v,2,plus(xyz.outputs[0],xyz.outputs[1]))
+ st=g.node('TexNoise');g.put(st,'Scale',1.);g.put(st,'Detail',2.);g.put(st,'Roughness',.5);g.L.new(v.outputs[0],st.inputs['Vector'])
+ rim=g.math('MINIMUM',minus(h,B0),minus(B1,h));ends=minus(wd,g.math('ABSOLUTE',u));au=g.math('ABSOLUTE',u);du=g.math('MINIMUM',au,g.math('ABSOLUTE',minus(au,minus(wd,.06))));dh=minus(h,(B0+B1)/2)
+ head=g.span(g.math('SQRT',plus(times(du,du),times(dh,dh))),.0035,.0048,1.,0.,True)
+ brown=g.math('MAXIMUM',g.span(rim,.001,.009,.8,0.,True),g.span(g.noise(6.,4.,.6,(13,1,8)),.38,.7,0.,.8,True))
+ col=g.vec('SCALE',g.mix(brown,(.72,.50,.19,1),(.22,.13,.055,1)),scale=g.span(st.outputs[0],.3,.7,.86,1.14));col=g.mix(times(g.span(ends,0.,.0015,1.,0.,True),.8),col,(.02,.015,.01,1));col=g.mix(times(head,.4),col,(.05,.035,.02,1))
+ g.set(Base_Color=col,Roughness=plus(.2,times(brown,.25)),Metallic=minus(1.,times(brown,.2)),Normal=g.bump(minus(times(st.outputs[0],.2),times(head,.5)),.3,.0004))
+ seal,g=skin_of('Column sealant');speck=g.span(g.noise(420.,2.,.5,(8,3,7)),.56,.68,0.,1.,True);grit=g.span(g.noise(2.7,3.,.6,(9,2,6)),.3,.66,.15,.6,True)
+ g.set(Base_Color=g.mix(grit,g.vec('SCALE',(.150,.150,.145),scale=g.math('MULTIPLY',g.span(g.noise(30.,3.,.6,(2,2,9)),.3,.7,.8,1.15),g.math('SUBTRACT',1.,g.math('MULTIPLY',speck,.45)))),DUST),Roughness=.88,Metallic=0.)
+ skins=dict(pier=pier,grout=grout,plate=plate,zinc=zinc,seal=seal,brass=brass);faces=0
+ for name,B in bins.items():
+  me=b.data.meshes.new('Column foot '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.polygons.foreach_set('use_smooth',np.ones(len(B['F']),bool))
+  ix=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',ix)
+  for layer,key in (('UV','U'),('UV2','W')):me.uv_layers.new(name=layer).data.foreach_set('uv',np.concatenate(B[key])[ix].astype(np.float32).ravel())
+  me.update();me.normals_split_custom_set_from_vertices(np.concatenate(B['N']).tolist());stand(me,skins[name],None,'Column foot '+name);faces+=len(B['F'])
+ print('COLUMN FEET %d: a pier %.0f x %.0f cm, %.1f cm out of the floor, with %.0f mm chamfers; %.0f mm of grout; a plate %.1f x %.1f x %.1f cm with a %.1f mm weld round the column; %d anchor rods of %.1f mm with nuts %.2f mm across the flats; a joint of %.1f mm; %d batten corners raised; %d faces for %d taken out'%(len(feet),HX*200,HY*200,ZP*100,CH*1000,(ZG-ZP)*1000,PX*200,PY*200,(ZT-ZG)*100,WELD*1000,nuts,ROD*2000,AF*1000,JOINT*1000,raised,faces,gone),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -3076,7 +3230,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_border,real_foot,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
