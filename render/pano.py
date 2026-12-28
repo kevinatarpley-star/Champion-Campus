@@ -650,6 +650,7 @@ STONE=env('STONE',125.)   # stones to a metre: a 9.5 mm surface course shows sto
 OPEN=env('OPEN',0.)        # more of the road with open cracks, to try them: OPEN=.5 opens them everywhere
 GUTTER=(env('SAND_NEAR',.05),env('SAND_FAR',.42))   # how far sand lies out from the kerb of the bridge, metres: the least and the most (real_deck)
 CIRCUIT=tuple(float(v) for v in os.getenv('CIRCUIT','.068,.069,.072').split(','))   # the race track's stone under its binder, a shade lighter than a road's
+WALL=tuple(float(v) for v in os.getenv('WALL','.43,.42,.39').split(','))   # the cast concrete of the drag strip's guard walls
 PAD=tuple(float(v) for v in os.getenv('PAD','.37,.36,.33').split(','))   # the concrete of the drag strip's starting pad
 GRAIN=env('GRAIN',380.)   # grains of sand to a metre on that concrete
 def real_ground():
@@ -966,6 +967,121 @@ def real_strip():
  g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.),Coat_Weight=pool,Coat_Roughness=.03,Coat_IOR=1.33)
  print('DRAG STRIP two lanes of %.2f m without a joint, median %.2f m and shoulders %.2f m sawn every %.2f m, sand of %.1f mm, rubber from 12 burnouts, 2 water boxes (%d faces of water and %d of laid rubber taken out)'%(2*LANE,2*IN,HALF-OUT,CUT,1000./GRAIN,gone[0],gone[1]),flush=True)
 
+def real_wall():
+ # The guard walls of the drag strip (Strip wall; at the stop `strip` the east one runs 5.8 m to the right of the
+ # visitor and ends half a step behind them). Out of the walk each length is a box with knife edges that hangs 2 cm
+ # above the ground, and all of them wear the same small picture, 512 x 128 dots, so the same streaks and the same
+ # ruled dashes come round every 4 m. Here the wall is cast the way the FIA's Specifications of Concrete Walls for
+ # Drag Racing Strips (V1.0, April 2022) ask: 200 mm thick (5.b), 760 mm above the track and 990 mm past the finish
+ # (4.a), a smooth vertical face "such as is obtained by casting the concrete in suitable plywood, metal sheet or
+ # plastic forms" (4.b), joints about 20 mm wide (4.c). The walk has those measures already, and its lengths of 4 m.
+ #   shape    each length keeps its place and size, goes 5 cm into the ground and has its two top edges broken by a
+ #            3/4 in chamfer strip; no two lengths stand to the same hair (1.5 mm out or in, 2 mm up or down), and a
+ #            dark filler board sits a little back in every joint
+ #   forms    plywood sheets 8 ft long leave a fine ridge and a tone of their own, each pour is a shade apart, form
+ #            ties every 2 ft leave two rows of cone holes, and air has left blow holes
+ #   weather  dirt runs down from the top edge in thin streaks of every length, the top is floated by hand and
+ #            darker, a hair crack stands in about every second length with a damp line beside it
+ #   use      rubber dust and dirt lie against the foot on the track side, burnout smoke has greyed the wall beside
+ #            the water box and the line and thrown crumbs of rubber at it, tires have rubbed black smears along it
+ #            in a few places and metal has left pale scrapes; soil has splashed up the back from the lawn
+ # The lamp bases and plinths that share the walk's material keep it. WITHOUT=stripwall leaves the boxes, to compare.
+ if 'stripwall' in os.getenv('WITHOUT',''):return
+ m=next((m for m in b.data.materials if m.name.startswith('Strip wall') and m.use_nodes),None)
+ if m is None:print('STRIP WALL none in this scene',flush=True);return
+ K=dict((k,float(v)) for k,v in re.findall(r'(\w+):(-?[\d.]+)',re.search(r'STRIP=\{([^}]+)\}',open(base+'/track-strip.js').read()).group(1)))
+ CX,S0,HALF=K['x'],K['start'],K['wide']/2;in_=25.4e-3;C,SINK,SHEET,TIE,TIE0,ROW=.75*in_,.05,96*in_,24*in_,12*in_,(.17,.59)
+ blocks=[];gone=0
+ for o in list(b.data.objects):
+  if o.type!='MESH' or m.name not in [k.name for k in o.data.materials if k]:continue
+  out=set()
+  for lo,hi,faces in parts_of(o):
+   e=hi-lo
+   if abs(e[0]-.2)<.004 and abs(e[1]-3.98)<.01 and .7<e[2]<1.05:blocks.append((lo,hi));out.update(int(i) for i in faces)
+  if out:
+   bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in out],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(out)
+ if not blocks:print('STRIP WALL no lengths found: the walls in track-strip.js have changed, so they stay as the walk draws them',flush=True);return
+ blocks.sort(key=lambda q:(round(float(q[0][0]),2),float(q[0][1])));rnd=np.random.default_rng(76);V=[];J=[];last=None;joints=0
+ quad=lambda bag,*p:bag.extend(p)
+ for lo,hi in blocks:
+  dx,dz=rnd.uniform(-.0015,.0015),rnd.uniform(-.002,.002);x0,x1,y0,y1,zb,zt=float(lo[0])+dx,float(hi[0])+dx,float(lo[1]),float(hi[1]),float(lo[2])-SINK,float(hi[2])+dz
+  sec=[(x0,zb),(x0,zt-C),(x0+C,zt),(x1-C,zt),(x1,zt-C),(x1,zb)];A=[(x,y0,z) for x,z in sec];B=[(x,y1,z) for x,z in sec]
+  for i in range(5):quad(V,A[i],A[i+1],B[i+1],B[i])
+  quad(V,A[5],A[4],A[1],A[0]);quad(V,A[4],A[3],A[2],A[1]);quad(V,B[0],B[1],B[4],B[5]);quad(V,B[1],B[2],B[3],B[4])
+  if last and abs(last[0]-float(lo[0]))<.005 and .004<y0-last[2]<.06:
+   # The joint: a filler board the width of the gap, 6 mm back from both faces and a centimetre under the lower top.
+   ya,yb,xa,xb,zf=last[2],y0,max(x0,last[3])+.006,min(x1,last[4])-.006,min(zt,last[5])-C-.01;joints+=1
+   quad(J,(xa,ya,zb),(xa,ya,zf),(xa,yb,zf),(xa,yb,zb));quad(J,(xa,ya,zf),(xb,ya,zf),(xb,yb,zf),(xa,yb,zf));quad(J,(xb,ya,zf),(xb,ya,zb),(xb,yb,zb),(xb,yb,zf))
+  last=(float(lo[0]),y0,y1,x0,x1,zt)
+ cast=m.copy();cast.name='Strip wall cast';board=m.copy();board.name='Strip wall joint'
+ for bag,mat,name in ((V,cast,'Strip wall cast'),(J,board,'Strip wall joints')):
+  if bag:stand(mesh_of(name,np.array(bag,float),np.arange(len(bag)).reshape(-1,4)),mat)
+ g=Nodes(board)
+ for l in list(g.bs.inputs['Base Color'].links):g.L.remove(l)
+ g.set(Base_Color=(.04,.034,.028,1),Roughness=.95)
+ # Where the pad lies beside the wall, and where the first length begins.
+ main=[q for q in blocks if abs(abs(float(q[0][0])+.1-CX)-HALF-.1)<.05];first=min(main or blocks,key=lambda q:float(q[0][1]))
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();hit,loc,*_=s.ray_cast(dep,Vector((CX+HALF-.5,float(first[0][1])+2.,2.)),Vector((0,0,-1)))
+ FOOT=float(loc.z) if hit and 0.<=loc.z<.2 else .03;PITCH=float(first[1][1]-first[0][1])+.02;RUN0=float(first[0][1])+S0-.01;TOPH=float(first[1][2])-FOOT
+ g=Nodes(cast);P=g.spot
+ def xy(x,y):
+  n=g.node('CombineXYZ');g.put(n,0,x);g.put(n,1,y);return n.outputs[0]
+ def fog(x,y,detail=2.,rough=.55):
+  n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',1.);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(xy(x,y),n.inputs['Vector']);return n.outputs[0]
+ def rand(x,y):
+  n=g.node('TexWhiteNoise',noise_dimensions='2D');g.L.new(xy(x,y),n.inputs['Vector']);return n.outputs['Value']
+ def times(*v):
+  out=v[0]
+  for x in v[1:]:out=g.math('MULTIPLY',out,x)
+  return out
+ mul=lambda v,k:g.math('MULTIPLY',v,k)
+ less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+ sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+ off=lambda value,at:g.math('ABSOLUTE',g.math('SUBTRACT',value,at))
+ # On the wall, in metres: d down the strip from the start line, h above the pad, w from the south end of a length.
+ sp=g.node('SeparateXYZ');g.L.new(P,sp.inputs[0]);nn=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],nn.inputs[0])
+ a=g.math('SUBTRACT',sp.outputs[0],CX);sgn=g.math('SIGN',a);d=g.math('ADD',sp.outputs[1],S0);h=g.math('SUBTRACT',sp.outputs[2],FOOT);out_=g.math('MULTIPLY',nn.outputs[0],sgn)
+ topf=g.math('GREATER_THAN',nn.outputs[2],.9);wallf=g.math('LESS_THAN',nn.outputs[2],.3)
+ inner=g.math('MULTIPLY',wallf,g.math('LESS_THAN',out_,-.5));outer=g.math('MULTIPLY',wallf,g.math('GREATER_THAN',out_,.5));longf=g.math('ADD',inner,outer)
+ u=g.math('DIVIDE',g.math('SUBTRACT',d,RUN0),PITCH);blk=g.math('FLOOR',u);w=g.math('SUBTRACT',mul(g.math('FRACT',u),PITCH),.01);dn=g.math('SUBTRACT',TOPH,h)
+ # The pours and the sheets of the form.
+ pour=g.span(rand(blk,sgn),0.,1.,.93,1.07);sheet=g.math('GREATER_THAN',w,SHEET)
+ ply=g.span(rand(g.math('ADD',mul(blk,2.),sheet),g.math('ADD',sgn,mul(outer,5.))),0.,1.,.96,1.04);fin=g.math('MULTIPLY',g.span(off(w,SHEET),.0015,.0045,1.,0.,True),longf)
+ # Form ties: two rows of cone holes, 25 mm across, and a thin run of dirt under each hole of the upper row.
+ dw=mul(g.math('ABSOLUTE',g.math('SUBTRACT',g.math('FRACT',g.math('ADD',g.math('DIVIDE',g.math('SUBTRACT',w,TIE0),TIE),.5)),.5)),TIE)
+ r=g.math('SQRT',g.math('ADD',g.math('POWER',dw,2.),g.math('POWER',g.math('MINIMUM',off(h,ROW[0]),off(h,ROW[1])),2.)));hole=g.math('MULTIPLY',g.span(r,.0105,.0135,1.,0.,True),longf)
+ t=g.math('SUBTRACT',ROW[1],h);run=times(g.span(dw,.004,.014,1.,0.,True),g.span(t,0.,.02,0.,1.),g.span(t,.05,.3,1.,0.,True),g.span(fog(mul(d,3.),7.),.4,.6,0.,1.,True),longf)
+ # Blow holes, where air stayed against the form.
+ vo=g.node('TexVoronoi',feature='F1',voronoi_dimensions='3D');g.put(vo,'Scale',55.);g.L.new(P,vo.inputs['Vector']);vp=g.node('SeparateXYZ');g.L.new(vo.outputs['Color'],vp.inputs[0])
+ ps=g.span(vp.outputs[1],0.,1.,.04,.2);pit=times(g.span(vo.outputs['Distance'],ps,g.math('ADD',ps,.05),1.,0.,True),g.span(vp.outputs[0],.88,.9,0.,1.),wallf)
+ # Rain takes the dirt of the top down the face, further in some places than in others.
+ reach=g.span(fog(mul(d,5.),3.),.25,.75,.08,.62,True);thin=g.math('MAXIMUM',g.span(fog(mul(d,44.),mul(h,1.3),2.,.6),.52,.68,0.,1.,True),g.span(fog(mul(d,17.),mul(h,.8),1.,.5),.56,.7,0.,.8,True))
+ streak=times(thin,g.span(dn,0.,reach,1.,0.,True),g.span(fog(mul(d,.45),5.),.36,.64,.5,1.,True),longf)   # in stretches: water leaves the top where it lies lowest
+ wash=times(g.span(dn,0.,.1,1.,0.,True),g.span(fog(mul(d,.9),1.),.3,.7,.3,1.,True),longf)
+ # Against the foot: rubber dust and dirt on the track side, soil off the lawn on the back.
+ lift=g.math('ADD',sway(fog(mul(d,2.3),11.,2.,.6),.1),sway(fog(mul(d,19.),4.,2.,.6),.03));low=g.math('ADD',h,lift);grime=g.math('MULTIPLY',g.math('MAXIMUM',g.span(low,.01,.15,.8,0.,True),g.span(g.math('ADD',h,mul(lift,.2)),.006,.03,1.,0.,True)),inner);splash=g.math('MULTIPLY',g.span(low,0.,.24,1.,0.,True),outer)
+ jd=g.math('MINIMUM',w,g.math('SUBTRACT',PITCH-.02,w));leak=times(g.span(g.math('ADD',jd,sway(fog(mul(h,9.),mul(blk,1.7)),.05)),0.,.07,1.,0.,True),g.span(h,.1,.75,1.,.25),g.span(fog(mul(h,3.),mul(blk,5.3)),.3,.6,.2,1.,True),longf)
+ # Burnouts: smoke greys the wall beside the water box and the line, and crumbs of rubber stick to it.
+ haze=times(g.span(d,-24.,-15.,0.,1.,True),g.span(d,6.,40.,1.,0.,True),inner,g.span(h,0.,.7,1.,.35),g.span(fog(mul(d,.7),mul(h,2.)),.3,.7,.4,1.,True))
+ bit=g.node('TexVoronoi',feature='F1',voronoi_dimensions='2D');g.put(bit,'Scale',28.);g.L.new(xy(d,h),bit.inputs['Vector']);pk=g.node('SeparateXYZ');g.L.new(bit.outputs['Color'],pk.inputs[0])
+ size=g.span(pk.outputs[1],0.,1.,.04,.15);fleck=times(g.span(bit.outputs['Distance'],size,g.math('ADD',size,.06),1.,0.,True),g.span(pk.outputs[0],.88,.9,0.,1.),haze)
+ # A tire rubbed along the wall leaves a black smear that wanders, in fine lines; metal leaves a pale scrape.
+ hs=g.math('ADD',h,sway(fog(mul(d,.5),2.),.06));some=g.span(fog(mul(d,.06),9.),.5,.62,0.,1.,True);band=g.math('MULTIPLY',g.span(h,.1,.22,0.,1.,True),g.span(h,.5,.66,1.,0.,True))
+ scuff=times(g.span(fog(mul(d,.32),mul(hs,8.5),1.,.5),.66,.73,0.,1.,True),g.span(fog(mul(d,1.7),mul(h,150.),1.,.5),.3,.7,.45,1.,True),some,band,inner)
+ scrape=times(g.span(fog(mul(d,.45),mul(hs,70.),0.,.5),.71,.75,0.,1.,True),some,band,inner)
+ # A hair crack from top to foot in about every second length, with a damp line beside it.
+ wc=g.math('ADD',1.1,mul(rand(blk,g.math('ADD',sgn,3.)),1.9));has=g.math('GREATER_THAN',rand(blk,g.math('ADD',sgn,7.)),.55)
+ cd=off(g.math('ADD',w,g.math('ADD',sway(fog(mul(h,7.),mul(blk,3.1)),.05),sway(fog(mul(h,60.),blk),.006))),wc)
+ crack=times(g.span(cd,.0006,.0018,1.,0.,True),has,longf);damp=times(g.span(cd,0.,.02,1.,0.,True),has,longf,g.span(fog(mul(h,5.),blk),.3,.7,.3,1.,True))
+ # Colour: concrete in soft clouds, pour by pour and sheet by sheet, the weathered top, then what lies on it.
+ tone=times(pour,ply,g.span(g.noise(.6,3.,.55),.3,.7,.93,1.07),g.span(g.noise(9.,2.,.6,(4,1,8)),.3,.7,.955,1.045),g.span(g.noise(2.4,3.,.6,(6,2,3)),.3,.7,.95,1.05),g.span(g.noise(150.,2.,.6,(2,2,5)),.3,.7,.96,1.04))
+ tone=g.math('MULTIPLY',tone,g.math('ADD',1.,mul(topf,g.math('SUBTRACT',g.span(g.noise(2.2,3.,.6,(7,7,1)),.3,.7,.72,.98,True),1.))))
+ col=g.vec('SCALE',WALL,scale=times(tone,less(streak,.3),less(wash,.12),less(run,.14),less(leak,.16),less(fin,.1),less(pit,.55),less(hole,.7),less(damp,.12),less(crack,.5),less(haze,.2),g.math('ADD',1.,mul(scrape,.3))))
+ col=g.mix(mul(grime,.72),col,(.06,.058,.055,1));col=g.mix(mul(splash,.5),col,(.13,.10,.06,1));col=g.mix(mul(scuff,.85),col,(.016,.016,.018,1));col=g.mix(mul(fleck,.6),col,(.02,.02,.021,1))
+ rough=g.math('SUBTRACT',g.math('ADD',g.span(g.noise(1.3,2.,.5,(1,5,2)),.3,.7,.72,.86),g.math('ADD',mul(topf,.08),mul(grime,.06))),mul(scuff,.2))
+ height=g.math('SUBTRACT',g.math('ADD',mul(fin,.0012),mul(g.noise(420.,2.,.6,(3,3,3)),.00025)),g.math('ADD',g.math('ADD',mul(pit,.003),mul(hole,.006)),mul(crack,.001)))
+ g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.))
+ print('STRIP WALL %d lengths of %.2f m cast again with a %.0f mm chamfer, %d joints filled, pad at %.3f m, first length from %.2f m (%d faces of the boxes taken out)'%(len(blocks),PITCH-.02,C*1000,joints,FOOT,RUN0,gone),flush=True)
 def real_pool():
  # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
  # floor straight through it, and the net of light that ripples throw is laid on the tiles.
@@ -2719,7 +2835,7 @@ def real_scene():
  if stop.get('halls'):real_halls();lap_('halls')
  no_painted_skyline();real_sky();lap_('sky');real_pieces();lap_('pieces');real_forest();lap_('forest')
 def real_materials():
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_paving,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
 
 # ---- The campus as exported, material by material.
 def load(file):
