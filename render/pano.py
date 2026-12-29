@@ -1090,6 +1090,141 @@ def real_wall():
  height=g.math('SUBTRACT',g.math('ADD',mul(fin,.0012),mul(g.noise(420.,2.,.6,(3,3,3)),.00025)),g.math('ADD',g.math('ADD',mul(pit,.003),mul(hole,.006)),mul(crack,.001)))
  g.set(Base_Color=col,Roughness=rough,Normal=g.bump(height,1.,1.))
  print('STRIP WALL %d lengths of %.2f m cast again with a %.0f mm chamfer, %d joints filled, pad at %.3f m, first length from %.2f m (%d faces of the boxes taken out)'%(len(blocks),PITCH-.02,C*1000,joints,FOOT,RUN0,gone),flush=True)
+POOL_LIP=None   # how high the tile of the pool's walls goes: real_coping sets it, to the mortar under its stones, and real_pool reads it
+def real_coping():
+ # The stone edge round the pool, 3.7 m in front of a visitor at `pool` and below the eye. The walk stands 52 plain
+ # blocks on the deck for it (pavilion.js): each 24 cm high and 40 cm wide, knife sharp, one flat ivory from the
+ # deck to the top, with an open slit between two of them, and a bar of blue light stuck on their inner face. So
+ # the pool read as a tank with toy bricks round it. Here it is built as a pool is built, at the walk's place and to
+ # the walk's height:
+ #   coping   precast concrete coping stones on a bed of mortar (Stepstone, Square Modular Pool Coping: straights of
+ #            16 x 24 x 2 1/2 in and corners of 16 x 16 x 2 1/2 in, "4,000 PSI Hardrock Concrete", "Stippled or
+ #            Sandblast", "All sizes are nominal"). They hang 1 in over the water (Belgard: "a consistent 1-inch
+ #            overhang"), level, with 1/2 in of mortar between two stones and under them (Unilock, How to install
+ #            pool coping: "1/2\" mortar joint or butt joint", "accommodate 1/2\" (12mm) mortar between it and the
+ #            coping"). A side is laid from full stones, with the cut ones a mason needs to close it. No two stones
+ #            lie to the same hair
+ #   riser    the low wall under the stones, toward the deck, faced with the same maker's riser tile (6 x 12 x 1 in),
+ #            1/4 in of grout between two tiles, 3/4 in back from the edge of the stones, its foot behind the boards
+ #   tile     the tile of the basin runs up to the mortar under the stones, so a band of it shows over the water
+ #   light    the walk's line of blue light as a slim strip tucked up under the nose of the stones
+ # Wear and weather are colour, shine and relief in the skin: every stone a shade apart, sand and small stones at
+ # the sandblasted surface, clouds from the mould, dirt beside each joint and in a streak down the faces under it,
+ # damp patches along the nose where water was splashed, small chips along the arrises, dust at the foot of the
+ # riser. The 3/16 in of the eased arris, the 3/4 in, the cut stones, the joint of the riser tiles and every mark
+ # are this lane's: no sheet gives them. A kerb that is not as the walk has it stays the walk's, and the run says
+ # so. WITHOUT=coping leaves the walk's blocks, to compare.
+ global POOL_LIP
+ if 'coping' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;Z=np.array((0.,0.,1.))
+ def world(o):
+  me=o.data;k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ named=lambda o,n_:o.type=='MESH' and len(o.data.materials)>0 and o.data.materials[0] is not None and o.data.materials[0].name.startswith(n_)
+ water=next((o for o in b.data.objects if named(o,'Pool water')),None)
+ if not water:return
+ w=world(water);x0,y0,lo=w.min(0);x1,y1,hi=w.max(0);cx,cy,level=(x0+x1)/2,(y0+y1)/2,(lo+hi)/2;A,B_=(x1-x0)/2,(y1-y0)/2
+ kerb=None;line=None
+ for o in b.data.objects:
+  if not (named(o,'Finish') or named(o,'LED')):continue
+  w=world(o)
+  if len(w)<24:continue
+  d=np.maximum(np.abs(w[:,0]-cx)-A,np.abs(w[:,1]-cy)-B_)
+  if named(o,'LED'):
+   if d.min()>-.06 and d.max()<.05 and abs(w[:,2].mean()-level)<.15:line=o
+   continue
+  ok=(d>-.05)&(d<.6)&(w[:,2]>level-.2)&(w[:,2]<level+.25)
+  if ok.sum()>=24*40 and (kerb is None or ok.sum()>kerb[1].sum()):kerb=(o,ok,w)
+ WC,MOD,TC,J,OV,BED,EASE=16*in_,24*in_,2.5*in_,.5*in_,1*in_,.5*in_,.1875*in_;RT,RL,RH,RJ,SET=1*in_,12*in_,6*in_,.25*in_,.75*in_
+ ai,bi=A-OV,B_-OV;ao,bo=ai+WC,bi+WC
+ if kerb:
+  o,ok,w=kerb;TOP=float(w[ok,2].max());FOOT=float(w[ok,2].min());OX=float(np.abs(w[ok,0]-cx).max());OY=float(np.abs(w[ok,1]-cy).max());U=TOP-TC;LIP=U-BED
+ if not kerb or not (abs(ao-OX)<.06 and abs(bo-OY)<.06 and LIP>level+.015 and FOOT<LIP-RH+.02):
+  print('POOL COPING not built: the kerb round the pool in pavilion.js %s, so it stays as the walk draws it'%('was not found' if not kerb else 'has changed (%.3f %.3f | %.3f %.3f | %.3f %.3f)'%(FOOT,TOP,OX,OY,ao,bo)),flush=True);return
+ # The deck beside the kerb: the top of the boards.
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();DK=[]
+ for px,py in ((cx,cy-OY-.06),(cx,cy+OY+.06),(cx-OX-.06,cy),(cx+OX+.06,cy)):
+  hit,loc,*_=s.ray_cast(dep,Vector((px,py,TOP+.3)),Vector((0,0,-1)))
+  if hit and FOOT-.05<loc.z<TOP-.05:DK.append(float(loc.z))
+ DECK=float(np.median(DK)) if DK else FOOT+.025
+ rnd=np.random.default_rng(47);V=[];F=[];P=[];E=[];NO=[];n=0;VG=[];FG=[];VL=[];FL=[]
+ def section(w_,z0,z1,r):
+  # A stone cut across: (metres from its front edge, height), every arris eased to r.
+  out=[]
+  for uc,zc,q0 in ((r,z0+r,math.pi),(w_-r,z0+r,1.5*math.pi),(w_-r,z1-r,0.),(r,z1-r,.5*math.pi)):out+=[(uc+r*math.cos(q0+q),zc+r*math.sin(q0+q)) for q in np.linspace(0,math.pi/2,4)]
+  return np.array(out)
+ at=lambda p0,t,nn,s_,u:(p0[0]+s_*t[0]+u*nn[0],p0[1]+s_*t[1]+u*nn[1])
+ def piece(p0,t,nn,L,sec,tag,wet=None):
+  # One stone or tile: its section from one end to the other. Each point knows how far it is from the nearer end
+  # (Edge) and from the front edge (Nose), for the dirt at the joints and the damp at the water.
+  nonlocal n
+  m=len(sec);t_=np.array((t[0],t[1],0.));n_=np.array((nn[0],nn[1],0.));q0=np.array((p0[0],p0[1],0.))
+  for s_,e in ((0.,0.),(L/2,L/2),(L,0.)):V.append(q0+s_*t_+sec[:,0:1]*n_+sec[:,1:2]*Z);E.extend([e]*m);NO.extend(sec[:,0].tolist() if wet is None else [wet]*m)
+  for i in range(2):
+   for p in range(m):q=(p+1)%m;F.append((n+i*m+p,n+(i+1)*m+p,n+(i+1)*m+q,n+i*m+q));P.append(tag)
+  F.append(tuple(n+p for p in range(m)));F.append(tuple(n+2*m+p for p in reversed(range(m))));P.extend((tag,tag));n+=3*m
+ def block_(c1,c2,z0,z1,V_=None,F_=None):
+  V_=VG if V_ is None else V_;F_=FG if F_ is None else F_
+  xa,xb=sorted((c1[0],c2[0]));ya,yb=sorted((c1[1],c2[1]));k=8*len(V_)
+  V_.append(np.array([(xa,ya,z0),(xb,ya,z0),(xb,yb,z0),(xa,yb,z0),(xa,ya,z1),(xb,ya,z1),(xb,yb,z1),(xa,yb,z1)]));F_.extend(tuple(k+i for i in f) for f in ((3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)))
+ def run(S):
+  # Full stones from one end and the cut ones that close the side: one, or two halves where one would be a sliver.
+  k=int((S-J)//MOD);rem=S-J-k*MOD
+  if rem<.004:return [MOD-J+rem/max(k,1)]*k
+  if rem-J>=.25:return [MOD-J]*k+[rem-J]
+  return [(rem+MOD)/2-J]+[MOD-J]*(k-1)+[(rem+MOD)/2-J]
+ # ---- The coping: four sides between four corner stones, the nose 1 in over the water.
+ sec=section(WC,U,TOP,EASE);stones=0;cut=[]
+ for i,(p0,t,nn,S) in enumerate((((cx-ai,cy-bi),(1,0),(0,-1),2*ai),((cx+ai,cy+bi),(-1,0),(0,1),2*ai),((cx+ai,cy-bi),(0,1),(1,0),2*bi),((cx-ai,cy+bi),(0,-1),(-1,0),2*bi))):
+  Ls=run(S);Ls=Ls[::-1] if i%2 else Ls;s_=0.
+  for L in Ls:
+   block_(at(p0,t,nn,s_-.0008,.002),at(p0,t,nn,s_+J+.0008,WC-.002),U+.001,TOP-.002)
+   piece(at(p0,t,nn,s_+J,rnd.uniform(-.0015,.0015)),t,nn,L,sec+np.array((0.,rnd.uniform(-.001,.001))),rnd.uniform());s_+=J+L;stones+=1
+   if L<MOD-J-.001:cut.append(L)
+  block_(at(p0,t,nn,S-J-.0008,.002),at(p0,t,nn,S+.0008,WC-.002),U+.001,TOP-.002)
+ for sx in (-1,1):
+  for sy in (-1,1):piece((cx+sx*ai,cy+sy*bi),(sx,0),(0,sy),WC,sec+np.array((0.,rnd.uniform(-.001,.001))),rnd.uniform(),wet=.3)
+ # ---- The riser under it, toward the deck: tiles on a wall, and the bed of mortar the stones lie in.
+ RFx,RFy=ao-SET,bo-SET;rsec=section(RT,LIP-RH,LIP,.002);tiles=0
+ for i,(p0,t,nn,S) in enumerate((((cx-RFx,cy-RFy),(1,0),(0,1),2*RFx),((cx+RFx,cy+RFy),(-1,0),(0,-1),2*RFx),((cx+RFx,cy-RFy),(0,1),(-1,0),2*RFy),((cx-RFx,cy+RFy),(0,-1),(1,0),2*RFy))):
+  block_(at(p0,t,nn,0.,.002),at(p0,t,nn,S,RT+.02),FOOT,LIP);Ls=[];pos=0.
+  while pos<S-.03:L=min(RL-RJ,S-pos);Ls.append(L);pos+=L+RJ
+  Ls=Ls[::-1] if i%2 else Ls;pos=0.
+  for L in Ls:piece(at(p0,t,nn,pos,rnd.uniform(-.0006,.0006)),t,nn,L,rsec,rnd.uniform(),wet=1.);pos+=L+RJ;tiles+=1
+ e=.004
+ for sy in (-1,1):block_((cx-RFx+e,cy+sy*(B_+e)),(cx+RFx-e,cy+sy*(RFy-e)),LIP-e,U+.0015)
+ for sx in (-1,1):block_((cx+sx*(A+e),cy-B_-e),(cx+sx*(RFx-e),cy+B_+e),LIP-e,U+.0015)
+ # ---- Skins.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);DUST=(.33,.30,.25,1)
+ tone=lambda k,d:tuple(float(v) for v in os.getenv(k,d).split(','))
+ stone=b.data.materials.new('Pool coping stone');g=Nodes(stone);att=lambda k:g.node('Attribute',attribute_name=k).outputs['Fac'];who,edge,nose=att('Piece'),att('Edge'),att('Nose')
+ up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0]);nz=up.outputs[2];xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);h=xyz.outputs[2]
+ top=g.span(nz,.55,.9,0.,1.,True);face=minus(1.,top);arris=times(g.span(nz,.2,.45,0.,1.,True),g.span(nz,.8,.95,1.,0.,True))
+ sand=g.span(g.noise(620.,2.,.5,(1,4,7)),.3,.7,.92,1.08);dark=g.span(g.noise(230.,2.,.5,(6,1,3)),.66,.72,1.,.74,True);pale=g.span(g.noise(260.,2.,.5,(2,9,5)),.68,.74,1.,1.14,True)
+ cloud=times(g.span(g.noise(2.6,4.,.6,(4,6,1)),.3,.7,.94,1.06),g.span(g.noise(11.,3.,.6,(7,7,3)),.3,.7,.96,1.04))
+ col=g.vec('SCALE',tone('COPING','.60,.58,.50'),scale=times(times(times(g.span(who,0.,1.,.94,1.06),sand),times(dark,pale)),cloud))
+ wav=times(minus(g.noise(34.,3.,.6,(3,8,1)),.5),.012);grime=times(g.span(plus(edge,wav),0.,.016,1.,0.,True),g.span(g.noise(7.,3.,.6,(5,5,2)),.42,.72,0.,1.,True))
+ run_=times(times(g.span(plus(edge,times(wav,2.)),0.,.03,1.,0.,True),face),g.span(g.noise(9.,3.,.6,(8,1,6)),.35,.65,.2,1.,True))
+ damp=times(times(top,g.span(plus(nose,times(minus(g.noise(8.,3.,.6,(2,2,9)),.5),.12)),.03,.17,1.,0.,True)),g.span(g.noise(1.1,3.,.6,(8,2,2)),.50,.64,0.,1.,True))
+ chip=times(arris,g.span(g.noise(70.,2.,.5,(9,6,2)),.70,.76,0.,1.,True));foot=times(face,g.span(plus(h,times(minus(g.noise(14.,3.,.6,(1,7,7)),.5),.03)),DECK,DECK+.06,1.,0.,True))
+ c2=g.mix(times(damp,env('COPING_DAMP',.3)),col,g.vec('SCALE',col,scale=.7));c2=g.mix(times(grime,.3),c2,(.10,.095,.085,1));c2=g.mix(times(run_,.18),c2,(.12,.115,.10,1));c2=g.mix(chip,c2,g.vec('SCALE',col,scale=1.18));c2=g.mix(times(foot,.3),c2,DUST)
+ g.set(Base_Color=c2,Metallic=0.,Roughness=minus(plus(.82,times(grime,.05)),times(damp,.5)),Normal=g.bump(plus(times(g.noise(900.,2.,.5,(3,3,3)),.6),times(chip,-1.)),.35,.0006))
+ grout=b.data.materials.new('Pool coping mortar');g=Nodes(grout);cloud=g.noise(40.,3.,.6,(3,3,8));grit=g.span(g.noise(300.,2.,.5,(5,2,6)),.6,.72,0.,1.,True)
+ g.set(Base_Color=g.mix(times(grit,.4),g.vec('SCALE',tone('MORTAR','.38,.365,.33'),scale=g.span(cloud,.3,.7,.82,1.12)),(.16,.15,.13,1)),Roughness=.92,Metallic=0.)
+ # ---- The walk's blocks go, the stones come; the line of light moves up under the nose.
+ faces=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)];gone=len(faces)
+ bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update()
+ me=b.data.meshes.new('Pool coping');me.from_pydata(np.concatenate(V).tolist(),[],F);me.update()
+ bm=bmesh.new();bm.from_mesh(me);bmesh.ops.recalc_face_normals(bm,faces=bm.faces);bm.to_mesh(me);bm.free();me.update()
+ me.attributes.new('Piece','FLOAT','FACE').data.foreach_set('value',np.asarray(P,np.float32));me.attributes.new('Edge','FLOAT','POINT').data.foreach_set('value',np.asarray(E,np.float32));me.attributes.new('Nose','FLOAT','POINT').data.foreach_set('value',np.asarray(NO,np.float32))
+ stand(me,stone,None,'Pool coping')
+ me=b.data.meshes.new('Pool coping mortar');me.from_pydata(np.concatenate(VG).tolist(),[],FG);me.update();stand(me,grout,None,'Pool coping mortar')
+ if line:
+  for sy in (-1,1):block_((cx-A+.05,cy+sy*(B_-.012)),(cx+A-.05,cy+sy*(B_-.002)),U-.005,U,VL,FL)
+  for sx in (-1,1):block_((cx+sx*(A-.012),cy-B_+.05),(cx+sx*(A-.002),cy+B_-.05),U-.005,U,VL,FL)
+  me=line.data;me.clear_geometry();me.from_pydata(np.concatenate(VL).tolist(),[],FL);me.update();line.matrix_world=Matrix.Identity(4)
+ POOL_LIP=LIP
+ print('POOL COPING round a pool of %.2f x %.2f m: %d stones of %.0f x %.0f x %.1f mm and 4 corner stones, %d of them cut (%s mm), the nose %.0f mm over the water and %.0f mm above it, arrises eased to %.1f mm, %.1f mm of mortar between two and under them; a riser of %d tiles of %.0f x %.0f mm with %.1f mm of grout, %.0f mm back from the edge of the stones, %.0f mm of it above the deck, which is %.0f mm up; the tile of the basin to %.0f mm above the water; the line of light %s; %d faces for %d taken out'%(2*A,2*B_,stones,WC*1000,(MOD-J)*1000,TC*1000,len(cut),', '.join('%.0f'%(L*1000) for L in sorted(set(round(L,3) for L in cut))),OV*1000,(U-level)*1000,EASE*1000,J*1000,tiles,RL*1000-RJ*1000,RH*1000,RJ*1000,SET*1000,(LIP-DECK)*1000,DECK*1000,(LIP-level)*1000,'under the nose' if line else 'not found',len(F)+len(FG)+len(FL),gone),flush=True)
+
 def real_pool():
  # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
  # floor straight through it, and the net of light that ripples throw is laid on the tiles.
@@ -1121,10 +1256,10 @@ def real_pool():
  m=b.data.materials.new('Pool tiles');g=Nodes(m);c=g.node('TexCoord');V=[];F=[];U=[]
  def wall(a,c_,d,e,w_,h_):
   n=len(V);V.extend([a,c_,d,e]);F.append((n,n+1,n+2,n+3));U.extend([(0,0),(w_,0),(w_,h_),(0,h_)])
- W_,H_=x1-x0,y1-y0;lip=top+.012
+ W_,H_=x1-x0,y1-y0;lip=POOL_LIP if POOL_LIP is not None else top+.012;tall=round(lip-deep,4)   # the tile goes up to the mortar under the coping stones, where real_coping has laid them
  wall((x0,y0,deep),(x1,y0,deep),(x1,y1,deep),(x0,y1,deep),W_,H_)
- wall((x0,y1,deep),(x1,y1,deep),(x1,y1,lip),(x0,y1,lip),W_,1.36);wall((x1,y0,deep),(x0,y0,deep),(x0,y0,lip),(x1,y0,lip),W_,1.36)
- wall((x0,y0,deep),(x0,y1,deep),(x0,y1,lip),(x0,y0,lip),H_,1.36);wall((x1,y1,deep),(x1,y0,deep),(x1,y0,lip),(x1,y1,lip),H_,1.36)
+ wall((x0,y1,deep),(x1,y1,deep),(x1,y1,lip),(x0,y1,lip),W_,tall);wall((x1,y0,deep),(x0,y0,deep),(x0,y0,lip),(x1,y0,lip),W_,tall)
+ wall((x0,y0,deep),(x0,y1,deep),(x0,y1,lip),(x0,y0,lip),H_,tall);wall((x1,y1,deep),(x1,y0,deep),(x1,y0,lip),(x1,y1,lip),H_,tall)
  basin=stand(mesh_of('Pool basin',np.array(V),np.array(F),np.array(U)),m)
  uv=g.vec('SCALE',g.node('UVMap').outputs[0],scale=1/1.2)
  def tex(f,linear=False):
@@ -1134,7 +1269,9 @@ def real_pool():
  for scale,shift in ((2.1,(3.,1.,0.)),(2.9,(11.,7.,0.))):
   bend=g.node('TexNoise');g.put(bend,'Scale',1.7);g.L.new(g.vec('ADD',g.spot,shift),bend.inputs['Vector']);v=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(v,'Scale',scale);g.L.new(g.vec('ADD',g.vec('ADD',g.spot,shift),g.vec('SCALE',bend.outputs[1],scale=.55)),v.inputs['Vector'])
   line=g.math('POWER',g.span(v.outputs[0],0.,.20,1.,0.,True),2.6);net=line if net is None else g.math('MAXIMUM',net,line)
- g.set(Base_Color=g.vec('SCALE',col,scale=g.math('ADD',.74,g.math('MULTIPLY',net,1.15))),Roughness=.35,Normal=g.normal(tex(tile+'-bumps.jpg',True),.5))
+ # The net of light lies on the tiles under the water only: the band of tile above it, up to the coping stones, is dry.
+ xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);wet=g.span(xyz.outputs[2],top-.012,top+.004,1.,0.,True)
+ g.set(Base_Color=g.vec('SCALE',col,scale=g.math('ADD',g.math('MULTIPLY',g.math('ADD',.74,g.math('MULTIPLY',net,1.15)),wet),g.math('MULTIPLY',g.math('SUBTRACT',1.,wet),.9))),Roughness=.35,Normal=g.normal(tex(tile+'-bumps.jpg',True),.5))
  # The body of the water reaches a little into the tiles: with a gap of air there, light bounces off the foot of the water and the tiles go black.
  e=.05;box=[(x0,y0),(x1,y0),(x1,y1),(x0,y1)];foot=[(x0-e,y0-e),(x1+e,y0-e),(x1+e,y1+e),(x0-e,y1+e)];V=np.array([(x,y,deep-e) for x,y in foot]+[(x,y,top) for x,y in box]);F=np.array([(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
  m=b.data.materials.new('Clear water');g=Nodes(m);g.set(Base_Color=(1,1,1,1),Roughness=0.,IOR=1.333);g.bs.inputs['Transmission Weight'].default_value=1.
@@ -5164,7 +5301,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
