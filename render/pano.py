@@ -4173,6 +4173,93 @@ def real_toollabels():
  Vs=np.concatenate(V);me=mesh_of('Tool wall size labels',Vs,np.arange(len(Vs)).reshape(-1,4),np.concatenate(UV));stand(me,m,None,'Tool wall size labels')
  print('TOOL LABELS under the wrenches: %d labels of %.0f mm tape %.2f mm thick, %.0f to %.0f mm long, figures %.0f mm high (%s to %s), their middle %.3f m up and %.0f mm under the middle of the wrenches, up to %.1f degrees out of level; a sheet of %d x %d dots; %d faces for %d taken out'%(len(words),TAPE/MM,TT/MM,min(LEN),max(LEN),FIG,words[0],words[-1],ROW,(HB-ROW)*1000,max(abs(v) for v in off),AW,AH,len(Vs)//4,gone),flush=True)
 
+def real_toolletters():
+ # The word TOOLS on the wall over the board at the Tool wall: the upper third of the first look of a visitor at
+ # `toolwall`, 1.7 m from the eye and above it. The walk letters it on a sheet in the air 10 mm in front of the wall,
+ # in white that gives light of its own (plaza.js, the shared sheet of signs), so the word shone flat and razor sharp
+ # in the shade, with a soft halo round it, like a word on a screen. Here it is the same word in the same face at
+ # the same place and size, as a sign shop cuts and hangs it:
+ #   letters  flat cut aluminium letters (Gemini: alloy 5052, in 1/8 to 1 in plate), each one piece of 1/2 in plate,
+ #            every edge eased (the maker eases letters of 6 to 30 in from 1/4 in plate up) and painted white
+ #   studs    each letter drilled and tapped for 10-24 studs, three to a letter and four to an O, each stud in an
+ #            aluminium spacer 1/2 in long, raw as the maker sends them: a letter stands 1/2 in clear of the wall
+ #   by hand  hung from the paper pattern that comes with the letters: each up to half a millimetre off its place
+ #            and a tenth of a degree out of level
+ # Wear: satin paint with the fine peel of a spray gun, a little dust on what faces up. No light of their own: the
+ # day lights them, and they throw their shadow on the navy. The walk's word is found on the wall by its finish
+ # (Sign) and its place over the board, and the wall behind it by a ray. WITHOUT=toolletters leaves the word as the
+ # walk letters it, to compare.
+ if 'toolletters' in os.getenv('WITHOUT',''):return
+ T_=TOOL_BOARD;font=next((f for f in ('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if os.path.exists(f)),None)
+ if not T_ or not font:print('TOOL LETTERS not made: %s, so the word stays as the walk letters it'%('the board of the tool wall was not found' if not T_ else 'no bold sans-serif face is installed'),flush=True);return
+ from PIL import Image, ImageDraw, ImageFont, ImageFilter
+ FACE,r,n,C=(T_[k] for k in ('FACE','r','n','C'));Z=np.array((0.,0.,1.));in_=25.4e-3;WORD='TOOLS'
+ THICK,OFF,EASE,OD=env('LETTER_THICK',.5)*in_,env('LETTER_OFF',.5)*in_,env('LETTER_EASE',1/32)*in_,.5*in_
+ def world_of(o):
+  me=o.data;k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ # A point by how far it is across the wall (to the visitor's right), out of the board's face and up.
+ at=lambda p:(lambda p:FACE+p[:,0:1]*r-p[:,1:2]*n+(p[:,2:3]-C[2])*Z)(np.asarray(p,float).reshape(-1,3))
+ # ---- The walk's word: one sheet of four corners on the wall, over the board.
+ found=[]
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Sign'):continue
+  w=world_of(o);a=(w-FACE)@r;e=-((w-FACE)@n);h=w[:,2];ok=(np.abs(a)<.62)&(e>-.06)&(e<-.012)&(h>C[2]+.55)&(h<C[2]+1.2)
+  if ok.any():found.append((o,ok,a[ok],e[ok],h[ok]))
+ if sum(int(f[1].sum()) for f in found)!=4:print('TOOL LETTERS not made: %d corners of lettering lie on the wall over the board where one word needs 4, so the word stays as the walk letters it'%sum(int(f[1].sum()) for f in found),flush=True);return
+ o,ok,a_,e_,h_=found[0];A0,A1,H0,H1,E=(float(v) for v in (a_.min(),a_.max(),h_.min(),h_.max(),e_.mean()))
+ out=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)]
+ bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in out],context='FACES');bm.to_mesh(o.data);bm.free();gone=len(out)
+ # ---- The face of the wall behind it: three rays from in front of the board. The walk has it 10 mm behind its sheet.
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();hits=[]
+ for a in (A0+.1,(A0+A1)/2,A1-.1):
+  hit,loc,*_=s.ray_cast(dep,Vector(at((a,.3,(H0+H1)/2))[0]),Vector(n),distance=.6)
+  if hit:hits.append(-float((np.array(loc)-FACE)@n))
+ rayed=bool(hits) and abs(float(np.median(hits))-(E-.01))<.02;WALL=float(np.median(hits)) if rayed else E-.01;BACK=WALL+OFF
+ # ---- Where the walk writes the word on its sheet (label() in studio.js): bold, .88 of the sheet's height to an em,
+ # in the middle of the sheet, with the middle of the em .535 of the height down from the top.
+ WIDE,HIGH=A1-A0,H1-H0;ratio=WIDE/HIGH;W_=min(2048,max(128,math.ceil(ratio*112-1e-4)));H_=max(32,round(W_/ratio));EM=round(H_*.88)*HIGH/H_
+ P=2000;face=ImageFont.truetype(font,P);asc,desc=face.getmetrics();pens=[face.getlength(WORD[:i])/P for i in range(len(WORD)+1)]
+ BASE=H1-.535*HIGH-(asc-desc)/2/P*EM;LEFT=(A0+A1)/2-pens[-1]*EM/2;CAP=-face.getbbox('T',anchor='ls')[1]/P*EM
+ # ---- The letters: the outline of the face, cut from plate, with eased edges. Blender sizes a face its own way, so a T is measured first.
+ vf=b.data.fonts.load(font)
+ def cut(ch,size,thick=0.,ease=0.):
+  cu=b.data.curves.new('Tool wall letter','FONT');cu.body=ch;cu.font=vf;cu.size=size;cu.align_x='LEFT';cu.resolution_u=16;cu.fill_mode='BOTH'
+  if thick:cu.extrude=thick/2-ease;cu.bevel_depth=ease;cu.bevel_resolution=2;cu.offset=-ease
+  o=b.data.objects.new('Tool wall letter',cu);s.collection.objects.link(o);b.context.view_layer.update()
+  me=b.data.meshes.new_from_object(o.evaluated_get(b.context.evaluated_depsgraph_get()));b.data.objects.remove(o);b.data.curves.remove(cu)
+  k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);return me,co.reshape(-1,3).astype(np.float64)
+ me,co=cut('T',1.);SIZE=CAP/float(co[:,1].max()-co[:,1].min());b.data.meshes.remove(me)
+ def studs(ch):
+  # Where the studs go: in the middle of the stroke, clear of every edge by the spacer and 4 mm more.
+  want=dict(T=((.12,.91),(.88,.91),(.5,.10)),O=((.5,.94),(.5,.06),(.07,.5),(.93,.5)),L=((.11,.90),(.11,.09),(.85,.09)),S=((.5,.94),(.5,.5),(.5,.06))).get(ch,((.5,.9),(.15,.1),(.85,.1)))
+  D=200;f2=ImageFont.truetype(font,D);x0,y0,x1,y1=f2.getbbox(ch,anchor='ls');pad=4;im=Image.new('L',(x1-x0+2*pad,y1-y0+2*pad),0)
+  ImageDraw.Draw(im).text((pad-x0,pad-y0),ch,font=f2,fill=255,anchor='ls');k=max(1,int(round((OD/2+.004)/EM*D)));core=np.asarray(im.filter(ImageFilter.MinFilter(2*k+1)))>127
+  if not core.any():core=np.asarray(im)>127
+  ys,xs=np.nonzero(core);got=[]
+  for fx,fy in want:
+   j=int(np.argmin((xs-pad-fx*(x1-x0))**2+(ys-pad-(1-fy)*(y1-y0))**2));got.append(((xs[j]+.5-pad+x0)/D*EM,-(ys[j]+.5-pad+y0)/D*EM))
+  return got
+ paint=b.data.materials.new('Tool wall letter paint');g=Nodes(paint);times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q)
+ up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0]);cloud=g.noise(9.,3.,.55,(2,6,4));peel=g.noise(1100.,2.,.5,(5,1,8))
+ dust=times(g.span(up.outputs['Z'],.45,.95,0.,1.,True),g.span(g.noise(60.,3.,.6,(3,9,1)),.3,.7,.35,.9,True))
+ col=g.mix(dust,g.vec('SCALE',tuple(float(v) for v in os.getenv('LETTER_WHITE','.87,.87,.85').split(',')),scale=g.span(cloud,.3,.7,.975,1.)),(.40,.38,.34,1))
+ g.set(Base_Color=col,Metallic=0.,Roughness=plus(g.span(cloud,.3,.7,.30,.38),times(dust,.4)),Normal=g.bump(peel,.05,.0002))
+ alu=b.data.materials.new('Tool wall letter spacer');ga=Nodes(alu);ga.set(Base_Color=(.80,.81,.82,1),Metallic=1.,Roughness=.38)
+ rnd=np.random.default_rng(37);faces=0;off=[];V=[];F=[];N=[];K=16
+ for i,ch in enumerate(WORD):
+  me,co=cut(ch,SIZE,THICK,EASE);da,dh,q=rnd.uniform(-.0005,.0005),rnd.uniform(-.0005,.0005),rnd.uniform(-.0018,.0018);off.append((math.hypot(da,dh)*1000,abs(math.degrees(q))))
+  mx,my=(co[:,0].min()+co[:,0].max())/2,(co[:,1].min()+co[:,1].max())/2;c_,s_=math.cos(q),math.sin(q)
+  hung=lambda x,y:(LEFT+pens[i]*EM+mx+(x-mx)*c_-(y-my)*s_+da,BASE+my+(x-mx)*s_+(y-my)*c_+dh)
+  x,y=hung(co[:,0],co[:,1]);me.vertices.foreach_set('co',at(np.stack([x,BACK+THICK/2+co[:,2],y],1)).astype(np.float32).ravel())
+  me.polygons.foreach_set('use_smooth',[True]*len(me.polygons));me.set_sharp_from_angle(angle=math.radians(40));me.update();faces+=len(me.polygons);stand(me,paint,None,'Tool wall letter '+ch)
+  for sx,sy in studs(ch):
+   x,y=hung(sx,sy);k0=sum(len(v) for v in V);ring=[(math.cos(t),math.sin(t)) for t in np.arange(K)*2*math.pi/K]
+   V.append(at([(x+OD/2*c,e,y+OD/2*d) for e in (WALL,BACK) for c,d in ring]));N.append(np.array([c*r+d*Z for _ in (0,1) for c,d in ring]))
+   for k in range(K):
+    f=(k0+k,k0+(k+1)%K,k0+K+(k+1)%K,k0+K+k);p=V[-1][[k,(k+1)%K,K+(k+1)%K]];F.append(f if np.cross(p[1]-p[0],p[2]-p[0])@N[-1][k]>0 else f[::-1])
+ Vs=np.concatenate(V);stand(mesh_of('Tool wall letter spacers',Vs,np.array(F),None,np.concatenate(N)),alu,None,'Tool wall letter spacers')
+ print('TOOL LETTERS over the board: %s in %d letters of %.1f mm plate with edges eased %.1f mm, %.0f mm high and %.0f mm from end to end, their feet %.3f m up; %d studs in spacers %.1f mm long and %.1f mm across, so the backs stand %.1f mm clear of the wall and the faces %.1f mm, the wall %.0f mm behind the face of the board (%s); up to %.2f mm and %.2f degrees off the pattern; %d faces for %d taken out'%(WORD,len(WORD),THICK*1000,EASE*1000,CAP*1000,(pens[-1])*EM*1000,BASE,len(Vs)//(2*K),OFF*1000,OD*1000,OFF*1000,(OFF+THICK)*1000,-WALL*1000,'found by a ray' if rayed else 'taken from the walk: no ray found it',max(v[0] for v in off),max(v[1] for v in off),faces+len(F),gone),flush=True)
+
 PLANTER_RIM=None   # where the stone of the lounge's bed stands at a height, metres from the tree: real_planter sets it and real_bench reads it
 def real_planter():
  # The stone bed of the tree in the sunken lounge: the pale rim behind the seat is the middle of the first look of a
@@ -5354,7 +5441,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
