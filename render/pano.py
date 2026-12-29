@@ -5135,6 +5135,7 @@ def real_billiards():
  # cushion under its nose, which way the diamonds lie, the brass and its brushed finish, the chalk marks in the cloth
  # and on the rails and every other mark of wear.
  # The table is found by its six cushions. WITHOUT=billiards leaves it as the walk has it, to compare.
+ global BILLIARDS
  if 'billiards' in os.getenv('WITHOUT',''):return
  in_=25.4e-3;TAU=2*math.pi
  def world(o):
@@ -5301,7 +5302,166 @@ def real_billiards():
  for o in named('Finish 2d6599'):
   co=world(o)
   if len(co)==24 and here(co,BED,BED+.12).all():o.matrix_world=Matrix.Translation((0.,0.,ZT-float(co[:,2].min())))@o.matrix_world
+ BILLIARDS=(cx,cy,turned)
  print('BILLIARDS table: field %.0f x %.0f mm between the noses (the walk %.0f x %.0f), outside %.0f x %.0f mm, bed %.0f mm up, noses %.1f mm and rail tops %.1f mm above it (the walk %.0f); corner mouths %.1f mm, side mouths %.1f mm, cuts in the slate %.0f mm across; 18 sights; %s; %d faces for %d taken out (%s)'%(2*L*1000,2*WD*1000,(max(hi[0]-lo[0],hi[1]-lo[1])-.1)*1000,(min(hi[0]-lo[0],hi[1]-lo[1])-.092)*1000,2*OL*1000,2*OW*1000,BED*1000,(ZN-BED)*1000,(ZT-BED)*1000,(RAILW-BED)*1000,MC*1000,MS*1000,2*RH*1000,racked,made,gone,', '.join('%s %d'%kv for kv in count.items())),flush=True)
+
+BILLIARDS=None   # the middle of the billiards table as real_billiards found it and which way it lies: real_tablelegs reads it
+def real_tablelegs():
+ # The four legs of the billiards table: two of them stand in the first look of a visitor at `billiards`, the near
+ # one 2.6 m from the eye and below it. The walk turns each from four solids (hangout.js): a plain cone of walnut,
+ # a brass drum 22 cm across that hangs a centimetre above the floor, a dark disc under the body and a brass ring
+ # round it. Nothing is under the drum: a table of half a ton stood on four cones. Here each is a leg as a table
+ # maker turns and fits one, in the walk's place, on the walk's cone and to the walk's height:
+ #   leveller  a pool table leg leveller: PoolDawg, Large Leg Leveler Set (TP5069): "Base is 6.25" in diameter",
+ #             thread "1/2" x 13", "chrome finish"; Cue & Case, 5069 Leg Levelers: "Bright chrome reflective finish
+ #             with protective rubber wrap around the base provides more grip to the floor.", "Easy to install
+ #             levelers are threaded and screw into existing table legs"; Suzo-Happ, 49-0997-01: "Heavy-Duty die cast
+ #             assembly.", "Rubber molding around base to prevent floor marring.", "2" long shank." So: a cast dome
+ #             6.25 in across in chrome with a band of rubber round its rim, a hexagon on its hub for the wrench
+ #             (Valley-Dynamo, Dynamo pool table manual: "Screw the leg leveler completely into the legs and turn the
+ #             table upright.", "Position and level the table, using an adjustable wrench.") and a 1/2-13 stud up
+ #             into the leg, screwed out by 7.5 mm (Brunswick, Black Wolf II installation manual: "Thread a foot
+ #             leveler into the bottom of each leg foot.", "Level the table by adjusting the other three levelers as
+ #             required.")
+ #   leg       the walk's cone of walnut, turned: a brass cup over its foot with a rolled rim, a plain neck and a
+ #             half-round bead over it, the taper, a cove that opens out under a half-round brass band, and a round
+ #             capital in the walk's dark paint that bears on the body. A blank that thick is glued up from boards,
+ #             so the grain runs up the leg in strips 1 3/4 in wide, each board with a figure and a tone of its own.
+ #             How a maker holds a leg (Brunswick, Allenton installation manual: leg attach brackets with "5/16-18 x
+ #             3/4” hex head cap screws and 5/16 washers", "securely tighten the center bolt to the leg") is inside
+ #             the body and does not show
+ # Wear: dust on the dome of each leveller and on everything else that faces up, scuffs on the rubber, marks that
+ # run round the foot of the leg and its brass where shoes and a mop reach, dirt in the crease over the brass cup,
+ # a little tarnish, small chips along the lower edge of the paint.
+ # Not from a document: the shape and the height of the dome, the hexagon and its 3/4 in, how far a leveller is
+ # screwed out, every measure of the cup, the bead, the cove, the band and the capital (the band and the capital
+ # keep the walk's width and height), the boards of the blank, and every mark of wear. Brunswick's own sheet for
+ # the table the top is built to (Gold Crown VI: "Foot Leveler Center (L x W)" "9 ft: 79.3" x 46.1" (201.3 x 117.1
+ # cm)", "The new low-profile leg base and hidden stretcher") is for a base no page draws, so the legs stay where
+ # the walk has them, and its "Quick Set Leveler" is not built.
+ # The legs are found under the table real_billiards made. WITHOUT=tablelegs leaves them as the walk has them.
+ if 'tablelegs' in os.getenv('WITHOUT',''):return
+ if not BILLIARDS:print('TABLE LEGS not built: real_billiards made no table at this stop, so the legs stay as the walk draws them',flush=True);return
+ in_=25.4e-3;TAU=2*math.pi;cx,cy,turned=BILLIARDS;hx,hy=(.90,1.55) if turned else (1.55,.90)
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ def named(prefix):return [o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith(prefix)]
+ def under(co):return (np.abs(co[:,0]-cx)<hx)&(np.abs(co[:,1]-cy)<hy)
+ # The walk's cones stand on the floor inside the table's outline, one in each quarter of it.
+ cone=None;AX=[]
+ for o in named('Walnut'):
+  co=world(o);low=under(co)&(np.abs(co[:,2])<.03)
+  if low.sum()>=12:cone=(o,co);break
+ if cone:
+  co=cone[1];low=under(co)&(np.abs(co[:,2])<.03)
+  for sx in (-1,1):
+   for sy in (-1,1):
+    q=co[low&((co[:,0]-cx)*sx>0)&((co[:,1]-cy)*sy>0)]
+    if len(q)>=3:AX.append((float(q[:,0].max()+q[:,0].min())/2,float(q[:,1].max()+q[:,1].min())/2))
+ if len(AX)!=4:print('TABLE LEGS not found: the legs of the table in hangout.js have changed (%d of 4 stand on the floor), so they stay as the walk draws them'%len(AX),flush=True);return
+ def near(co):return np.min([np.hypot(co[:,0]-x,co[:,1]-y) for x,y in AX],0)
+ d=near(co);body=under(co)&(d>.2)&(co[:,2]>.1);U=float(co[body][:,2].min()) if body.any() else 0.
+ leg=(d<.16)&(co[:,2]>-.03)&(co[:,2]<U+.09);zb,zt=float(co[leg][:,2].min()),float(co[leg][:,2].max());rb=float(d[leg&(co[:,2]<zb+.002)].max());rt=float(d[leg&(co[:,2]>zt-.002)].max())
+ if not (.25<U<.6 and .05<rb<.11 and rb<rt<.16 and zt>U):print('TABLE LEGS not found: the legs of the table in hangout.js have changed (body %.3f m up, cone %.3f to %.3f m), so they stay as the walk draws them'%(U,rb,rt),flush=True);return
+ walnut=cone[0].data.materials[0];take=[];count={}
+ for prefix in ('Walnut','Finish caa56a','Finish 131c24'):
+  count[prefix]=0
+  for o in named(prefix):
+   co=world(o);ok=(near(co)<.16)&(co[:,2]>-.03)&(co[:,2]<U+.09)
+   fs=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)] if ok.any() else []
+   if fs:take.append((o,fs));count[prefix]+=len(fs)
+ if not all(count.values()):print('TABLE LEGS not found: the legs of the table in hangout.js have changed (%s), so they stay as the walk draws them'%count,flush=True);return
+ paint=(.0065,.0116,.0176);old=next(o for o,_ in take if o.data.materials[0].name.startswith('Finish 131c24')).data.materials[0];bs=next((n for n in old.node_tree.nodes if n.type=='BSDF_PRINCIPLED'),None) if old.use_nodes else None
+ if bs and not bs.inputs['Base Color'].is_linked:paint=tuple(bs.inputs['Base Color'].default_value)[:3]
+ gone=0
+ for o,fs in take:
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in fs],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update();gone+=len(fs)
+ b.context.view_layer.update();dep=b.context.evaluated_depsgraph_get();FL=[]
+ for x,y in AX:
+  hit,loc,*_=s.ray_cast(dep,Vector((x,y,U-.02)),Vector((0,0,-1)));FL.append(float(loc.z) if hit and -.05<loc.z<.1 else 0.)
+ FLOOR=float(np.mean(FL));H=U-FLOOR;slope=(rt-rb)/(zt-zb)
+ def R(z):return rb+slope*(z+FLOOR-zb)   # the walk's cone, at a height above the floor
+ # ---- Measures of one leg, in metres above the floor under it.
+ RBASE=6.25*in_/2;RHUB=.021;ZRIM=.0112;ZD=.030;AF=.75*in_;ZHEX=ZD+.0095;STUD=.5*in_/2;OUT=.0075;ZL=ZHEX+OUT
+ ZF=ZL+.066;ZA0=ZF+.006;ZA1=ZA0+.010;BEAD=.0045;RBAND=.008;RSEAT=.1355;RCAP=.138;RN=.130;HCAP=.046
+ ZB1=H-HCAP;ZB0=ZB1-2*RBAND;ZC1=ZB0-.002;ZC0=ZC1-.022;SHEET=.0016;BOARD=1.75*in_;N=96
+ bins={}
+ def add(key,V,F,smooth):
+  B=bins.setdefault(key,dict(V=[],F=[],S=[],n=0));B['F']+=[tuple(B['n']+i for i in f) for f in F];B['S']+=[smooth]*len(F);B['V'].append(np.asarray(V,float));B['n']+=len(V)
+ def lathe(key,prof,n=N,smooth=True):
+  # A section turned round the axis, from its first point (metres from the axis, height) to its last. Seen with the
+  # axis on the left it runs anticlockwise round the piece, so every face looks out of it.
+  prof=np.asarray(prof,float);m=len(prof);a=np.arange(n)*TAU/n
+  V=np.stack([np.outer(prof[:,0],np.cos(a)),np.outer(prof[:,0],np.sin(a)),np.repeat(prof[:,1:2],n,1)],-1).reshape(-1,3)
+  add(key,V,[(i*n+j,i*n+(j+1)%n,(i+1)*n+(j+1)%n,(i+1)*n+j) for i in range(m-1) for j in range(n)],smooth)
+ # The leveller: the band of rubber, the dome, its hub, the hexagon and the stud.
+ lathe('rubber',[(RBASE-.011,0.),(RBASE-.0015,0.),(RBASE-.0004,.0012),(RBASE,.0035),(RBASE,.0075),(RBASE-.0008,.0100),(RBASE-.0026,.0114),(RBASE-.0044,ZRIM+.0004)])
+ r0=RBASE-.0044;lathe('chrome',[(RHUB+(r0-RHUB)*t,ZRIM+(ZD-ZRIM)*(1-t)**1.5) for t in np.linspace(1.,0.,16)]+[(RHUB-.0020,ZD+.0011),(RHUB-.0048,ZD+.0015)])
+ lathe('chrome',[(RHUB-.0048,ZD+.0015),(.0090,ZD+.0015)],48,False)
+ rc=AF/2/math.cos(math.pi/6);hexa=[(rc*math.cos(k*TAU/6),rc*math.sin(k*TAU/6)) for k in range(6)]
+ add('chrome',[(x,y,z) for z in (ZD+.0010,ZHEX) for x,y in hexa],[(k,(k+1)%6,6+(k+1)%6,6+k) for k in range(6)]+[tuple(range(6,12))],False)
+ lathe('zinc',[(STUD,ZHEX),(STUD,ZL+.003)],20)
+ # The leg: the brass cup over its foot, the band under the capital, the capital.
+ Rf=lambda z:R(z)+SHEET
+ lathe('brass',[(.0085,ZL),(Rf(ZL)-.0030,ZL)],N,False)
+ lathe('brass',[(Rf(ZL)-.0030,ZL),(Rf(ZL)-.0012,ZL+.0006),(Rf(ZL)-.0002,ZL+.0020),(Rf(ZL+.0045),ZL+.0045),(Rf(ZL+.03),ZL+.03),(Rf(ZF-.0090),ZF-.0090)]+[(Rf(ZF)+a_,ZF-c_) for a_,c_ in ((.0010,.0080),(.0021,.0066),(.0026,.0048),(.0024,.0030),(.0015,.0014),(.0002,.0004))])
+ lathe('brass',[(Rf(ZF)+.0002,ZF-.0004),(R(ZF)+.0002,ZF)],N,False)
+ lathe('brass',[(RN+.0004,ZB0),(RSEAT,ZB0)],N,False);lathe('brass',[(RSEAT+RBAND*math.sin(q),ZB0+RBAND-RBAND*math.cos(q)) for q in np.linspace(0.,math.pi,13)])
+ lathe('paint',[(RSEAT-.001,ZB1),(RCAP-.0030,ZB1)],N,False);lathe('paint',[(RCAP-.0030,ZB1),(RCAP-.0009,ZB1+.0009),(RCAP,ZB1+.0030),(RCAP,H-.0022),(RCAP-.0007,H-.0007),(RCAP-.0022,H)])
+ rnd=np.random.default_rng(47)
+ def timber(prof_runs):
+  # The turned walnut of one leg, glued up from boards: every strip of the surface belongs to the board it was cut
+  # from, with that board's own place in the scan and its own tone. The grain runs up the leg.
+  a=np.arange(N+1)*TAU/N;mid=(a[:-1]+a[1:])/2;slab=np.round(.097*np.cos(mid)/BOARD).astype(int);ks=sorted(set(slab.tolist()));off={k:(rnd.uniform(0,7),rnd.uniform(0,3),rnd.uniform()) for k in ks}
+  V=[];F=[];UV=[];P=[];n0=0
+  for prof in prof_runs:
+   prof=np.asarray(prof,float);m=len(prof);V.append(np.stack([np.outer(prof[:,0],np.cos(a[:-1])),np.outer(prof[:,0],np.sin(a[:-1])),np.repeat(prof[:,1:2],N,1)],-1).reshape(-1,3))
+   run=np.concatenate([[0.],np.cumsum(np.hypot(np.diff(prof[:,0]),np.diff(prof[:,1])))])+prof[0,1]
+   for i in range(m-1):
+    for j in range(N):
+     o1,o2,pc=off[int(slab[j])];F.append((n0+i*N+j,n0+i*N+(j+1)%N,n0+(i+1)*N+(j+1)%N,n0+(i+1)*N+j));P.append(pc)
+     UV+=[(run[i]/.8+o1,.097*a[j]/.8+o2),(run[i]/.8+o1,.097*a[j+1]/.8+o2),(run[i+1]/.8+o1,.097*a[j+1]/.8+o2),(run[i+1]/.8+o1,.097*a[j]/.8+o2)]
+   n0+=m*N
+  me=b.data.meshes.new('Billiards leg timber');me.from_pydata(np.concatenate(V).tolist(),[],F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));me.update()
+  me.uv_layers.new(name='Grain').data.foreach_set('uv',np.asarray(UV,np.float32).ravel());me.attributes.new('Piece','FLOAT','FACE').data.foreach_set('value',np.asarray(P,np.float32));return me,len(ks)
+ runs=[[(R(ZF),ZF),(R(ZA0),ZA0)],[(R(ZA0+BEAD)+BEAD*math.sin(q),ZA0+.005-.005*math.cos(q)) for q in np.linspace(0.,math.pi,11)],
+       [(R(z),z) for z in np.linspace(ZA1,ZC0,5)]+[(R(ZC0)+(RN-R(ZC0))*(1-math.cos(q)),ZC0+(ZC1-ZC0)*math.sin(q)) for q in np.linspace(0.,math.pi/2,12)[1:]],[(RN,ZC1),(RN,ZB0)]]
+ # ---- Skins. Each knows where on its own leg a point is: how far from the axis, how high above the floor.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q)
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ def own():
+  tc=g.node('TexCoord');xyz=g.node('SeparateXYZ');g.L.new(tc.outputs['Object'],xyz.inputs[0]);z=xyz.outputs[2]
+  who=g.node('ObjectInfo').outputs['Random'];sh=g.node('CombineXYZ');g.put(sh,0,times(who,31.));g.put(sh,1,times(who,17.));g.put(sh,2,times(who,7.));up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  at=g.vec('ADD',tc.outputs['Object'],sh.outputs[0]);return at,z,up.outputs[2],g.vec('MULTIPLY',at,(1.,1.,14.))
+ DUST=(.33,.30,.25,1.);gold=(.78,.54,.23)
+ def lying(at,nz,scale,seed,least=.35,first=.32):return times(g.span(nz,.3,.85,0.,1.,True),g.span(g.noise(scale,3.,.6,seed,at),first,.74,least,1.,True))
+ wood=walnut.copy();wood.name='Billiards leg wood';g=Nodes(wood);col=g.colour()
+ if not isinstance(col,tuple):
+  at,z,nz,round_=own();low=g.span(z,ZF+.004,ZF+.13,1.,0.,True);scuff=times(low,g.span(g.noise(60.,3.,.6,(3,1,4),round_),.56,.70,0.,1.,True));dust=lying(at,nz,30.,(7,5,2));grime=g.span(z,ZF+.0005,ZF+.0060,1.,0.,True)
+  col=g.mix(times(scuff,.24),col,(.34,.27,.20,1.));col=g.mix(times(grime,.55),col,(.035,.028,.022,1.));col=g.mix(times(dust,.42),col,DUST);rs=g.bs.inputs['Roughness'];rough=rs.links[0].from_socket if rs.is_linked else rs.default_value
+  g.set(Base_Color=col,Roughness=plus(plus(rough,times(scuff,.18)),times(dust,.25)))
+ brass,g=skin_of('Billiards leg brass');at,z,nz,round_=own();cloud=g.noise(4.,2.,.5,(1,2,3),at);smear=g.noise(28.,3.,.6,(8,2,6),at);low=g.span(z,ZL,ZF+.02,1.,0.,True)
+ tarn=times(g.span(cloud,.45,.75,0.,1.,True),plus(.35,times(low,.65)));scuff=times(low,g.span(g.noise(60.,3.,.6,(5,3,1),round_),.54,.68,0.,1.,True));dust=lying(at,nz,30.,(2,5,7))
+ spun=g.noise(1.,2.,.5,(0,0,0),g.vec('MULTIPLY',at,(6.,6.,1400.)))
+ col=g.vec('SCALE',gold,scale=g.span(cloud,.3,.7,.95,1.04));col=g.mix(times(tarn,.16),col,(.36,.21,.08,1.));col=g.mix(times(scuff,.30),col,(.15,.11,.07,1.));col=g.mix(times(dust,.45),col,DUST)
+ g.set(Base_Color=col,Metallic=g.span(dust,0.,1.,1.,.45),Roughness=plus(plus(plus(g.span(smear,.3,.7,.25,.33),times(tarn,.07)),times(scuff,.16)),times(dust,.30)),Normal=g.bump(spun,.10,.0002))
+ cap,g=skin_of('Billiards leg capital');at,z,nz,round_=own();cloud=g.noise(5.,3.,.6,(2,2,2),at);chip=times(g.span(z,ZB1+.0004,ZB1+.0040,1.,0.,True),g.span(g.noise(170.,2.,.5,(8,8,3),at),.60,.70,0.,1.,True))
+ col=g.vec('SCALE',paint,scale=g.span(cloud,.3,.7,.88,1.12));g.set(Base_Color=g.mix(chip,col,(.060,.030,.016,1.)),Roughness=g.span(cloud,.3,.7,.30,.40),Normal=g.bump(g.noise(500.,2.,.5,(1,1,1),at),.15,.0002))
+ chrome,g=skin_of('Billiards leg leveller chrome');at,z,nz,round_=own();film=g.noise(9.,3.,.6,(4,1,7),at);dust=lying(at,nz,22.,(7,5,2),.06,.46)
+ g.set(Base_Color=g.mix(times(dust,.60),(.86,.87,.88,1.),DUST),Metallic=g.span(dust,0.,1.,1.,.40),Roughness=plus(g.span(film,.3,.7,.05,.13),times(dust,.45)))
+ rubber,g=skin_of('Billiards leg leveller rubber');at,z,nz,round_=own();dust=lying(at,nz,30.,(3,3,8));scuff=g.span(g.noise(50.,3.,.6,(6,1,1),round_),.58,.74,0.,1.,True)
+ col=g.mix(times(scuff,.25),(.016,.016,.018,1.),(.11,.11,.11,1.));g.set(Base_Color=g.mix(times(dust,.50),col,DUST),Roughness=plus(.62,times(dust,.25)))
+ zinc,g=skin_of('Billiards leg leveller stud');at,z,nz,round_=own();g.set(Base_Color=(.55,.55,.56,1.),Metallic=1.,Roughness=.36,Normal=g.bump(g.math('SINE',times(z,TAU*13/in_)),.6,.0005))
+ skins=dict(rubber=rubber,chrome=chrome,zinc=zinc,brass=brass,paint=cap)
+ # ---- Four of them: each leg and each leveller turned its own way, each leg from a blank of its own.
+ meshes={};made=0;boards=0
+ for skin,B in bins.items():
+  me=b.data.meshes.new('Billiards leg '+skin);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.polygons.foreach_set('use_smooth',np.asarray(B['S'],bool));me.update();me.materials.append(skins[skin]);meshes[skin]=me
+ for k,(x,y) in enumerate(AX):
+  foot=Matrix.Translation((x,y,FL[k]))@Matrix.Rotation(rnd.uniform(0,TAU),4,'Z');post=Matrix.Translation((x,y,FL[k]))@Matrix.Rotation(rnd.uniform(0,TAU),4,'Z')
+  for skin,me in meshes.items():stand(me,None,foot if skin in ('rubber','chrome','zinc') else post,'Billiards leg %d %s'%(k,skin));made+=len(me.polygons)
+  me,boards=timber(runs);me.materials.append(wood);stand(me,None,post,'Billiards leg %d timber'%k);made+=len(me.polygons)
+ print('TABLE LEGS: 4 where the walk has them, %.0f mm from the floor (%.0f mm up) to the body; leveller %.1f mm across and %.1f mm high with a %.1f mm stud, screwed out %.1f mm; brass cup %.0f mm high and %.0f mm across at its foot; walnut %.0f to %.0f mm across from %d boards of %.1f mm; band %.0f mm and capital %.0f mm across; %d faces for %d taken out (%s)'%(H*1000,FLOOR*1000,2*RBASE*1000,ZHEX*1000,2*STUD*1000,OUT*1000,(ZF-ZL)*1000,2*Rf(ZL)*1000,2*R(ZF)*1000,2*R(ZC0)*1000,boards,BOARD*1000,2*(RSEAT+RBAND)*1000,2*RCAP*1000,made,gone,', '.join('%s %d'%kv for kv in count.items())),flush=True)
 
 def real_blossom():
  # The blossom of a cherry tree a visitor stands under. At `gallery` the crown begins two metres from the eye and fills
@@ -5441,7 +5601,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
