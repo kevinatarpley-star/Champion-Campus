@@ -173,6 +173,8 @@ def pos(x,y,z):return Vector((x,-z,y))
 #     pink kept, and no lean (see finished())
 #   sprays: every blossom card cut into so many pieces a side, each turned its own way by up to so many radians, so
 #     a crown is bunches of flowers and not a heap of paper sheets (see sprays()). Every stop of the grounds has it
+#   blossom: a cherry whose trunk stands within so many metres of the eye carries real flowers on twigs, not cards
+#     with flowers drawn on them (see real_blossom()). `gallery` has it, where the visitor stands under the crown
 #   far_forest: from the air, trees beyond the ridge too: out to how many metres, one for every so many square metres
 #   hall: the visitor stands in this hall (0 to 3, 4 is the lecture hall). It keeps every lamp, and the sun comes in
 #     from the front left, as it does in the walk (render/interiors/bake.py)
@@ -224,7 +226,7 @@ STOPS={
  'office2':dict(eye=(5.5000,1.64,-48.0000),ahead=(10.7269,1.64,-56.5252),rooms=1),
  'restroom':dict(eye=(12.2000,1.64,-48.7500),ahead=(6.3896,1.64,-56.8888),rooms=1),
  'lecture':dict(eye=(48.7417,3.11,-59.3257),ahead=(48.0882,3.11,-49.3471),like=INSIDE,hall=4,exposure=1.8),
- 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT),
+ 'gallery':dict(eye=(10.56,1.64,4.08),ahead=(7.8388,1.64,13.7026),like=COURT,blossom=9.),
  'detail':dict(eye=(2.9,1.05,3.8),ahead=(-3.1678,1.05,-4.1487),like=COURT,exposure=.85),
  'cafe':dict(eye=(-9.68,1.64,2.28),ahead=(-19.1997,1.64,5.342),like=COURT,exposure=1.05),
  'billiards':dict(eye=(9.71,1.64,-4.89),ahead=(18.8523,1.64,-.8379),like=COURT),
@@ -5024,6 +5026,131 @@ def real_billiards():
   if len(co)==24 and here(co,BED,BED+.12).all():o.matrix_world=Matrix.Translation((0.,0.,ZT-float(co[:,2].min())))@o.matrix_world
  print('BILLIARDS table: field %.0f x %.0f mm between the noses (the walk %.0f x %.0f), outside %.0f x %.0f mm, bed %.0f mm up, noses %.1f mm and rail tops %.1f mm above it (the walk %.0f); corner mouths %.1f mm, side mouths %.1f mm, cuts in the slate %.0f mm across; 18 sights; %s; %d faces for %d taken out (%s)'%(2*L*1000,2*WD*1000,(max(hi[0]-lo[0],hi[1]-lo[1])-.1)*1000,(min(hi[0]-lo[0],hi[1]-lo[1])-.092)*1000,2*OL*1000,2*OW*1000,BED*1000,(ZN-BED)*1000,(ZT-BED)*1000,(RAILW-BED)*1000,MC*1000,MS*1000,2*RH*1000,racked,made,gone,', '.join('%s %d'%kv for kv in count.items())),flush=True)
 
+def real_blossom():
+ # The blossom of a cherry tree a visitor stands under. At `gallery` the crown begins two metres from the eye and fills
+ # the upper half of the first look. The walk and every other picture make a crown from 3,840 flat cards, up to half
+ # a metre wide and crossed in twos, with a spray of some ninety flowers drawn on each (exhibits/props/
+ # cherry-1-color.webp), so from arm's length it was sheets of printed paper that cut through one another. Here every
+ # pair of cards is one real spray, at the card's own place, length and heading, as a Yoshino cherry carries its
+ # flowers (Flora of China on Cerasus yedoensis, as kept by naturelib.net: "Inflorescences umbellate-racemose, 3- or
+ # 4-flowered", "Pedicel 2–2.5 cm, pubescent.", "Hypanthium tubular, 7–8 × ca. 3 mm", "Stamens ca. 32, shorter than
+ # petals.", "3–3.5 cm in diam.", "Flowers opening before leaves", "Branchlets pale purplish brown, glabrous"; Oregon
+ # State University, Landscape Plants: "5-6 per cluster (raceme)", "Flowers pink in bud and white when expanded"; NC
+ # State Extension: "Inflorescence is a congested corymb. it is 5-6 flowered.", 'Somei-Yoshino' "single flowers pale
+ # pink fade to white"):
+ #   shoot    a twig that leaves the branch where the card did and runs the card's length with a slight bend, 4 to 7 mm
+ #            thick at the branch and under 3 at the tip, pale purplish brown, with two to six side twigs round it
+ #   flowers  in bunches of three to five every 27 mm along each twig and at its tip, each on its own stalk of 20 to
+ #            24 mm that leaves the twig sideways and hangs a little: a calyx tube 7 to 8 mm long and 3 mm thick, five
+ #            sepals, five notched petals in a cup 30 to 35 mm across, pale pink to near white with a deeper middle,
+ #            and sixteen stamens shorter than the petals, with yellow anthers; one in eight is still a bud, and
+ #            pink. Four open flowers are modelled, from cupped to laid back, and one bud, and each stands where a
+ #            small square says, so a crown of three hundred thousand flowers costs the memory of five
+ # Nothing is drawn: petals let half the light through, as the cards did, each flower has a tone of its own and a
+ # redder middle the older it is, and no leaf is out yet. The cards of that tree are not rendered. Not from a
+ # document: the twigs and their thickness, how far apart the bunches stand, the sepals (5 mm), the notch and the
+ # shape of a petal, sixteen stamens for some 32, the colours beyond pink, pale pink and white.
+ # A stop asks for it with `blossom`: every cherry whose trunk stands within so many metres of the eye. WITHOUT=blossom
+ # leaves the cards, to compare. It comes last in real_materials, after every ray that measures the ground.
+ R=stop.get('blossom')
+ if not R or 'pieces_list' not in globals():return
+ TAU=2*math.pi;rnd=np.random.default_rng(41);eye=np.array(pos(*stop['eye']));Zup=np.array((0.,0.,1.))
+ sp=pieces_list['cherry'];kk=next((i for i,p in enumerate(sp['parts']) if p.get('cut')),None)
+ trees=[o for o in b.data.objects if kk is not None and o.type=='MESH' and o.name.startswith(('Piece cherry','Tree cherry')) and o.data.name.startswith('cherry %d'%kk) and math.hypot(o.matrix_world.translation.x-eye[0],o.matrix_world.translation.y-eye[1])<R]
+ if not trees:print('BLOSSOM no cherry stands within %.0f m of the eye, so every crown stays as the walk has it'%R,flush=True);return
+ p=sp['parts'][kk];raw=open(base+'/exhibits/props/'+sp.get('bin','cherry.bin'),'rb').read();n=p['v']
+ P=np.frombuffer(raw,np.int16,n*4,p['position']).reshape(-1,4)[:,:3]/32767.*sp['half']+np.array(sp['mid']);P=np.stack([P[:,0],-P[:,2],P[:,1]],1)
+ unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
+ # ---- Skins: one for a flower, part by part, and one for the twigs.
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ skin,g=skin_of('Cherry flower');skin.cycles.emission_sampling='NONE';times=lambda q,v:g.math('MULTIPLY',q,v)
+ part=g.node('Attribute',attribute_name='Part').outputs['Fac'];su=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],su.inputs[0]);u=su.outputs[0]
+ who=g.node('ObjectInfo').outputs['Random'];age=g.math('FRACT',times(who,7.31));tone=g.span(g.math('FRACT',times(who,3.77)),0.,1.,.90,1.06);is_=lambda k:g.math('COMPARE',part,float(k),.25)
+ PALE,WHITER,DEEP=[tuple(float(x) for x in os.getenv(k,d).split(','))+(1.,) for k,d in (('PETAL','.90,.64,.72'),('PETAL_WHITE','.94,.78,.82'),('PETAL_DEEP','.60,.07,.18'))]
+ pet=g.mix(times(g.span(u,.05,.36,1.,0.,True),g.span(age,0.,1.,.45,.95)),g.mix(who,PALE,WHITER),DEEP)
+ pet=g.vec('SCALE',pet,scale=times(times(tone,g.span(u,.55,1.,1.,1.06)),g.span(g.noise(300.,2.,.5,(4,9,2)),.3,.7,.95,1.05)));col=pet
+ for k,cv in ((1,(.20,.065,.055,1)),(2,(.19,.15,.06,1)),(3,(.93,.80,.84,1)),(4,(.80,.58,.10,1))):col=g.mix(is_(k),col,cv)
+ col=g.mix(is_(5),col,g.vec('SCALE',(.74,.26,.40),scale=tone))
+ g.set(Base_Color=col,Roughness=.5);g.bs.inputs['Specular IOR Level'].default_value=.35
+ tr=g.node('BsdfTranslucent');g.put(tr,'Color',col);both=g.node('MixShader');g.L.new(times(g.math('MAXIMUM',is_(0),is_(5)),env('PETAL_THROUGH',.5)),both.inputs[0]);g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0])
+ bark,g=skin_of('Cherry twig');cloud=g.noise(60.,3.,.6,(3,1,4));dots=g.span(g.noise(900.,2.,.5,(7,2,9)),.66,.74,0.,1.,True)
+ g.set(Base_Color=g.mix(times(dots,.6),g.vec('SCALE',(.125,.082,.084),scale=g.span(cloud,.3,.7,.75,1.3)),(.30,.24,.20,1)),Roughness=g.span(cloud,.3,.7,.42,.62))
+ # ---- One flower, a corolla 1 across: the stalk begins where it leaves the twig and the flower looks along +z.
+ D0=.0325;PED=.022/D0;HYP=.0076/D0;TOP=PED+HYP
+ def flower(seed,e0,kc,curl,bud=False):
+  r_=np.random.default_rng(seed);V=[];F=[];UV=[];PT=[]
+  def add(pts,faces,what,uv=None):
+   o=len(V);V.extend(pts);UV.extend(uv if uv is not None else [(0.,0.)]*len(pts));F.extend(tuple(o+i for i in f) for f in faces);PT.extend([what]*len(faces))
+  def lathe(prof,k,what,turn=0.):
+   a=turn+np.arange(k)*TAU/k;m=len(prof);add([(r*math.cos(t),r*math.sin(t),z) for z,r in prof for t in a],[(i*k+j,i*k+(j+1)%k,(i+1)*k+(j+1)%k,(i+1)*k+j) for i in range(m-1) for j in range(k)],what)
+  lathe([(0.,.017),(PED-.03,.015)],4,2.);lathe([(PED-.03,.015),(PED+.04,.044),(TOP,.050)],6,1.)
+  for i in range(5):
+   # A sepal, 5 mm long, between two petals: laid back on an open flower, held up against a bud.
+   a=(i+.5)*TAU/5;w=.55;lift=(.10 if bud else r_.uniform(-.06,.02));add([(.05*math.cos(a-w),.05*math.sin(a-w),TOP),(.05*math.cos(a+w),.05*math.sin(a+w),TOP),((.05+.15)*math.cos(a)*(.5 if bud else 1.),(.05+.15)*math.sin(a)*(.5 if bud else 1.),TOP+lift)],[(0,1,2)],1.)
+  if bud:
+   lathe([(TOP-.01,.05),(TOP+.07,.125),(TOP+.19,.16),(TOP+.31,.125),(TOP+.39,.05),(TOP+.41,.004)],7,5.,r_.uniform(0,1))
+  else:
+   xs=np.array((.03,.12,.24,.33,.42,.485,.50));ys=np.array((.012,.07,.145,.18,.165,.10,.045))
+   for i in range(5):
+    a=i*TAU/5+r_.uniform(-.07,.07);e=math.tan(math.radians(e0+r_.uniform(-5,5)));k_=kc*r_.uniform(.85,1.15);tw=r_.uniform(-.12,.12);c_,s_=math.cos(a),math.sin(a);pts=[];uv=[]
+    for j,(x,y) in enumerate(zip(xs,ys)):
+     for sd in (-1,0,1):
+      xx=.455 if (j==len(xs)-1 and sd==0) else x;yy=sd*y;z=xx*e-k_*xx*xx+curl*sd*sd*.035*(x/.33)+tw*yy   # the notch, the cup, the curled rim, a slight twist
+      pts.append((xx*c_-yy*s_,xx*s_+yy*c_,TOP+z));uv.append((xx/.5,float(sd)))
+    add(pts,[(j*3+q,(j+1)*3+q,(j+1)*3+q+1,j*3+q+1) for j in range(len(xs)-1) for q in (0,1)],0.,uv)
+   for i in range(16):
+    # A stamen: a filament a third of a millimetre wide, shorter than the petals, and its anther.
+    a=r_.uniform(0,TAU);lean=math.radians(r_.uniform(8,38));ln=r_.uniform(.24,.33);r0_=r_.uniform(.012,.04);c_,s_=math.cos(a),math.sin(a)
+    foot=np.array((r0_*c_,r0_*s_,TOP+.005));head=foot+ln*np.array((math.sin(lean)*c_,math.sin(lean)*s_,math.cos(lean)));wd=np.array((-s_,c_,0.))*.006
+    add([tuple(foot-wd),tuple(foot+wd),tuple(head+wd),tuple(head-wd)],[(0,1,2,3)],3.);q=.02;o=[tuple(head+np.array(v)*q) for v in ((1,0,0),(0,1,0),(-1,0,0),(0,-1,0),(0,0,1.3),(0,0,-1.3))]
+    add(o,[(0,1,4),(1,2,4),(2,3,4),(3,0,4),(1,0,5),(2,1,5),(3,2,5),(0,3,5)],4.)
+  me=b.data.meshes.new('Cherry flower %d'%seed);me.from_pydata([tuple(float(x) for x in v) for v in V],[],F);me.update()
+  li=np.empty(len(me.loops),np.int32);me.loops.foreach_get('vertex_index',li);me.uv_layers.new(name='UV').data.foreach_set('uv',np.asarray(UV,np.float32)[li].ravel())
+  me.attributes.new('Part','FLOAT','FACE').data.foreach_set('value',np.asarray(PT,np.float32));me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));me.materials.append(skin);return me
+ kinds=[flower(1,28.,.55,1.),flower(2,22.,.50,.8),flower(3,45.,.60,1.2),flower(4,14.,.45,.4),flower(5,0.,0.,0.,True)];share=(.30,.25,.20,.13,.12)
+ NS=6;MR=6;K=5;GAP=env('BLOSSOM_GAP',.027);made=dict(sprays=0,twigs=0,flowers=0,buds=0,cards=0);near=[]
+ for o in trees:
+  M=np.array(o.matrix_world);q=(P@M[:3,:3].T+M[:3,3]).reshape(-1,4,3);A=q[0::2];S=len(A)
+  root=(A[:,1]+A[:,2])/2;ax=A[:,0]-A[:,1];h=np.linalg.norm(ax,axis=1);ax=ax/h[:,None];e1=unit(A[:,3]-A[:,0]);e2=np.cross(ax,e1)
+  # ---- The twigs: one along each pair of cards, from the branch outward, and two to six side twigs round it.
+  phi=rnd.uniform(0,TAU,S);cm=np.cos(phi)[:,None]*e1+np.sin(phi)[:,None]*e2;kbm=rnd.uniform(0.,.22,S);Lm=.93*h
+  ti=.10+.62*(np.arange(NS)[None,:]+rnd.uniform(.2,.8,(S,NS)))/NS
+  X0=root[:,None,:]+Lm[:,None,None]*(ax[:,None,:]*ti[...,None]+(kbm[:,None]*ti*ti)[...,None]*cm[:,None,:]);T0=unit(ax[:,None,:]+(2*kbm[:,None]*ti)[...,None]*cm[:,None,:])
+  a0=unit(e1[:,None,:]-(e1[:,None,:]*T0).sum(-1,keepdims=True)*T0);b0=np.cross(T0,a0)
+  ph=rnd.uniform(0,TAU,(S,1))+np.arange(NS)[None,:]*2.39996+rnd.uniform(-.4,.4,(S,NS));al=np.radians(rnd.uniform(38,66,(S,NS)))
+  ds=np.cos(al)[...,None]*T0+np.sin(al)[...,None]*(np.cos(ph)[...,None]*a0+np.sin(ph)[...,None]*b0)
+  Ls=h[:,None]*rnd.uniform(.30,.50,(S,NS))*(1-.45*ti);cs=unit(T0-(T0*ds).sum(-1,keepdims=True)*ds);kbs=rnd.uniform(.12,.34,(S,NS))
+  keep=np.arange(NS)[None,:]<np.clip(np.round(h/.075),2,NS)[:,None];ns=int(keep.sum())
+  p0=np.concatenate([root,X0[keep]]);d=np.concatenate([ax,ds[keep]]);L=np.concatenate([Lm,Ls[keep]]);c=np.concatenate([cm,cs[keep]]);kb=np.concatenate([kbm,kbs[keep]])
+  r0=np.concatenate([np.clip(.0075*h,.0018,.0036),np.full(ns,.0016)]);r1=np.concatenate([np.full(S,.0013),np.full(ns,.0010)]);first=np.concatenate([np.full(S,.035),np.full(ns,.018)]);n_=len(L);ref=unit(np.cross(d,c))
+  def along(t):
+   # Every twig at the shares t of its length: the points, the way it runs there, and a side of it.
+   X=p0[:,None,:]+L[:,None,None]*(d[:,None,:]*t[...,None]+(kb[:,None]*t*t)[...,None]*c[:,None,:]);T=unit(d[:,None,:]+(2*kb[:,None]*t)[...,None]*c[:,None,:]);return X,T,np.cross(T,ref[:,None,:])
+  t=np.broadcast_to(np.linspace(0.,1.,MR),(n_,MR));X,T,a=along(t);rr=r0[:,None]+(r1-r0)[:,None]*t;rr[:,-1]=.0004;th=np.arange(K)*TAU/K
+  VT=X[:,:,None,:]+rr[:,:,None,None]*(np.cos(th)[None,None,:,None]*a[:,:,None,:]+np.sin(th)[None,None,:,None]*ref[:,None,None,:])
+  ix=np.arange(n_*MR*K).reshape(n_,MR,K);nx=np.roll(ix,-1,2);me=mesh_of('Cherry twigs',VT.reshape(-1,3),np.stack([ix[:,:-1],nx[:,:-1],nx[:,1:],ix[:,1:]],-1).reshape(-1,4))
+  me.polygons.foreach_set('use_smooth',np.ones(len(me.polygons),bool));stand(me,bark,None,'Cherry twigs')
+  # ---- The bunches: every GAP along a twig and one at its tip, and the flowers of each.
+  J=int(math.ceil(float(L.max())/GAP))+1;sj=first[:,None]+GAP*(np.arange(J)[None,:]+rnd.uniform(-.3,.3,(n_,J)));ok=sj<(L[:,None]-.008)
+  sj=np.concatenate([sj,L[:,None]-.002],1);ok=np.concatenate([ok,np.ones((n_,1),bool)],1);tip=np.zeros_like(ok);tip[:,-1]=True;sh=sj.shape
+  Xc,Tc,ac=along(np.clip(sj/L[:,None],0.,1.));psi=rnd.uniform(0,TAU,(n_,1))+np.arange(J+1)[None,:]*2.39996+rnd.uniform(-.5,.5,sh)
+  NF=5;cnt=np.where(tip,rnd.integers(4,6,sh),rnd.integers(3,6,sh));f_=np.arange(NF)[None,None,:];live=ok[...,None]&(f_<cnt[...,None])
+  fan=np.where(tip[...,None],rnd.uniform(0,TAU,sh+(NF,)),psi[...,None]+(f_-(cnt[...,None]-1)/2)*.75+rnd.uniform(-.25,.25,sh+(NF,)))
+  tilt=np.radians(np.where(tip[...,None],rnd.uniform(15,70,sh+(NF,)),rnd.uniform(50,95,sh+(NF,))))
+  side=np.cos(fan)[...,None]*ac[:,:,None,:]+np.sin(fan)[...,None]*ref[:,None,None,:]
+  face=unit(np.cos(tilt)[...,None]*Tc[:,:,None,:]+np.sin(tilt)[...,None]*side-rnd.uniform(.15,.5,sh+(NF,))[...,None]*Zup)
+  rc=(r0[:,None]+(r1-r0)[:,None]*np.clip(sj/L[:,None],0.,1.))[...,None,None];spur=(Xc[:,:,None,:]+.8*rc*side)[live];face=face[live];nf=len(spur)
+  size=rnd.uniform(.030,.035,nf);kind=rnd.choice(len(kinds),nf,p=share);x_=unit(np.cross(face,np.where(np.abs(face[:,2:3])<.9,Zup,np.array((1.,0.,0.)))));y_=np.cross(face,x_)
+  for kd,fl in enumerate(kinds):
+   mk=kind==kd
+   if not mk.any():continue
+   pp,xx,yy,dd=spur[mk],x_[mk],y_[mk],(size[mk]/2)[:,None];V4=np.stack([pp-dd*xx-dd*yy,pp+dd*xx-dd*yy,pp+dd*xx+dd*yy,pp-dd*xx+dd*yy],1).reshape(-1,3)
+   sq=stand(mesh_of('Cherry blossom %d'%kd,V4,np.arange(len(V4)).reshape(-1,4)),None,None,'Cherry blossom');sq.instance_type='FACES';sq.use_instance_faces_scale=True;sq.show_instancer_for_render=False;sq.show_instancer_for_viewport=False
+   stand(fl,None,None,'Cherry flower').parent=sq
+  o.hide_render=True;made['sprays']+=S;made['twigs']+=n_;made['flowers']+=int((kind<4).sum());made['buds']+=int((kind==4).sum());made['cards']+=len(q)
+  near.append(float(np.linalg.norm(spur+face*(TOP*.0325)-eye,axis=1).min()))
+ print('BLOSSOM of %d cherry within %.0f m of the eye: %d sprays for %d cards, %d twigs, %d open flowers of 30 to 35 mm and %d buds in bunches of 3 to 5 every %.0f mm, on stalks of %.0f to %.0f mm; the nearest flower %.2f m from the eye; one flower has %d faces'%(len(trees),R,made['sprays'],made['cards'],made['twigs'],made['flowers'],made['buds'],GAP*1000,PED*30,PED*35,min(near),len(kinds[0].polygons)),flush=True)
+
 def lap_(what):
  global clock
  print('TIME',what,round(time.time()-clock,1),'s',flush=True);clock=time.time()
@@ -5037,7 +5164,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
