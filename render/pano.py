@@ -4802,6 +4802,265 @@ def real_beds():
   me=b.data.meshes.new('Island bed %d sealant'%n_);me.from_pydata(np.concatenate(V).tolist(),[],F);me.update();stand(me,sealant,here,'Island bed %d sealant'%n_);made+=len(FS)+len(F)
  print('ISLAND BEDS of %d islands: %d lengths of precast concrete each, %.2f m along the foot, %.0f mm above the floor, which is %.0f mm up; the top %.0f mm wide, from %.3f m to %.3f m from the tree, on a plumb face (the walk\'s drum leaned in to %.3f m), arrises rounded to %.0f mm; joints of %.1f mm with sealant %.0f mm back and a bead round the foot, the nearest joint %.1f degrees from a leg of the seat; the mulch of %d mounds %.0f mm lower; %d faces for %d taken out'%(len(built),N,TAU*R_OUT/N,top_*1000,UP*1000,(R_OUT-R_IN)*1000,R_IN,R_OUT,R_TOP,RHO*1000,JOINT*1000,SET*1000,CLEAR,sunk,DROP*1000,made,gone),flush=True)
 
+def mounds():
+ # The mounds of mulch the walk draws in the planted beds of the Commons, as they lie now: the middle, how far out the
+ # mound runs, its height at the rim and in the middle, and its mesh with the points that belong to it.
+ K=12.7/math.sqrt(2);found=[]
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Mulch'):continue
+  n=len(o.data.vertices);co=np.empty(n*3,np.float32);o.data.vertices.foreach_get('co',co);M=np.array(o.matrix_world);w=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+  for C,far in (((0.,0.),2.6),((K,-K),1.6),((-K,-K),1.6),((-K,K),1.6),((K,K),1.6)):
+   r=np.hypot(w[:,0]-C[0],w[:,1]-C[1]);ok=r<far
+   if ok.sum()<60:continue
+   R=float(r[ok].max());found.append((C,R,float(np.median(w[ok&(r>R-.01),2])),float(w[ok&(r<.02),2].max()),o,ok))
+ return found
+FOOT=None   # the foot of the oak in the lounge as real_trunk built it: its middle, the bare soil round it, how far out it stands at an angle, and its points low down. real_mulch lays the bark round it and over its roots
+def real_trunk():
+ # The trunk of the oak in the lounge, and how it goes into the ground: the middle of the first look at `detail`, 4.5 m
+ # from the eye. The walk's tree (exhibits/props/oak.bin, made with ez-tree) has for a trunk a pipe with seven flat
+ # sides, 41 cm across at the foot, that runs dead straight into the mulch, 14 cm deep, with one picture of bark round
+ # it stretched to five times its height. So it read as a post stuck in a brown sheet, which is how a tree looks that
+ # is planted wrong (NC State Extension, Trunk Flare: "If your tree goes straight into the ground like a telephone
+ # pole, the trunk flare is buried too deep."). Its leaves have the rounded lobes of a white oak, so that is the bark
+ # it gets here (NC State Extension on Quercus alba: "whitish or light ashy gray, scaly. shallowly furrowed and
+ # divided into flat narrow plates or vertical blocks"):
+ #   trunk  on the walk's axis and to the walk's thickness at every height (33 cm at breast height), up to 3.35 m, deep
+ #          in the leaves; a hair out of round and out of line. Its bark is a mesh, a point every 2 by 4 mm: furrows
+ #          at five sizes that run up the trunk, part and meet again, the long ones deepest, flat tops between them,
+ #          and those broken across into blocks some 3 cm wide and 10 cm high, each at its own height and a little
+ #          loose at its lower edge; and three round scars where limbs were taken off, with the rim of callus that
+ #          closes over a cut
+ #   foot   the trunk widens over the last half metre into six main roots, no two alike, that run out into the ground
+ #          (the same page: "where the trunk meets the ground and flares out as the trunk transitions into the root
+ #          system", "You should be able to see the trunk flare and even the top of the major roots coming off of the
+ #          trunk."), and stands in bare soil 9 cm lower than the mulch stood against the pipe
+ #   skin   ashy grey on the plates, a shade apart from plate to plate, dark in the furrows, green with algae low
+ #          down on the side away from the sun, pale spots of lichen, soil splashed up the lowest hand's width
+ # The limbs keep the walk's shape and picture, with the bark at its true height and in the same grey. Not from a
+ # document: every measure of block, furrow, scar and root and the colours beyond "light ashy gray"; the pages that
+ # were read name no size for a flare. An eye more than 30 m from the tree keeps the pipe. WITHOUT=trunk leaves it, to compare.
+ global FOOT
+ if 'trunk' in os.getenv('WITHOUT',''):return
+ if math.hypot(stop['eye'][0],stop['eye'][2])>30.:return   # from the air, the roof and the halls it is a few dots wide
+ TAU=2*math.pi;o=next((o for o in b.data.objects if o.type=='MESH' and o.name.startswith('Piece oak') and o.data.name.startswith('oak 0') and math.hypot(o.matrix_world.translation.x,o.matrix_world.translation.y)<.3 and -.4<o.matrix_world.translation.z<.3),None)
+ bed=next((m for m in mounds() if math.hypot(*m[0])<.3),None);TOPR=5
+ if o:
+  n=len(o.data.vertices);co=np.empty(n*3,np.float32);o.data.vertices.foreach_get('co',co);M=np.array(o.matrix_world);w=co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+  q=w[:8*(TOPR+2)].reshape(-1,8,3);mid=q[:,:7].mean(1);rad=np.linalg.norm(q-mid[:,None],axis=2)
+ if not o or not bed or np.ptp(q[:,:,2],axis=1).max()>.02 or np.ptp(rad,axis=1).max()>.01 or np.hypot(*(mid-mid[0])[:,:2].T).max()>.03:print('TRUNK not found: the oak of the lounge or its bed in commons.js has changed, so it stays as the walk draws it',flush=True);return
+ C=mid[0,:2];ZZ=mid[:TOPR+1,2];RR=rad[:TOPR+1].mean(1);SOIL=bed[2]+.002;HT=ZZ[-1]-SOIL;N=576;th=np.arange(N)*TAU/N;rnd=np.random.default_rng(57)
+ wrap=lambda a:(a+math.pi)%TAU-math.pi;ease=lambda x:(lambda t:t*t*(3-2*t))(np.clip(x,0.,1.))
+ # Six roots: where each leaves the trunk, how far it swells the foot, over what height and how broad, and how far it runs on just over the soil.
+ ROOTS=np.radians([22.,-37.,-104.,-162.,130.,79.]);A1=np.array((.100,.082,.112,.074,.095,.070));L1=np.array((.20,.16,.23,.15,.19,.17));S1=np.array((.33,.30,.35,.30,.33,.28))
+ A2=np.array((.27,.17,.30,.20,.24,.15));L2=np.array((.050,.042,.055,.044,.048,.040));S2=np.array((.185,.165,.20,.17,.18,.16));BEND=np.array((.16,-.22,-.14,.2,.18,-.12))
+ def foot(h,t,run=1.):
+  out=.036*np.exp(-h/.24)
+  for a,p,l,g_,p2,l2,g2,bd in zip(ROOTS,A1,L1,S1,A2,L2,S2,BEND):e2=np.exp(-h/l2);d=wrap(t-a-bd*np.minimum(e2,1.4));out=out+p*np.exp(-h/l)*np.exp(-(d/g_)**2)+run*p2*e2*np.exp(-(d/g2)**2)
+  return out
+ # Rows of points up the trunk, 4 mm apart along the longest root and up the bark above it.
+ fine=np.linspace(-.05,HT,24000);far=np.interp(fine+SOIL,ZZ,RR)+.10*np.exp(-fine/.2)+.26*np.exp(-fine/.05);run_=np.concatenate([[0.],np.cumsum(np.hypot(np.diff(fine),np.diff(far)))]);h=np.interp(np.arange(0.,run_[-1],.0038),run_,fine);h[-1]=HT;J=len(h)
+ H_,T_=np.meshgrid(h,th,indexing='ij');R0=np.interp(H_+SOIL,ZZ,RR);still=ease(H_/.5)*(1-ease((H_-2.35)/.7))
+ R=R0*(1+(.016*np.sin(2*T_+.7+.8*H_)+.011*np.sin(3*T_-1.1*H_+1.)+.006*np.sin(5*T_+2.*H_))*(1-ease((H_-2.7)/.5)))+foot(H_,T_)
+ bump=np.zeros_like(R);scarred=np.zeros_like(R)
+ for a,hh,p in ((-1.62,1.42,.052),(-.15,1.98,.043),(2.3,1.7,.05)):
+  # Where a limb was taken off: a swelling, the rim of callus round the cut, and the cut sunk inside it.
+  k=np.hypot(wrap(T_-a)*R0,(H_-hh)*.86)/p;bump+=.010*np.exp(-(k/1.8)**2)+.012*np.exp(-((k-1.)/.30)**2)-.012*np.exp(-(k/.62)**4);scarred=np.maximum(scarred,np.exp(-(k/1.12)**6))
+ R=R+bump
+ P=np.stack([C[0]+.012*np.sin(1.9*H_+.6)*still+R*np.cos(T_),C[1]+.013*np.sin(1.4*H_+2.1)*still+R*np.sin(T_),H_+SOIL],-1)
+ dt=(np.roll(P,-1,1)-np.roll(P,1,1));dh=np.gradient(P,axis=0);nor=np.cross(dt,dh);nor/=np.maximum(np.linalg.norm(nor,axis=-1,keepdims=True),1e-9)
+ along=np.concatenate([np.zeros((1,N)),np.cumsum(np.linalg.norm(np.diff(P,axis=0),axis=-1),0)]);along=along-along[-1:]+along[-1].max();RB=.185;U=T_*RB   # measured from the top down, so the plates lie level round the trunk and only stretch out over the roots
+ def waves(seed,n,kmax,wmax):
+  # A slow wander that closes round the trunk.
+  r_=np.random.default_rng(seed);return sum(np.sin(r_.integers(1,kmax+1)*r_.choice((-1,1))*T_+r_.uniform(-wmax,wmax)*along+r_.uniform(0,TAU)) for _ in range(n))/math.sqrt(n/2)
+ def plates(u,v,cu,cv,seed,jit=.86):
+  # Bark as cells, one to a plate: how far a point is from the nearest seam between two of them, whether that seam runs
+  # up the trunk (1) or across it (0), two numbers of the plate's own, and where on its plate the point lies.
+  r_=np.random.default_rng(seed);nu=max(3,round(TAU*RB/cu));cu=TAU*RB/nu;nv=int(v.max()/cv)+6;tab=r_.random((nu,nv,4));shift=r_.random(nu);SQ=.72*cv/cu;iu=np.floor(u/cu).astype(int);pu,pv,wa,wb=[],[],[],[]
+  for du in (-1,0,1):
+   ju=iu+du;col=ju%nu;j0=np.floor(v/cv-shift[col]).astype(int)
+   for dv in (-1,0,1):
+    x=tab[col,(j0+dv)%nv];pu.append(((ju+.5+jit*(x[...,0]-.5))*cu-u).astype(np.float32));pv.append(((j0+dv+.5+shift[col]+jit*(x[...,1]-.5))*cv-v).astype(np.float32));wa.append(x[...,2].astype(np.float32));wb.append(x[...,3].astype(np.float32))
+  pu,pv,wa,wb=map(np.stack,(pu,pv,wa,wb));d2=pu**2+(pv/SQ)**2;k=d2.argmin(0)[None];take=lambda a:np.take_along_axis(a,k,0)
+  au,av=take(pu),take(pv);du,dv=pu-au,pv-av;f=d2-take(d2);dist=f/np.maximum(2*np.sqrt(du**2+(dv/SQ**2)**2),1e-9);np.put_along_axis(dist,k,1e9,0);m=dist.argmin(0)[None]
+  pick=lambda a:np.take_along_axis(a,m,0)[0];side=np.abs(pick(du))/np.sqrt(pick(du)**2+(pick(dv)/SQ)**2+1e-12);return pick(dist),side**2,take(wa)[0],take(wb)[0],-au[0]/cu,-av[0]/cv
+ def grain(u,v,cu,cv,seed):
+  # A smooth noise with a grain up the trunk, cu wide and cv high, that closes round it. Where it passes through nought lies a furrow.
+  r_=np.random.default_rng(seed);nu=max(3,round(TAU*RB/cu));x=u/(TAU*RB/nu);y=(v-v.min())/cv;nv=int(y.max())+3;tab=r_.normal(size=(nu,nv));i=np.floor(x).astype(int);j=np.floor(y).astype(int);fx,fy=x-i,y-j;sx,sy=(f*f*f*(f*(f*6-15)+10) for f in (fx,fy))
+  return (tab[i%nu,j]*(1-sx)+tab[(i+1)%nu,j]*sx)*(1-sy)+(tab[i%nu,j+1]*(1-sx)+tab[(i+1)%nu,j+1]*sx)*sy
+ u=U+.0085*waves(1,7,5,6.)+.0024*waves(2,9,22,30.);v=along+.02*waves(3,7,6,14.);deep=np.clip(.95+.22*waves(4,8,7,10.),.6,1.3)
+ # Furrows at four sizes, the long ones deepest, with flat tops between them; blocks a finger high or a hand high, each at its own height and loose at its lower edge.
+ step=np.maximum(np.gradient(along,axis=0),1e-6)
+ def furrow(D,cu,cv,seed,share,wide):
+  # As deep as D where the noise is nought, up to the flat within a share of the noise, and no wider than `wide` to a side.
+  f=grain(u,v,cu,cv,seed);far_=np.abs(f)/np.maximum(np.hypot((np.roll(f,-1,1)-np.roll(f,1,1))/(2*TAU*RB/N),np.gradient(f,axis=0)/step),1e-6);return D*(1-np.clip(np.maximum(np.abs(f)/share,far_/wide),0.,1.))**1.2
+ cut=sum(furrow(*k) for k in ((.0110,.029,.40,21,.44,.021),(.0070,.022,.26,26,.44,.015),(.0046,.0135,.15,22,.52,.010),(.0025,.0078,.075,23,.7,.007),(.0012,.0048,.036,24,1.,.005)))*deep
+ d,side,who,lean,lu,lv=plates(u,v,.031,.105,11);crack=(1-ease(d/(.0022*side+.0036*(1-side))))*(.0012*side+.0060*(1-side));flat=np.clip(1-cut/.0085,0.,1.)
+ seam=np.maximum(cut,crack);who2=np.clip(.5+.35*grain(u,v,.012,.045,25),0.,1.);scale=np.clip(cut/.0060,0.,1.)
+ grit=rnd.normal(size=(J,N)).astype(np.float32)
+ for ax,ks in ((0,(-2,-1,0,1,2)),(1,(-1,0,1))):grit=sum(np.roll(grit,k,ax) for k in ks)/len(ks)
+ grit/=grit.std();rel=-seam+flat*((who-.5)*.0050+(lean-.5)*lu*.0100+np.clip(-lv-.08,0.,.5)*.0130*lean+(who2-.5)*.0022)+grit*.0005
+ calm=(1-.55*np.clip((R-R0-.11)/.18,0.,1.))*(1-.75*scarred)*(1-ease((H_-HT+.14)/.12));P=P+nor*(rel*calm)[...,None]
+ # The skin of bark ends inside the walk's own trunk, where the leaves hide it.
+ P[-1,:,:2]=C+(P[-1,:,:2]-C)*.93
+ ix=np.arange(J*N).reshape(J,N);nx=np.roll(ix,-1,1);F=np.stack([ix[:-1],nx[:-1],nx[1:],ix[1:]],-1).reshape(-1,4);me=mesh_of('Oak trunk',P.reshape(-1,3),F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool))
+ for name,a in (('Furrow',np.clip((seam-.0022)/.0105,0.,1.)**1.15*(1-.8*scarred)),('Plate',who),('Scale',np.clip(.55*scale+.6*(who2-.5),0.,1.)),('Up',H_),('Scar',scarred),('Out',R-R0)):me.attributes.new(name,'FLOAT','POINT').data.foreach_set('value',np.asarray(a,np.float32).ravel())
+ # ---- The skin.
+ bark=b.data.materials.new('Oak bark');g=Nodes(bark);times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);at_=lambda k:g.node('Attribute',attribute_name=k).outputs['Fac']
+ fur,own,sc,up,scar=map(at_,('Furrow','Plate','Scale','Up','Scar'));away=g.node('VectorMath',operation='DOT_PRODUCT');g.put(away,0,g.where.outputs['Normal']);g.put(away,1,tuple(-v for v in Vector((sun_dir.x,sun_dir.y,0.)).normalized()));shade=away.outputs['Value']
+ cloud=g.noise(3.1,4.,.6,(2,7,4));fine_=g.noise(55.,4.,.65,(8,1,3));dots=g.noise(260.,2.,.5,(3,3,8))
+ ASH,TAN,DEEP=[tuple(float(x) for x in os.getenv(k,d).split(','))+(1.,) for k,d in (('OAK_ASH','.430,.412,.375'),('OAK_TAN','.290,.245,.198'),('OAK_DEEP','.040,.031,.024'))]
+ col=g.mix(times(g.span(cloud,.35,.68,.05,.75,True),g.span(own,0.,1.,.5,1.)),ASH,TAN);col=g.vec('SCALE',col,scale=times(times(g.span(own,0.,1.,.76,1.18),g.span(fine_,.3,.7,.80,1.16)),g.span(dots,.3,.7,.92,1.08)))
+ col=g.mix(times(sc,.42),col,(.105,.086,.068,1.));col=g.mix(g.span(fur,.05,.80,0.,.95),col,DEEP)
+ wood=g.mix(g.span(g.noise(38.,3.,.6,(1,5,5)),.3,.7,0.,1.),(.16,.125,.095,1),(.25,.215,.175,1));col=g.mix(times(scar,.55),col,wood)
+ algae=times(times(g.span(shade,-.15,.75,0.,1.,True),g.span(up,.05,1.5,1.,.12,True)),g.span(g.noise(7.,4.,.65,(4,8,2)),.40,.66,0.,1.,True));col=g.mix(times(algae,.50),col,(.085,.105,.040,1))
+ lichen=times(g.span(g.noise(17.,3.,.55,(9,2,6)),.645,.685,0.,1.,True),g.span(fur,.1,.4,1.,0.,True));col=g.mix(times(lichen,.55),col,(.41,.44,.36,1))
+ soil=g.span(plus(up,times(g.math('SUBTRACT',g.noise(16.,3.,.6,(1,1,7)),.5),.10)),.015,.115,1.,0.,True);col=g.mix(times(soil,.62),col,(.082,.056,.036,1))
+ g.set(Base_Color=col,Roughness=g.span(fine_,.3,.7,.84,.96),Normal=g.bump(plus(times(fine_,.7),times(dots,.4)),.55,.0022));g.bs.inputs['Specular IOR Level'].default_value=.3
+ stand(me,bark,None,'Oak trunk')
+ # ---- The limbs: the walk's picture of bark, which it stretches to several times its height, at its true height and in the ash of the trunk.
+ limb=o.data.materials[0].copy();limb.name='Oak limbs';o.data=o.data.copy();o.data.materials.clear();o.data.materials.append(limb);g=Nodes(limb);maps=[t for t in g.N if t.type=='TEX_IMAGE'];uv=g.vec('MULTIPLY',g.node('UVMap').outputs[0],(1.,6.,1.))
+ for t in maps:g.L.new(uv,t.inputs[0])
+ col=g.colour()
+ if isinstance(col,b.types.NodeSocket):grey=g.node('HueSaturation');g.put(grey,'Saturation',.55);g.put(grey,'Value',1.35);g.put(grey,'Color',col);g.set(Base_Color=g.mix(1.,grey.outputs[0],(1.02,1.,.96,1),'MULTIPLY'))
+ bm=bmesh.new();bm.from_mesh(o.data);bm.verts.ensure_lookup_table();bm.faces.ensure_lookup_table();gone=[f for f in bm.faces if all(v.index<8*(TOPR+1) for v in f.verts)];k=len(gone);bmesh.ops.delete(bm,geom=gone,context='FACES');bm.to_mesh(o.data);bm.free();o.data.update()
+ low=P[h<.10].reshape(-1,3);tt=np.linspace(-math.pi,math.pi,721);stem=np.interp(SOIL+.02,ZZ,RR)+foot(np.full(721,.02),tt,0.)
+ FOOT=dict(C=C,SOIL=SOIL,low=low,stem=lambda a:np.interp(wrap(a),tt,stem),wide=float(np.hypot(*(low[:,:2]-C).T).max()))
+ at_soil=np.interp(SOIL,ZZ,RR)+foot(np.zeros(721),tt)
+ print('TRUNK of the oak in the lounge: a mesh of %d faces for a pipe of %d; %.0f cm across at breast height, %.0f to %.0f cm from its middle at the soil over %d roots (the pipe: %.0f); bark in blocks of %.0f x %.0f mm, half of its furrows deeper than %.0f mm and one point in a hundred deeper than %.0f; bare soil %.0f mm under the mound the walk has there'%(len(F),k,200*float(np.interp(ZZ[0]+1.37,ZZ,RR)),100*at_soil.min(),100*at_soil.max(),len(ROOTS),100*RR[0],31,105,1000*float(np.median(seam[seam>.003])),1000*float(np.quantile(seam,.99)),1000*(bed[3]-SOIL)),flush=True)
+def real_mulch():
+ # What lies on the ground under the trees of the Commons: a bed of loose pine bark. The walk draws each bed as one smooth
+ # mound, a lathe of six rings with a picture of a forest floor on it (commons.js), so it read as a brown sheet that
+ # met stone, trunk and bushes in clean lines; at `detail` it is 2.7 m from the eye. Here the bark is there piece by
+ # piece. Pine bark is among the most common mulches (NC State Extension, Franklin County: "Pine bark, hardwood
+ # mulch, decomposed leaf mulch and pine needles are the most common organic mulches."), and its nuggets are 1.2 to
+ # 3.5 in, reddish brown (Mulch and Soil Council, Mulch Selection Guide):
+ #   nuggets  30 to 89 mm long, most of them 30 to 55, flat pieces with four to six corners, built up of three to five
+ #            leaves of bark a little out of line with one another, each with a broken face, some cupped, 24 shapes; a
+ #            few splinters of wood among them (the guide allows under 15 %) and broken bits of 12 to 28 mm in the gaps
+ #   lie      a piece at a time: each comes down on what lies under it, takes its slope from there and rests on its high
+ #            points, so pieces lean on one another as they do when they are raked out, and none hangs in the air.
+ #            They lie on a mound of fine dark bark that rises and falls by a finger's width,
+ #            57 mm under the top of the stone at the rim of the lounge's bed (the walk's sheet: 17), so the inner face
+ #            of the stone shows over them
+ #   trunk    where real_trunk has built a foot the bark thins out over a foot and stops some 4 in from it (Illinois Extension,
+ #            Proper Mulching Techniques: "Keep mulch at least 4 inches away from the trunk.") and lies over the ends
+ #            of the roots; in the ring that stays bare there is soil with a few crumbs on it
+ #   strays   a few pieces on the stone round the bed, where a rake or a bird has thrown them, and some of last year's
+ #            oak leaves, dry and curled, on the bark
+ # Bark fades from the top (NC State Extension, Pender County: "Often only the top layer loses its bright
+ # appearance."), so what faces up is greyer than the edges. Not from a document: the shapes, thickness and share of
+ # each size, the bits, the leaves, every colour beyond "reddish brown", the rise and fall of the ground.
+ # A mound within 13 m of the eye gets it; one that lies further off keeps the walk's sheet. It comes last of all in
+ # real_materials: every ray that measures the ground would be tried against each piece (with the bark in the way the
+ # kerb round the ring road alone took 312 s where it takes 11). WITHOUT=mulch leaves all of them.
+ if 'mulch' in os.getenv('WITHOUT',''):return
+ TAU=2*math.pi;eye=np.array(pos(*stop['eye']));beds=[m for m in mounds() if math.hypot(m[0][0]-eye[0],m[0][1]-eye[1])<env('MULCH_NEAR',13.)]
+ if not beds:return
+ rnd=np.random.default_rng(83);times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);unit=lambda v:v/np.maximum(np.linalg.norm(v,axis=-1,keepdims=True),1e-9)
+ # ---- The pieces, each one long: leaves of bark one on the other, each with its own ragged outline.
+ def nugget(seed,wood=False):
+  r=np.random.default_rng(seed);K=13;V,F,A=[],[],[]
+  asp,thick,L,m=(r.uniform(.13,.22),r.uniform(.06,.10),2,4) if wood else (r.uniform(.56,.92),r.uniform(.15,.27),int(r.integers(3,6)),int(r.integers(4,7)))
+  a=np.sort(np.arange(K)/K*TAU+r.uniform(-.15,.15,K));ca=np.arange(m)/m*TAU+r.uniform(-.42,.42,m);off=r.uniform(.34,.5,m)
+  R=np.minimum(np.min(off[None]/np.maximum(np.cos(a[:,None]-ca[None]),.12),1),.60)*r.uniform(.84,1.10,K);out=np.stack([R*np.cos(a),R*np.sin(a)*asp],1);out/=np.ptp(out[:,0]);out-=(out.max(0)+out.min(0))/2
+  cup,twist=(r.uniform(-.5,.5),r.uniform(-.3,.3)) if not wood else (0.,r.uniform(-.2,.2));zs=np.linspace(-.5,.5,L+1)*thick
+  lift=lambda p,z:np.column_stack([p,z+cup*(p[:,1]**2+.25*p[:,0]**2)+twist*p[:,0]*p[:,1]])
+  for k in range(L):
+   edge=(1-r.uniform(0.,.17,K)-(.16*r.random() if k in (0,L-1) else 0.))[:,None];ring=out*edge+r.uniform(-.022,.022,2)*(1,asp);n=len(V)
+   # A leaf: its rim, a ring half-way in and its middle, no three of them in one plane, so its face is broken bark and not a cut slab.
+   mid=ring.mean(0);rough=(.030,.026) if not wood else (.008,.006);low=lift(ring,zs[k]-.003);high=lift(ring*.975,zs[k+1]-.012+r.uniform(-.012,.010,K));half=lift(mid+(ring-mid)*r.uniform(.42,.64,K)[:,None],zs[k+1]-.004+r.uniform(-rough[0],rough[0],K))
+   V.extend(low);V.extend(high);V.extend(half);V.extend(lift(mid[None],zs[k]));V.extend(lift(mid[None],zs[k+1]+r.uniform(-rough[1],rough[1])))
+   for i in range(K):
+    j=(i+1)%K;q_=k/(L-1)
+    for f_,sd in (((n+i,n+j,n+K+j,n+K+i),1.),((n+j,n+i,n+3*K),0.),((n+K+i,n+K+j,n+2*K+j,n+2*K+i),0.),((n+2*K+i,n+2*K+j,n+3*K+1),0.)):F.append(f_);A.append((q_,sd))
+  me=b.data.meshes.new('Bark piece %d'%seed);me.from_pydata([tuple(map(float,v)) for v in V],[],F);me.update();A=np.array(A,np.float32)
+  me.attributes.new('Leaf','FLOAT','FACE').data.foreach_set('value',A[:,0]);me.attributes.new('Side','FLOAT','FACE').data.foreach_set('value',A[:,1]);me.attributes.new('Wood','FLOAT','FACE').data.foreach_set('value',np.full(len(F),float(wood),np.float32));me.materials.append(skin);return me,float(np.ptp(out[:,1])),thick
+ skin=b.data.materials.new('Bark mulch');g=Nodes(skin);who=g.node('ObjectInfo').outputs['Random'];part=lambda k:g.math('FRACT',times(who,k));at_=lambda k:g.node('Attribute',attribute_name=k).outputs['Fac'];tc=g.node('TexCoord').outputs['Object']
+ xyz=g.node('SeparateXYZ');g.L.new(tc,xyz.inputs[0]);thin=g.node('CombineXYZ')
+ for k,f in enumerate((5.,5.,70.)):g.put(thin,k,times(xyz.outputs[k],f))
+ up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0]);rough_=g.noise(9.,4.,.65,(3,1,7),at=tc);leafy=g.noise(1.,3.,.6,(1,6,2),at=thin.outputs[0])
+ DARK,RED,TAN,GREY,WOOD=[tuple(float(x) for x in os.getenv(k,d).split(','))+(1.,) for k,d in (('BARK_DARK','.066,.035,.021'),('BARK_RED','.225,.098,.050'),('BARK_TAN','.330,.196,.108'),('BARK_GREY','.215,.168,.132'),('BARK_WOOD','.400,.285,.165'))]
+ col=g.mix(part(7.31),DARK,RED);col=g.mix(times(g.math('GREATER_THAN',part(13.7),.86),.8),col,TAN)
+ col=g.vec('SCALE',col,scale=times(g.span(rough_,.3,.7,.62,1.34),g.mix(at_('Side'),(1.,1.,1.,1.),g.span(leafy,.36,.64,.45,1.5))))
+ col=g.mix(times(times(g.span(up.outputs[2],.35,.9,0.,1.,True),g.span(part(3.77),.30,.98,0.,.66)),g.span(rough_,.35,.6,.5,1.)),col,GREY)
+ col=g.mix(at_('Wood'),col,g.vec('SCALE',WOOD[:3],scale=g.span(leafy,.3,.7,.7,1.15)))
+ g.set(Base_Color=col,Roughness=g.span(rough_,.3,.7,.78,.95),Normal=g.bump(plus(rough_,times(leafy,.4)),.6,.0016));g.bs.inputs['Specular IOR Level'].default_value=.35
+ kinds=[nugget(100+k) for k in range(24)]+[nugget(200+k,True) for k in range(3)];NK=24
+ # ---- A dry oak leaf, one long with its stalk: rounded lobes, folded along the rib and curled.
+ dry=b.data.materials.new('Dry oak leaf');g=Nodes(dry);who=g.node('ObjectInfo').outputs['Random'];uvx=g.node('SeparateXYZ');g.L.new(g.node('UVMap').outputs[0],uvx.inputs[0]);rib=g.span(g.math('ABSOLUTE',uvx.outputs[1]),0.,.10,1.,0.,True);tc=g.node('TexCoord').outputs['Object']
+ col=g.mix(g.math('FRACT',times(who,5.13)),(.200,.105,.048,1),(.330,.215,.115,1));col=g.vec('SCALE',col,scale=g.span(g.noise(6.,3.,.6,(2,2,5),at=tc),.3,.7,.66,1.2));col=g.mix(times(rib,.5),col,(.42,.30,.17,1));g.set(Base_Color=col,Roughness=.72,Normal=g.bump(g.noise(16.,2.,.6,at=tc),.4,.001))
+ tr=g.node('BsdfTranslucent');g.put(tr,'Color',col);both=g.node('MixShader');both.inputs[0].default_value=.22;g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(tr.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0])
+ def oakleaf(seed):
+  r=np.random.default_rng(seed);n=34;t=np.linspace(0.,1.,n);lobes=r.uniform(3.4,4.4);e=np.sin(math.pi*np.clip((t-.10)/.90,0.,1.)**1.45)**.75;V,F,UV=[],[],[];fold,curl,roll=r.uniform(.15,.75),r.uniform(-.9,.9),r.uniform(-.8,1.6);sway=r.uniform(-.10,.10);ph=r.uniform(-.5,.5)
+  for i,x in enumerate(t):
+   for c_ in (-1.,-.5,0.,.5,1.):
+    lob=.5-.5*math.cos(TAU*(lobes*max(x-.10,0.)/.90)+ph*np.sign(c_));wd=max(.30*e[i]*(.40+.60*lob**.55),.006);y=c_*wd;xx=x-.5+abs(y)*.42
+    V.append((xx,y+sway*math.sin(math.pi*x),fold*abs(y)+curl*(x-.5)**2*.55+roll*abs(c_)**3*wd*.35+.012*math.sin(17*x+3*c_+seed)));UV.append((x,c_*wd/.3))
+  F=[(i*5+k,(i+1)*5+k,(i+1)*5+k+1,i*5+k+1) for i in range(n-1) for k in range(4)];me=mesh_of('Dry oak leaf %d'%seed,np.array(V),np.array(F),np.array(UV));me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));me.materials.append(dry);return me
+ leaves=[oakleaf(k) for k in range(1,7)]
+ # ---- The ground the bark lies on: fine dark bark, and bare soil in the ring round a trunk.
+ earth=b.data.materials.new('Bark bed ground');g=Nodes(earth);cell=g.node('TexVoronoi');g.put(cell,'Scale',95.);g.L.new(g.spot,cell.inputs['Vector']);bw=g.node('RGBToBW');g.L.new(cell.outputs['Color'],bw.inputs[0]);bare=g.node('Attribute',attribute_name='Bare').outputs['Fac'];clod=g.noise(48.,4.,.65,(2,5,1))
+ col=g.mix(bw.outputs[0],(.030,.017,.011,1),(.098,.051,.029,1));col=g.vec('SCALE',col,scale=g.span(g.noise(4.,3.,.6),.3,.7,.8,1.15));mud=g.vec('SCALE',(.118,.086,.058),scale=times(g.span(clod,.3,.7,.62,1.25),g.span(g.noise(7.,3.,.6,(6,6,1)),.3,.7,.85,1.12)));few=g.math('GREATER_THAN',bw.outputs[0],.70)
+ g.set(Base_Color=g.mix(times(bare,g.math('SUBTRACT',1.,times(few,.75))),col,mud),Roughness=.95,Normal=g.bump(plus(g.math('SUBTRACT',1.,times(cell.outputs['Distance'],1.)),clod),.9,.006))
+ cells=.004;tally=dict(nuggets=0,bits=0,wood=0,leaves=0,strays=0);nearest=9e9
+ for C,R,ZR,ZM,o,ok in beds:
+  foot_=FOOT if FOOT and math.hypot(FOOT['C'][0]-C[0],FOOT['C'][1]-C[1])<.3 else None;big=R>2.;DOWN=.040 if big else .012;own=np.random.default_rng(int(1000+37*C[0]+91*C[1])%99991)
+  half=int(math.ceil((R+.03)/cells));gx=np.arange(-half,half+1)*cells;X,Y=np.meshgrid(gx,gx,indexing='ij');rr=np.hypot(X,Y);aa=np.arctan2(Y,X)
+  crown=ZR+(.008 if big else .030);knots=np.array((0.,.42,.58,.80,.93,1.02))*R;level=np.array((crown,crown,crown-.004,ZR-DOWN+.022,ZR-DOWN+.008,ZR-DOWN-.003))
+  ground=np.interp(rr,knots,level);stem=foot_['stem'](aa) if foot_ else np.full_like(rr,.13)
+  if foot_:t=np.clip((rr-stem-.03)/.50,0.,1.);ground=foot_['SOIL']+(ground-foot_['SOIL'])*t*t*(3-2*t)
+  w=np.zeros_like(rr)
+  for _ in range(14):k=own.uniform(5.,34.);d=own.uniform(0,TAU);w+=np.sin(k*(math.cos(d)*X+math.sin(d)*Y)+own.uniform(0,TAU))*.030/k
+  off=rr-stem;bare_=1-np.clip((off-.09)/.17+(w/.006)*.16,0.,1.);ground=ground+w*(1-.6*bare_);H=ground.copy()
+  if foot_:
+   # The roots stand out of the soil, and the bark lies over them.
+   p=foot_['low'];i=np.round((p[:,0]-C[0])/cells).astype(int)+half;j=np.round((p[:,1]-C[1])/cells).astype(int)+half;m=(i>=0)&(i<len(gx))&(j>=0)&(j<len(gx));np.maximum.at(H,(i[m],j[m]),p[m,2])
+   for ax in (0,1):H=np.maximum(H,np.minimum(np.roll(H,1,ax),np.roll(H,-1,ax)))
+  # The ground as a mesh, a point every 12 mm, out into the stone.
+  st=3;gz=ground[::st,::st];keep=rr[::st,::st]<R+.03;m_=gz.shape[0];ix=np.arange(m_*m_).reshape(m_,m_);q=keep[:-1,:-1]&keep[1:,:-1]&keep[1:,1:]&keep[:-1,1:];F=np.stack([ix[:-1,:-1],ix[1:,:-1],ix[1:,1:],ix[:-1,1:]],-1)[q]
+  me=mesh_of('Bark bed ground',np.stack([X[::st,::st]+C[0],Y[::st,::st]+C[1],gz],-1).reshape(-1,3),F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));me.attributes.new('Bare','FLOAT','POINT').data.foreach_set('value',bare_[::st,::st].astype(np.float32).ravel());stand(me,earth,None,'Bark bed ground')
+  area=math.pi*R*R;n1=int(area*env('MULCH_NUGGETS',1250.));n2=int(area*env('MULCH_BITS',900.));n3=int(area*22.)
+  size=np.concatenate([np.clip(np.exp(own.normal(math.log(.042),.32,n1)),.030,.089),own.uniform(.012,.028,n2),own.uniform(.045,.085,n3)]);kind=np.concatenate([own.integers(0,NK,n1+n2),own.integers(NK,len(kinds),n3)]);sort=np.concatenate([np.zeros(n1),np.ones(n2),np.full(n3,2)])
+  when=np.concatenate([own.random(n1),own.uniform(.35,1.,n2),own.uniform(.55,1.,n3)]);go=np.argsort(when);size,kind,sort=size[go],kind[go],sort[go];n=len(size)
+  rad=np.sqrt(own.random(n))*(R-.004);an=own.uniform(-math.pi,math.pi,n);x,y,yaw=rad*np.cos(an),rad*np.sin(an),own.uniform(0,TAU,n);inside_=rad+size*.42<R
+  gap=rad-(foot_['stem'](an) if foot_ else .13);edge_=.045*np.sin(3*an+1.1)+.03*np.sin(7*an+.4);chance=np.clip((gap-.075-edge_)/.30,0.,1.)**1.15;chance=np.where(sort==1,np.maximum(chance,.13*(gap>.0)),np.maximum(chance,.018*(gap>.03)));go=inside_&(own.random(n)<chance)
+  size,kind,sort,x,y,yaw=[v[go] for v in (size,kind,sort,x,y,yaw)];asp=np.array([k[1] for k in kinds]);thk=np.array([k[2] for k in kinds]);tilt=own.normal(0.,.09,(len(size),2));put=np.zeros((len(size),3));nn=np.zeros((len(size),3));xx=np.zeros((len(size),3))
+  def lay_down(px,py,ps,L_,B_,T_,tl,H):
+   # One piece comes down: the slope of what lies under it, up until it rests on the high points, and its own thickness on top.
+   c_,s_=math.cos(ps),math.sin(ps);e=max(L_,B_)/2;i0,i1=max(0,int((px-e)/cells)+half),min(len(gx),int((px+e)/cells)+half+2);j0,j1=max(0,int((py-e)/cells)+half),min(len(gx),int((py+e)/cells)+half+2);dx=gx[i0:i1,None]-px;dy=gx[None,j0:j1]-py;u=c_*dx+s_*dy;v=-s_*dx+c_*dy;hit=(u/(L_/2))**2+(v/(B_/2))**2<1.
+   part_=H[i0:i1,j0:j1];z=part_[hit]
+   if len(z)<4:z0=float(part_.max());gu=gv=0.
+   else:
+    u_,v_=u[hit],v[hit];z0=float(z.mean());gu=float((u_*(z-z0)).sum()/max((u_*u_).sum(),1e-9));gv=float((v_*(z-z0)).sum()/max((v_*v_).sum(),1e-9));sl=math.hypot(gu,gv);k=min(1.,.62/max(sl,1e-6));gu=gu*k+tl[0];gv=gv*k+tl[1];z0+=float(np.partition(z-(z0+gu*u_+gv*v_),-max(1,len(z)//9))[-max(1,len(z)//9)])
+   part_[hit]=np.maximum(z,z0+gu*u[hit]+gv*v[hit]+T_*.92);gx_,gy_=c_*gu-s_*gv,s_*gu+c_*gv;l_=math.sqrt(1+gx_*gx_+gy_*gy_)
+   return z0+T_*.5,(-gx_/l_,-gy_/l_,1/l_),(c_,s_,gu)
+  for i in range(len(size)):
+   L_=size[i];put[i,2],nn[i],xx[i]=lay_down(x[i],y[i],yaw[i],L_,L_*asp[kind[i]],L_*thk[kind[i]],tilt[i],H);put[i,0]=x[i];put[i,1]=y[i]
+  put[:,:2]+=C;flip=own.random(len(size))<.4;nn=np.where(flip[:,None],-nn,nn)
+  # Strays on the stone round the bed: flat on it, most of them close to its inner edge.
+  stone=next((q_ for q_ in b.data.objects if q_.type=='MESH' and q_.name.startswith(('Lounge bed lengths','Island bed')) and 'sealant' not in q_.name and math.hypot(sum(v[0] for v in (q_.matrix_world@Vector(c__) for c__ in q_.bound_box))/8-C[0],sum(v[1] for v in (q_.matrix_world@Vector(c__) for c__ in q_.bound_box))/8-C[1])<.4),None)
+  if stone:
+   lid=max((stone.matrix_world@Vector(c__)).z for c__ in stone.bound_box);n4=int(TAU*R*3.4);a=own.uniform(-math.pi,math.pi,n4)+0.;a=np.where(own.random(n4)<.55,own.choice(own.uniform(-math.pi,math.pi,7),n4)+own.normal(0,.09,n4),a);d=R+.032+np.abs(own.normal(0,.055,n4));sz=own.uniform(.012,.040,n4);kd=own.integers(0,NK,n4);sp_=np.stack([C[0]+d*np.cos(a),C[1]+d*np.sin(a),lid-.0008+sz*thk[kd]*.5],1);ps=own.uniform(0,TAU,n4);tl=own.normal(0,.05,(n4,2));m=d<R+.20
+   put=np.concatenate([put,sp_[m]]);nn=np.concatenate([nn,unit(np.column_stack([tl,np.ones(n4)]))[m]]);xx=np.concatenate([xx,np.column_stack([np.cos(ps),np.sin(ps),np.zeros(n4)])[m]]);size=np.concatenate([size,sz[m]]);kind=np.concatenate([kind,kd[m]]);sort=np.concatenate([sort,np.full(m.sum(),3)])
+  xx=unit(xx-(xx*nn).sum(1,keepdims=True)*nn);yy=np.cross(nn,xx)
+  def cast(name,me,pp,x_,y_,s_):
+   d=(s_/2)[:,None];V4=np.stack([pp-d*x_-d*y_,pp+d*x_-d*y_,pp+d*x_+d*y_,pp-d*x_+d*y_],1).reshape(-1,3);sq=stand(mesh_of(name+' places',V4,np.arange(len(V4)).reshape(-1,4)),None,None,name+' places');sq.instance_type='FACES';sq.use_instance_faces_scale=True;sq.show_instancer_for_render=False;sq.show_instancer_for_viewport=False;stand(me,None,None,name).parent=sq
+  for k,(me,_,_) in enumerate(kinds):
+   m=kind==k
+   if m.any():cast('Bark mulch %d'%k,me,put[m],xx[m],yy[m],size[m])
+  nl=int(area*(2.6 if big else 1.6));rad=np.sqrt(own.random(nl))*(R-.09);an=own.uniform(-math.pi,math.pi,nl);m=rad>(foot_['stem'](an) if foot_ else .13)+.05;rad,an=rad[m],an[m];nl=len(rad);ls=own.uniform(.085,.145,nl);lp=np.zeros((nl,3));ln=np.zeros((nl,3));lx=np.zeros((nl,3));kl=own.integers(0,len(leaves),nl)
+  if big or own.random()<0:
+   for i in range(nl):
+    px,py=rad[i]*math.cos(an[i]),rad[i]*math.sin(an[i]);z,ln[i],lx[i]=lay_down(px,py,own.uniform(0,TAU),ls[i],ls[i]*.5,.004,own.normal(0,.10,2),H);lp[i]=(px+C[0],py+C[1],z+.004)
+   lx=unit(lx-(lx*ln).sum(1,keepdims=True)*ln);ly=np.cross(ln,lx)
+   for k,me in enumerate(leaves):
+    m=kl==k
+    if m.any():cast('Dry oak leaf %d'%k,me,lp[m],lx[m],ly[m],ls[m])
+   tally['leaves']+=nl
+  for k,v in (('nuggets',0),('bits',1),('wood',2),('strays',3)):tally[k]+=int((sort==v).sum())
+  nearest=min(nearest,float(np.linalg.norm(put-eye,axis=1).min()));cover=float((H-ground>.004)[(rr<R-.05)&(off>.25)].mean());deep_=float((H-ground)[(rr<R-.05)&(off>.25)].mean())
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[f for f in bm.faces if all(ok[v.index] for v in f.verts)],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update()
+ print('MULCH in %d beds: %d nuggets of pine bark of 30 to 89 mm, %d broken bits, %d splinters of wood, %d pieces on the stone round the bed and %d dry leaves, laid down one by one; bark covers %.0f %% of the last bed, %.0f mm deep on its ground on average; the nearest piece %.2f m from the eye'%(len(beds),tally['nuggets'],tally['bits'],tally['wood'],tally['strays'],tally['leaves'],100*cover,1000*deep_,nearest),flush=True)
 def real_stools():
  # The four stools at the coffee bar: the nearest built things in the first look of a visitor at `cafe`, two metres
  # off and below the eye. The walk turns each from a few solids (hangout.js): a puck of leather half a metre wide on
@@ -5601,7 +5860,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_trunk,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom,real_mulch):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
