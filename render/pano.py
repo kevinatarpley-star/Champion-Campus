@@ -3922,6 +3922,120 @@ def real_toolbench():
   me=b.data.meshes.new('Tool wall bench '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Tool wall bench '+name);made+=len(B['F'])
  print('TOOL BENCH under the tool board: %d planks of walnut %.0f x %.0f mm and %.2f m long with %.2f mm between two, the seat %.0f mm above the floor (the floor %.0f mm up); two bases of %.0f mm box section %.2f m apart, the back post %.0f mm in front of the plinth (its face %.0f mm behind the middle of the bench), on sole plates of %.0f x %.0f mm with %d anchors %.0f mm apart; %d faces for %d taken out'%(N,PW*1000,T*1000,L,GAP*1000,TOP*1000,FLOOR*1000,W*1000,2*SB,(B0-BACK)*1000,-BACK*1000,SW*1000,BT*1000,anchors,160,made,gone),flush=True)
 
+PLANTER_RIM=None   # where the stone of the lounge's bed stands at a height, metres from the tree: real_planter sets it and real_bench reads it
+def real_planter():
+ # The stone bed of the tree in the sunken lounge: the pale rim behind the seat is the middle of the first look of a
+ # visitor at `detail`, 2.4 m off and below the eye, and what shows of the bed under the seat is its foot. The walk
+ # turns the bed as one drum 52 cm high without a joint, lays a flat ring 30 cm wide on it for a rim, a sheet without
+ # thickness that hangs 12 mm above the drum, juts 4 cm out past its top and lies 4.5 mm above the inner ends of the
+ # seat's boards, which run on into the stone (commons.js). So the rim read as a strip of pale paper laid on wood and
+ # mulch. Here the bed is a ring of precast concrete in lengths, as a maker casts a round tree planter (URBASTYLE,
+ # Planter Round: "Six separate elements combine to create a large round border", "Height: 51cm"; its Large circular
+ # precast concrete bench has 8 parts at 5 m across and 9 at 6 m), at the walk's place and to the walk's height:
+ #   lengths  nine, 40 degrees each, 1.86 m along the foot. One section all the way: the walk's outer face, which
+ #            leans in 4 cm on its way up (the draft a mould needs), a top 26 cm wide at the height of the walk's ring,
+ #            and both top arrises rounded to 3/4 in. No two lengths stand to the same hair
+ #   joints   3/8 in between two lengths, up the face and across the top, closed with grey sealant that sits 3 mm
+ #            back (Cast Stone Institute, Technical Bulletin 43: "exposed top joints" are to be "soft" sealant joints
+ #            on a foam rod "placed to a depth approximately equal to the width of the joint"). They stand half-way
+ #            between two legs of the seat. A bead of the same sealant runs round the foot, on the slate
+ #   seat     real_bench cuts the slats 1/2 in short of the stone, so nothing runs into it (PLANTER_RIM)
+ # Wear and weather are colour, shine and relief in the skin: every length a shade apart, sand and small stones at
+ # the surface, dirt beside each joint and in a streak down the face under it, damp patches, soil washed onto the
+ # top from the bed and crumbs of bark on it, the top smoother where hands and cups rest, small chips along the
+ # arrises, dust at the foot and the dark marks of heels low on the face. No sheet gives a wall thickness, an
+ # arris, a joint width or a finish for this ring, so the 3/4 in, the 3/8 in, the nine and every mark are this lane's.
+ # The bed is found as the cast stone within 2.8 m of the tree. WITHOUT=planter leaves it as the walk has it.
+ global PLANTER_RIM
+ if 'planter' in os.getenv('WITHOUT',''):return
+ in_=25.4e-3;TAU=2*math.pi
+ def world(o):
+  me=o.data;n=len(me.vertices);co=np.empty(n*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ bed=None
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Cast stone'):continue
+  co=world(o);r_=np.hypot(co[:,0],co[:,1]);ok=(r_<2.8)&(co[:,2]>-.7)&(co[:,2]<.1)
+  if ok.sum()>=400:bed=(o,co,r_,ok);break
+ why=None
+ if not bed:why='no cast stone stands round the tree'
+ else:
+  o,co,r_,ok=bed;z_=co[ok,2];rr=r_[ok];FLOOR=float(z_.min());TOP=float(z_.max());rim=rr[np.abs(z_-TOP)<.002];mid=(z_>FLOOR+.002)&(z_<TOP-.002)
+  if not mid.any() or len(rim)<8:why='its drum or its ring is not there'
+  else:
+   LID=float(z_[mid].max());R_IN=float(rim.min());R_RING=float(rim.max());R_BOT=float(rr[np.abs(z_-FLOOR)<.002].max());R_TOP=float(rr[np.abs(z_-LID)<.002].max())
+   if not (.3<TOP-FLOOR<.8 and 0<TOP-LID<.05 and .15<R_RING-R_IN<.45 and R_IN+.12<R_TOP<=R_BOT<R_TOP+.12):why='its sizes are not the walk\'s (%.3f %.3f %.3f | %.3f %.3f %.3f %.3f)'%(FLOOR,LID,TOP,R_IN,R_TOP,R_BOT,R_RING)
+ if why:print('PLANTER not found: the stone bed of the lounge in commons.js has changed (%s), so it stays as the walk draws it'%why,flush=True);return
+ N=9;JOINT=.375*in_;RHO=.75*in_;SET=.003;K=(R_BOT-R_TOP)/(LID-FLOOR);BETA=math.atan(K);CB=math.cos(BETA);DR,DZ=.0015,.001;SUNK=.004;rnd=np.random.default_rng(23)
+ def section(dr=0.,dz=0.,back=0.):
+  # A length cut across, from its outer foot up the face, over both rounded arrises and down the inner face:
+  # (metres from the tree, height). `back` sets the whole skin that far in, for the sealant.
+  top=TOP+dz-back;rho=RHO-back;zc=top-rho;rc=R_BOT+dr-(back+rho)/CB-K*(zc-FLOOR);ri=R_IN+dr+back+rho
+  out=[(R_BOT+dr-back/CB+K*SUNK,FLOOR-SUNK)]+[(rc+rho*math.cos(t),zc+rho*math.sin(t)) for t in np.linspace(BETA,math.pi/2,7)]
+  return np.array(out+[(ri+rho*math.cos(t),zc+rho*math.sin(t)) for t in np.linspace(math.pi/2,math.pi,7)]+[(R_IN+dr+back,FLOOR-SUNK)])
+ V,F,P=[],[],[];n=0
+ def sweep(rings,tag):
+  # Rings of one section, one after the other round the tree, closed at both ends.
+  nonlocal n
+  m=len(rings[0])
+  for i in range(len(rings)-1):
+   for p in range(m):q=(p+1)%m;F.append((n+i*m+p,n+(i+1)*m+p,n+(i+1)*m+q,n+i*m+q));P.append(tag)
+  F.append(tuple(n+p for p in range(m)));F.append(tuple(n+(len(rings)-1)*m+p for p in reversed(range(m))));P.extend((tag,tag))
+  V.extend(rings);n+=len(rings)*m
+ def ring(sec,a,along=0.):
+  # A section stood at an angle round the tree, moved `along` the ring so that the end of a length is one flat plane.
+  e=np.array((math.cos(a),math.sin(a),0.));f=np.array((-e[1],e[0],0.));return sec[:,0:1]*e+along*f+sec[:,1:2]*np.array((0.,0.,1.))
+ stone_faces=0;steps=round(360/N)
+ for j in range(N):
+  a0,a1=j*TAU/N,(j+1)*TAU/N;sec=section(rnd.uniform(-DR,DR),rnd.uniform(-DZ,DZ));h0,h1=JOINT/2+rnd.uniform(-.0006,.0006,2)
+  sweep([ring(sec,a0,h0)]+[ring(sec,a) for a in np.linspace(a0,a1,steps+1)[1:-1]]+[ring(sec,a1,-h1)],rnd.uniform())
+ stone_faces=len(F);VS,FS,PS=V,F,P;V,F,P=[],[],[];n=0
+ seal=section(back=SET)
+ for j in range(N):sweep([ring(seal,j*TAU/N,-JOINT/2-.0008),ring(seal,j*TAU/N,JOINT/2+.0008)],0.)
+ # The bead round the foot, on the slate: a cove 3/8 in wide.
+ M_=360;tt=np.arange(M_)*TAU/M_;cove=((R_BOT-.002,FLOOR+.0035),(R_BOT+.004,FLOOR+.0016),(R_BOT+JOINT,FLOOR+.0004))
+ for A,B_ in zip(cove,cove[1:]):
+  V.extend([np.stack([p[0]*np.cos(tt),p[0]*np.sin(tt),np.full(M_,p[1])],1) for p in (A,B_)]);F.extend((n+p,n+(p+1)%M_,n+M_+(p+1)%M_,n+M_+p) for p in range(M_));n+=2*M_
+ # ---- Skins. Each knows how far a point is from the tree, how far along the ring from the nearest joint, how high, and which way its face looks.
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q);minus=lambda p,q:g.math('SUBTRACT',p,q);most=lambda p,q:g.math('MAXIMUM',p,q);least=lambda p,q:g.math('MINIMUM',p,q)
+ def polar():
+  xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);x,y_,z=xyz.outputs[0],xyz.outputs[1],xyz.outputs[2];up=g.node('SeparateXYZ');g.L.new(g.where.outputs['Normal'],up.inputs[0])
+  rad=g.math('SQRT',plus(times(x,x),times(y_,y_)));th=g.math('ARCTAN2',y_,x);f_=g.math('FRACT',g.math('DIVIDE',th,TAU/N));return rad,th,z,up.outputs[2],times(times(least(f_,minus(1.,f_)),TAU/N),rad)
+ def at(a,c_,d):v=g.node('CombineXYZ');g.put(v,0,a);g.put(v,1,c_);g.put(v,2,d);return v.outputs[0]
+ DUST=(.33,.30,.25,1);stone=o.data.materials[0].copy();stone.name='Lounge bed stone';g=Nodes(stone);rad,th,z,nz,near=polar();col=g.colour();h=minus(z,FLOOR)
+ rough_=g.bs.inputs['Roughness'];rough=rough_.links[0].from_socket if rough_.is_linked else rough_.default_value
+ if isinstance(col,tuple):col=g.vec('SCALE',col[:3],scale=1.)
+ top=g.span(nz,.55,.9,0.,1.,True);face=minus(1.,top);arris=times(g.span(nz,.2,.45,0.,1.,True),g.span(nz,.8,.95,1.,0.,True));who=g.node('Attribute',attribute_name='Piece').outputs['Fac']
+ # Sand and small stones at the surface of the cast, a shade to each length, and clouds from the mould.
+ sand=g.span(g.noise(520.,2.,.5,(1,4,7)),.3,.7,.93,1.07);dark=g.span(g.noise(170.,2.,.5,(6,1,3)),.66,.72,1.,.74,True);pale=g.span(g.noise(210.,2.,.5,(2,9,5)),.68,.74,1.,1.16,True)
+ cloud=times(g.span(g.noise(3.2,4.,.6,(4,6,1)),.3,.7,.93,1.07),g.span(g.noise(13.,3.,.6,(7,7,3)),.3,.7,.96,1.04))
+ col=g.vec('SCALE',col,scale=times(times(times(g.span(who,0.,1.,.93,1.07),sand),times(dark,pale)),cloud))
+ # Dirt beside each joint, and in a streak down the face under it; damp patches on the top.
+ wav=times(minus(g.noise(34.,3.,.6,(3,8,1)),.5),.014);grime=times(g.span(plus(near,wav),JOINT/2,JOINT/2+.028,1.,0.,True),g.span(g.noise(6.,3.,.6,(5,5,2)),.3,.7,.35,1.,True))
+ run=times(times(g.span(plus(near,times(wav,2.5)),JOINT/2,JOINT/2+.06,1.,0.,True),face),g.span(g.noise(1.,3.,.6,at=at(times(near,90.),times(h,5.),who)),.35,.65,.2,1.,True))
+ damp=times(top,g.span(g.noise(2.1,4.,.6,(8,2,2)),.44,.66,0.,1.,True))
+ # Soil washed out of the bed onto the top, and crumbs of bark; the top smoother where hands and cups rest.
+ soil=times(times(top,g.span(plus(rad,times(minus(g.noise(9.,3.,.6,(2,2,9)),.5),.09)),R_IN+.02,R_IN+.16,1.,0.,True)),g.span(g.noise(31.,3.,.65,(5,3,3)),.3,.7,.25,1.,True))
+ crumb=times(times(top,g.span(plus(rad,times(minus(g.noise(5.,3.,.6,(7,1,4)),.5),.16)),R_IN+.03,R_IN+.19,1.,0.,True)),g.span(g.noise(120.,2.,.5,(4,4,9)),.66,.70,0.,1.,True))
+ hands=times(times(top,g.span(rad,R_TOP-.17,R_TOP-.05,0.,1.,True)),g.span(g.noise(1.4,3.,.6,(3,3,1)),.4,.62,0.,1.,True))
+ chip=times(arris,g.span(g.noise(75.,2.,.5,(9,6,2)),.70,.76,0.,1.,True))
+ # Low on the face, under the seat: dust at the foot and the dark marks heels leave.
+ foot=times(face,g.span(plus(h,times(minus(g.noise(14.,3.,.6,(1,7,7)),.5),.03)),.0,.06,1.,0.,True))
+ heel=times(times(times(face,g.span(h,.012,.035,0.,1.,True)),g.span(h,.10,.24,1.,0.,True)),g.span(g.noise(1.,3.,.55,at=at(times(times(th,R_BOT),13.),times(h,95.),.5)),.66,.72,0.,1.,True))
+ c2=g.mix(times(damp,.22),col,g.vec('SCALE',col,scale=.78));c2=g.mix(times(grime,.42),c2,(.085,.08,.07,1));c2=g.mix(times(run,.3),c2,(.10,.095,.085,1));c2=g.mix(times(soil,.55),c2,(.17,.125,.085,1))
+ c2=g.mix(chip,c2,g.vec('SCALE',col,scale=1.22));c2=g.mix(times(foot,.32),c2,DUST);c2=g.mix(times(heel,.55),c2,(.03,.03,.032,1));c2=g.mix(crumb,c2,(.045,.03,.02,1))
+ r2=minus(plus(rough,plus(times(soil,.06),times(grime,.05))),plus(times(damp,.07),times(hands,.12)));under=g.bs.inputs['Normal'].links[0].from_socket if g.bs.inputs['Normal'].is_linked else None
+ g.set(Base_Color=c2,Roughness=r2,Normal=g.bump(minus(times(crumb,1.),times(chip,.6)),.6,.0025,under=under))
+ def skin_of(name):m=b.data.materials.new(name);return m,Nodes(m)
+ sealant,g=skin_of('Lounge bed sealant');cloud=g.noise(60.,3.,.6,(3,3,8));grit=g.span(g.noise(240.,2.,.5,(5,2,6)),.62,.72,0.,1.,True)
+ g.set(Base_Color=g.mix(times(grit,.5),g.vec('SCALE',(.200,.196,.186),scale=g.span(cloud,.3,.7,.8,1.15)),DUST),Roughness=plus(g.span(cloud,.3,.7,.42,.58),times(grit,.2)),Metallic=0.)
+ # ---- The walk's drum and ring go, the lengths come.
+ faces=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)]
+ bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in faces],context='FACES');bm.to_mesh(o.data);bm.free();o.data.update()
+ me=b.data.meshes.new('Lounge bed lengths');me.from_pydata(np.concatenate(VS).tolist(),[],FS);me.update();me.attributes.new('Piece','FLOAT','FACE').data.foreach_set('value',np.asarray(PS,np.float32));stand(me,stone,None,'Lounge bed lengths')
+ me=b.data.meshes.new('Lounge bed sealant');me.from_pydata(np.concatenate(V).tolist(),[],F);me.update();stand(me,sealant,None,'Lounge bed sealant')
+ PLANTER_RIM=lambda height:R_BOT-K*(height-FLOOR)+DR
+ print('PLANTER of the lounge: %d lengths of precast concrete, %.2f m along the foot, %.0f mm high, the top %.0f mm wide (the walk\'s ring %.0f), from %.3f m to %.3f m from the tree at the foot and %.3f m at the top, arrises rounded to %.0f mm; joints of %.1f mm with sealant %.0f mm back and a bead round the foot; %d faces for %d taken out'%(N,TAU*R_BOT/N,(TOP-FLOOR)*1000,(R_BOT-K*(TOP-FLOOR)-R_IN)*1000,(R_RING-R_IN)*1000,R_IN,R_BOT,R_BOT-K*(TOP-FLOOR),RHO*1000,JOINT*1000,SET*1000,stone_faces+len(F),len(faces)),flush=True)
+
 def real_bench():
  # The timber seat round the tree in the sunken lounge: the nearest built thing in the first look of a visitor at
  # `detail`, two metres off and below the eye, and the middle of the first look at `commons`. The walk lays 72 boxes of
@@ -3966,6 +4080,8 @@ def real_bench():
  if not wood or not legs or not belt or abs(size[0]-.045)>.004 or abs(size[1]-.232)>.01 or abs(size[2]-.56)>.02:
   print('BENCH not found: the seat round the tree of the lounge in commons.js has changed (boards %s, legs %s, light %s), so it stays as the walk draws it'%(bool(wood),bool(legs),bool(belt)),flush=True);return
  cw=wood[2];TOP=float(cw[:,2].max());UNDER=float(cw[:,2].min());rr=np.hypot(cw[:,0],cw[:,1]);R0=math.sqrt(rr.min()**2-(size[1]/2)**2);R1=math.sqrt(rr.max()**2-(size[1]/2)**2)
+ # Where real_planter has built the stone of the bed, the slats stop 1/2 in short of it; the walk's boards ran on into the stone.
+ S0=max(R0,PLANTER_RIM(UNDER)+.5*in_) if PLANTER_RIM else R0
  cl=legs[2].reshape(-1,24,3);LEGS=[math.atan2(m[1],m[0]) for m in cl.mean(1)];FLOOR=float(cl[...,2].min());L1=float(np.hypot(cl[...,0],cl[...,1]).max());L1=math.sqrt(L1**2-.025**2)
  RL=float(np.hypot(belt[2][:,0],belt[2][:,1]).mean());RI=R0+.14
  N=2*len(cw)//24;dth=TAU/N;GAP=.25*in_;RW,RT,PL,BW,BT=2*in_,.3125*in_,.5*in_,4*in_,.3125*in_;CW,CH,LENS=.625*in_,.375*in_,.375*in_
@@ -3973,7 +4089,7 @@ def real_bench():
  # ---- The slats: corners face by face, where each lies in the scan of the wood, and a number of its own for each slat.
  BV,BUV,BP=[],[],[];quads=((4,5,6,7),(0,3,2,1),(1,2,6,5),(0,4,7,3),(0,1,5,4),(3,7,6,2))
  for k in range(N):
-  a=(k+.5)*dth;e=np.array((math.cos(a),math.sin(a)));f=np.array((-e[1],e[0]));g0,g1=GAP/2+rnd.uniform(-.0006,.0006,2);s0=R0+rnd.uniform(-.001,.001);s1=R1+rnd.uniform(-.0015,.0015);dz=rnd.uniform(-.0005,.0005)
+  a=(k+.5)*dth;e=np.array((math.cos(a),math.sin(a)));f=np.array((-e[1],e[0]));g0,g1=GAP/2+rnd.uniform(-.0006,.0006,2);s0=S0+rnd.uniform(-.001,.001);s1=R1+rnd.uniform(-.0015,.0015);dz=rnd.uniform(-.0005,.0005)
   def side(sign,half,s_):
    # Where the side of the slat that looks along the ring (sign 1) or against it crosses the cut s_ metres out.
    t=a+sign*dth/2;u=np.array((math.cos(t),math.sin(t)));v=np.array((-u[1],u[0]));return (s_+sign*half*(v@e))/(u@e)*u-sign*half*v
@@ -4056,7 +4172,7 @@ def real_bench():
  skins=dict(frame=steel,anchor=zinc,channel=channel,lens=lens)
  for name,B in bins.items():
   me=b.data.meshes.new('Lounge bench '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Lounge bench '+name);made+=len(B['F'])
- print('BENCH round the tree of the lounge: %d slats of walnut %.0f mm thick, %.0f mm wide at the planter and %.0f mm at the front, %.2f to %.2f m from the middle, a gap of %.1f mm, the seat %.0f mm above the floor; two rails of %.0f x %.1f mm flat bar at %.2f and %.2f m; %d legs of %.1f mm plate on base plates of %.0f x %.1f mm with %d anchors; a light channel of %.1f x %.1f mm with a lens of %.1f mm, %.1f bright; %d faces for %d taken out'%(N,(TOP-UNDER)*1000,(TAU*R0/N-GAP)*1000,(TAU*R1/N-GAP)*1000,R0,R1,GAP*1000,(TOP-FLOOR)*1000,RW*1000,RT*1000,RI,RL,len(LEGS),PL*1000,BW*1000,BT*1000,anchors,CW*1000,CH*1000,LENS*1000,env('BENCH_LIGHT',4.5),made,gone),flush=True)
+ print('BENCH round the tree of the lounge: %d slats of walnut %.0f mm thick, %.0f mm wide at the planter and %.0f mm at the front, %.3f to %.2f m from the middle (the walk\'s boards from %.2f m), a gap of %.1f mm, the seat %.0f mm above the floor; two rails of %.0f x %.1f mm flat bar at %.2f and %.2f m; %d legs of %.1f mm plate on base plates of %.0f x %.1f mm with %d anchors; a light channel of %.1f x %.1f mm with a lens of %.1f mm, %.1f bright; %d faces for %d taken out'%(N,(TOP-UNDER)*1000,(TAU*S0/N-GAP)*1000,(TAU*R1/N-GAP)*1000,S0,R1,R0,GAP*1000,(TOP-FLOOR)*1000,RW*1000,RT*1000,RI,RL,len(LEGS),PL*1000,BW*1000,BT*1000,anchors,CW*1000,CH*1000,LENS*1000,env('BENCH_LIGHT',4.5),made,gone),flush=True)
 
 def real_islands():
  # The timber seats round the trees of the four planted islands of the Commons: the seat round the cherry tree is the
@@ -4720,7 +4836,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_bench,real_islands,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
