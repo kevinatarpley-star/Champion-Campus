@@ -1225,9 +1225,46 @@ def real_coping():
  POOL_LIP=LIP
  print('POOL COPING round a pool of %.2f x %.2f m: %d stones of %.0f x %.0f x %.1f mm and 4 corner stones, %d of them cut (%s mm), the nose %.0f mm over the water and %.0f mm above it, arrises eased to %.1f mm, %.1f mm of mortar between two and under them; a riser of %d tiles of %.0f x %.0f mm with %.1f mm of grout, %.0f mm back from the edge of the stones, %.0f mm of it above the deck, which is %.0f mm up; the tile of the basin to %.0f mm above the water; the line of light %s; %d faces for %d taken out'%(2*A,2*B_,stones,WC*1000,(MOD-J)*1000,TC*1000,len(cut),', '.join('%.0f'%(L*1000) for L in sorted(set(round(L,3) for L in cut))),OV*1000,(U-level)*1000,EASE*1000,J*1000,tiles,RL*1000-RJ*1000,RH*1000,RJ*1000,SET*1000,(LIP-DECK)*1000,DECK*1000,(LIP-level)*1000,'under the nose' if line else 'not found',len(F)+len(FG)+len(FL),gone),flush=True)
 
+def pool_ripples(x0,x1,y0,y1,depth):
+ # The face of the pool's water at one moment, and the light it throws on the tiles under it. The water lay as a flat
+ # sheet with a soft bump drawn on it, and the net of light was a second drawing on the tiles that knew nothing of the
+ # ripples above it: pale blotches half a metre wide, which also lay in every shadow. Here the face is worked out
+ # first, as a sum of waves with heights and lengths of their own: wind ripples a foot long (RIPPLE) that run mostly
+ # one way and back from the walls (WIND, degrees from east), finer ones a finger long and a slow swell a metre long.
+ # Their slopes together are RIPPLES (.034: two degrees). Then the sun is sent through that face, four rays to a dot:
+ # each ray is bent as water bends it (1.333) and followed down to the floor of the basin, where the rays are counted.
+ # Under a hollow of the face they spread and the floor is dim; under a bulge they meet in bright lines. That is the
+ # net of light, as sharp as the sun's disc (half a degree) lets it be. The picture has the two slopes of the face and
+ # that light, so the ripples a visitor sees mirror the sky and the stage, bend the tiles, and throw exactly this net.
+ Lx,Ly=x1-x0,y1-y0;near=math.hypot(stop['eye'][0]-(x0+x1)/2,-stop['eye'][2]-(y0+y1)/2)<60.;nx=4096 if near else 1024;ny=2*max(1,round(nx*Ly/Lx/2));dx,dy=Lx/nx,Ly/ny
+ rng=np.random.default_rng(int(env('RIPPLE_SEED',7)));kx=2*np.pi*np.fft.rfftfreq(nx,dx)[None,:];ky=2*np.pi*np.fft.fftfreq(ny,dy)[:,None];k=np.hypot(kx,ky);k[0,0]=1.;lie=np.arctan2(ky,kx)
+ band=lambda length,wide:np.exp(-np.log(k*length/(2*np.pi))**2/(2*wide*wide));wind=math.radians(env('WIND',30.))
+ A=(band(env('RIPPLE',.30),.5)*(.45+.55*np.cos(lie-wind)**2)+env('RIPPLE_FINE',.2)*band(.07,.4)+env('RIPPLE_SWELL',.25)*band(1.,.4))/k**2;A[0,0]=0.;A[k>2*np.pi/.025]=0.
+ H=A*(rng.standard_normal(k.shape)+1j*rng.standard_normal(k.shape));field=lambda F,sx=0.,sy=0.:np.fft.irfft2(F*np.exp(1j*(kx*sx+ky*sy)),s=(ny,nx))
+ hx,hy=field(1j*kx*H),field(1j*ky*H);gain=env('RIPPLES',.034)/math.sqrt(float((hx*hx+hy*hy).mean()));H*=gain;hx*=gain;hy*=gain;high=field(H)
+ L=-np.array(sun_dir);eta=1/1.333;C=np.zeros(nx*ny);xs=(np.arange(nx)+.5)[None,:]
+ for ox,oy in ((-.25,-.25),(.25,-.25),(-.25,.25),(.25,.25)):
+  SX,SY=field(1j*kx*H,ox*dx,oy*dy),field(1j*ky*H,ox*dx,oy*dy)
+  for r0 in range(0,ny,512):
+   sx,sy=SX[r0:r0+512],SY[r0:r0+512];ys=(np.arange(r0,r0+len(sx))+.5)[:,None];inv=1/np.sqrt(sx*sx+sy*sy+1);nX,nY,nZ=-sx*inv,-sy*inv,inv
+   ci=-(L[0]*nX+L[1]*nY+L[2]*nZ);ct=np.sqrt(1-eta*eta*(1-ci*ci));f=eta*ci-ct;t=depth/-(eta*L[2]+f*nZ)
+   X=xs+ox+(eta*L[0]+f*nX)*t/dx-.5;Y=ys+oy+(eta*L[1]+f*nY)*t/dy-.5;rs=(ci-1.333*ct)/(ci+1.333*ct);rp=(1.333*ci-ct)/(1.333*ci+ct);w=ci*(1-.5*(rs*rs+rp*rp))
+   i=np.floor(X).astype(np.int64);j=np.floor(Y).astype(np.int64);fx,fy=X-i,Y-j
+   for di,dj,part in ((0,0,(1-fx)*(1-fy)),(1,0,fx*(1-fy)),(0,1,(1-fx)*fy),(1,1,fx*fy)):C+=np.bincount((((j+dj)%ny)*nx+(i+di)%nx).ravel(),weights=(w*part).ravel(),minlength=nx*ny)
+ # The sun is a disc half a degree wide, so a line of the net is as wide as that disc is, seen from the floor.
+ soft=depth/math.cos(math.asin(eta*math.hypot(sun_dir.x,sun_dir.y)))*math.tan(math.radians(.265))/2
+ C=np.clip(np.fft.irfft2(np.fft.rfft2(C.reshape(ny,nx))*np.exp(-.5*(soft*k)**2),s=(ny,nx)),0,None);C/=C.mean()
+ # A shadow ray climbs from the floor straight to the sun, and asks the face of the water how much light came down to its foot.
+ px=np.ones((ny,nx,4),np.float32);px[...,0]=hx;px[...,1]=hy;px[...,2]=np.roll(C,(round(sun_dir.y/sun_dir.z*depth/dy),round(sun_dir.x/sun_dir.z*depth/dx)),axis=(0,1))
+ im=b.data.images.new('Pool ripples',nx,ny,float_buffer=True,is_data=True);im.pixels.foreach_set(px.ravel())
+ print('RIPPLES',nx,'x',ny,'dots of',round(dx*1e3,1),'mm: slope',round(math.degrees(math.sqrt(float((hx*hx+hy*hy).mean()))),2),'degrees, height',round(float(high.std())*1e3,2),'mm and at most',round(float(np.abs(high).max())*1e3,1),'mm; light on the floor',round(float(C.min()),2),'to',round(float(C.max()),2),'of what flat water sends down, a tenth of the floor over',round(float(np.percentile(C,90)),2),'and a tenth under',round(float(np.percentile(C,10)),2),flush=True)
+ return im
 def real_pool():
- # A tiled basin 1.35 m deep under clear water. The water bends the view; the sun and the sky light the
- # floor straight through it, and the net of light that ripples throw is laid on the tiles.
+ # A tiled basin 1.35 m deep under clear water. The water bends the view and mirrors what stands round it; the sun
+ # comes down through its face and the sky lights the floor straight through it. The ripples of that face, and the
+ # net of light they throw on the tiles, are one thing: pool_ripples works both out. WITHOUT=ripples leaves the
+ # water as it was, a soft bump drawn on a flat sheet and a net of light drawn on the tiles, to compare.
+ old='ripples' in os.getenv('WITHOUT','')
  water=[o for o in b.data.objects if o.type=='MESH' and o.data.materials and o.data.materials[0] and o.data.materials[0].name.startswith('Pool water')]
  if not water:return
  box=[water[0].matrix_world@Vector(c) for c in water[0].bound_box];x0,x1=min(c.x for c in box),max(c.x for c in box);y0,y1=min(c.y for c in box),max(c.y for c in box);top=sum(c.z for c in box)/8;deep=top-1.35;tile=SCAN+'/pool-tile'
@@ -1265,19 +1302,35 @@ def real_pool():
  def tex(f,linear=False):
   t=g.node('TexImage');t.image=picture(f,linear);g.L.new(uv,t.inputs[0]);return t.outputs[0]
  col=g.mix(1.,tex(tile+'.jpg'),(1.15,1.02,.92,1),'MULTIPLY');hs=g.node('HueSaturation');g.put(hs,'Saturation',.62);g.put(hs,'Value',1.12);g.put(hs,'Color',col);col=hs.outputs[0]
- wob=g.vec('SCALE',g.node('TexNoise').outputs[1],scale=.0);net=None
- for scale,shift in ((2.1,(3.,1.,0.)),(2.9,(11.,7.,0.))):
-  bend=g.node('TexNoise');g.put(bend,'Scale',1.7);g.L.new(g.vec('ADD',g.spot,shift),bend.inputs['Vector']);v=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(v,'Scale',scale);g.L.new(g.vec('ADD',g.vec('ADD',g.spot,shift),g.vec('SCALE',bend.outputs[1],scale=.55)),v.inputs['Vector'])
-  line=g.math('POWER',g.span(v.outputs[0],0.,.20,1.,0.,True),2.6);net=line if net is None else g.math('MAXIMUM',net,line)
- # The net of light lies on the tiles under the water only: the band of tile above it, up to the coping stones, is dry.
+ # The band of tile above the water, up to the coping stones, is dry and a shade paler. The tiles under the water
+ # carry no drawn light: the net comes down with the sun, through the face of the water.
  xyz=g.node('SeparateXYZ');g.L.new(g.spot,xyz.inputs[0]);wet=g.span(xyz.outputs[2],top-.012,top+.004,1.,0.,True)
- g.set(Base_Color=g.vec('SCALE',col,scale=g.math('ADD',g.math('MULTIPLY',g.math('ADD',.74,g.math('MULTIPLY',net,1.15)),wet),g.math('MULTIPLY',g.math('SUBTRACT',1.,wet),.9))),Roughness=.35,Normal=g.normal(tex(tile+'-bumps.jpg',True),.5))
+ if old:
+  wob=g.vec('SCALE',g.node('TexNoise').outputs[1],scale=.0);net=None
+  for scale,shift in ((2.1,(3.,1.,0.)),(2.9,(11.,7.,0.))):
+   bend=g.node('TexNoise');g.put(bend,'Scale',1.7);g.L.new(g.vec('ADD',g.spot,shift),bend.inputs['Vector']);v=g.node('TexVoronoi',feature='DISTANCE_TO_EDGE');g.put(v,'Scale',scale);g.L.new(g.vec('ADD',g.vec('ADD',g.spot,shift),g.vec('SCALE',bend.outputs[1],scale=.55)),v.inputs['Vector'])
+   line=g.math('POWER',g.span(v.outputs[0],0.,.20,1.,0.,True),2.6);net=line if net is None else g.math('MAXIMUM',net,line)
+  g.set(Base_Color=g.vec('SCALE',col,scale=g.math('ADD',g.math('MULTIPLY',g.math('ADD',.74,g.math('MULTIPLY',net,1.15)),wet),g.math('MULTIPLY',g.math('SUBTRACT',1.,wet),.9))),Roughness=.35,Normal=g.normal(tex(tile+'-bumps.jpg',True),.5))
+ else:g.set(Base_Color=g.vec('SCALE',col,scale=g.span(wet,0.,1.,.9,env('POOL_TILE',1.))),Roughness=.35,Normal=g.normal(tex(tile+'-bumps.jpg',True),.5))
  # The body of the water reaches a little into the tiles: with a gap of air there, light bounces off the foot of the water and the tiles go black.
  e=.05;box=[(x0,y0),(x1,y0),(x1,y1),(x0,y1)];foot=[(x0-e,y0-e),(x1+e,y0-e),(x1+e,y1+e),(x0-e,y1+e)];V=np.array([(x,y,deep-e) for x,y in foot]+[(x,y,top) for x,y in box]);F=np.array([(3,2,1,0),(4,5,6,7),(0,1,5,4),(1,2,6,5),(2,3,7,6),(3,0,4,7)])
  m=b.data.materials.new('Clear water');g=Nodes(m);g.set(Base_Color=(1,1,1,1),Roughness=0.,IOR=1.333);g.bs.inputs['Transmission Weight'].default_value=1.
- rip=g.math('ADD',g.noise(1.9,3.,.5,(1,5,0)),g.math('MULTIPLY',g.noise(7.5,3.,.5,(4,2,0)),.28));g.set(Normal=g.bump(rip,env('RIPPLES',.13),.10))
- drink=g.node('VolumeAbsorption');drink.inputs['Color'].default_value=(.42,.80,.88,1);drink.inputs['Density'].default_value=.55;g.L.new(drink.outputs[0],g.end.inputs[1])
- o=stand(mesh_of('Water',V,F),m);o.visible_shadow=False;o.visible_diffuse=False
+ if old:rip=g.math('ADD',g.noise(1.9,3.,.5,(1,5,0)),g.math('MULTIPLY',g.noise(7.5,3.,.5,(4,2,0)),.28));g.set(Normal=g.bump(rip,.13,.10))
+ else:
+  # The face leans as the ripples lean, so it mirrors and bends the view as they do. A shadow ray on its way up to the
+  # sun is let through with the share of sunlight that the ripples sent down to its foot; that share grows from the
+  # face of the water down to the floor, where the net is sharp. A ray to the sky or to a lamp goes through as it is.
+  t=g.node('TexImage',interpolation='Cubic');t.image=pool_ripples(x0,x1,y0,y1,top-deep);g.L.new(g.vec('MULTIPLY',g.vec('SUBTRACT',g.spot,(x0,y0,0.)),(1/(x1-x0),1/(y1-y0),0.)),t.inputs[0])
+  rgb=g.node('SeparateXYZ');g.L.new(t.outputs[0],rgb.inputs[0]);face=g.node('SeparateXYZ');g.L.new(g.where.outputs['True Normal'],face.inputs[0]);up=g.math('GREATER_THAN',face.outputs[2],.5)
+  lean=g.node('CombineXYZ');g.put(lean,0,g.math('MULTIPLY',rgb.outputs[0],-1.));g.put(lean,1,g.math('MULTIPLY',rgb.outputs[1],-1.));g.put(lean,2,1.)
+  g.set(Normal=g.mix(up,g.where.outputs['True Normal'],g.vec('NORMALIZE',lean.outputs[0])))
+  path=g.node('LightPath');toward=g.node('VectorMath',operation='DOT_PRODUCT');g.L.new(g.where.outputs['Incoming'],toward.inputs[0]);toward.inputs[1].default_value=tuple(-sun_dir)
+  share=g.math('MULTIPLY',g.math('MULTIPLY',g.math('GREATER_THAN',toward.outputs['Value'],math.cos(math.radians(1.2))),up),g.span(path.outputs['Ray Length'],0.,(top-deep)/sun_dir.z,0.,1.))
+  clear=g.node('BsdfTransparent');g.L.new(g.math('ADD',1.,g.math('MULTIPLY',g.math('SUBTRACT',rgb.outputs[2],1.),share)),clear.inputs['Color'])
+  both=g.node('MixShader');g.L.new(path.outputs['Is Shadow Ray'],both.inputs[0]);g.L.new(g.bs.outputs[0],both.inputs[1]);g.L.new(clear.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs[0])
+  if hasattr(m,'use_transparent_shadow'):m.use_transparent_shadow=True
+ drink=g.node('VolumeAbsorption');drink.inputs['Color'].default_value=(.42,.80,.88,1);drink.inputs['Density'].default_value=env('POOL_WATER',.55);g.L.new(drink.outputs[0],g.end.inputs[1])
+ o=stand(mesh_of('Water',V,F),m);o.visible_shadow=not old;o.visible_diffuse=False
  print('POOL',round(x1-x0,2),'x',round(y1-y0,2),'cut out of',opened,'surfaces',flush=True)
 
 def real_paving():
