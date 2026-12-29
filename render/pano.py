@@ -3576,6 +3576,7 @@ def real_toolboard():
  # pale scratches under each wrench, where its ring swings against the board as it comes off.
  # The board is found by its finish and its size, the wrenches by their steel. WITHOUT=toolboard leaves all of it
  # as the walk has it, to compare.
+ global TOOL_BOARD
  if 'toolboard' in os.getenv('WITHOUT',''):return
  in_=25.4e-3;Z=np.array((0.,0.,1.))
  def world_of(o):
@@ -3678,6 +3679,7 @@ def real_toolboard():
   if m.name.startswith('LED warm tools') and m.use_nodes:
    bs=next((q for q in m.node_tree.nodes if q.type=='BSDF_PRINCIPLED'),None)
    if bs:bs.inputs['Emission Strength'].default_value=lamp
+ TOOL_BOARD=dict(FACE=FACE,r=r,n=n,C=C,size=size,HB=HB,FIRST=FIRST,PITCH=PITCH,sizes=sizes)
  print('TOOL BOARD: %d wrenches out to the face of %d holders (%.1f, %.1f and %.1f cm long, %.1f mm high, %.1f mm out of the board, tabs to %.1f mm), their middle %.3f m up; %d screws; the lamp at %.1f; %d faces'%(moved,len(holders),L24*100,L18*100,L24*100,HIGH*1000,DEPTH*1000,(HIGH+TABH)*1000,HB,screws,lamp,faces),flush=True)
 
 def real_toollamp():
@@ -3921,6 +3923,63 @@ def real_toolbench():
  for name,B in bins.items():
   me=b.data.meshes.new('Tool wall bench '+name);me.from_pydata(np.concatenate(B['V']).tolist(),[],B['F']);me.update();stand(me,skins[name],None,'Tool wall bench '+name);made+=len(B['F'])
  print('TOOL BENCH under the tool board: %d planks of walnut %.0f x %.0f mm and %.2f m long with %.2f mm between two, the seat %.0f mm above the floor (the floor %.0f mm up); two bases of %.0f mm box section %.2f m apart, the back post %.0f mm in front of the plinth (its face %.0f mm behind the middle of the bench), on sole plates of %.0f x %.0f mm with %d anchors %.0f mm apart; %d faces for %d taken out'%(N,PW*1000,T*1000,L,GAP*1000,TOP*1000,FLOOR*1000,W*1000,2*SB,(B0-BACK)*1000,-BACK*1000,SW*1000,BT*1000,anchors,160,made,gone),flush=True)
+
+TOOL_BOARD=None   # the board of the tool wall as real_toolboard found it, its wrenches and where they hang: real_toollabels reads it
+def real_toollabels():
+ # The size under each wrench at the Tool wall, an arm and a half from a visitor at `toolwall`. The walk letters each
+ # size in the air 2 mm in front of the board, in white that gives light of its own (plaza.js, the shared sheet of
+ # signs), so the sizes glowed in the shade of the lamp like figures on a screen. Here each size is a printed label,
+ # the kind a shop prints on its label printer and sticks under the tool by hand:
+ #   tape    Brother P-touch laminated tape, black on white, 24 mm (0.94 in) wide (TZe-251), cut square
+ #   print   the walk's own sizes (WRENCHES in plaza.js), one to a label, in black, the label as long as its figures
+ #   by hand each label a hair off the line, up to a degree and a bit out of level, a millimetre or two up, down or aside
+ # Wear: the laminate shines and catches the lamp, less where fingers have dulled it; a little grey from the shop
+ # on the white, more on some labels than on others. The walk's figures are found on the board by their finish
+ # (Sign) and their place. WITHOUT=toollabels leaves them as the walk letters them, to compare.
+ if 'toollabels' in os.getenv('WITHOUT',''):return
+ T_=TOOL_BOARD;font=next((f for f in ('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf','/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf') if os.path.exists(f)),None)
+ if not T_ or not font:print('TOOL LABELS not made: %s, so the sizes stay as the walk letters them'%('the board of the tool wall was not found' if not T_ else 'no bold sans-serif face is installed'),flush=True);return
+ from PIL import Image, ImageDraw, ImageFont
+ FACE,r,n,C,size,HB,FIRST,PITCH,sizes=(T_[k] for k in ('FACE','r','n','C','size','HB','FIRST','PITCH','sizes'));Z=np.array((0.,0.,1.))
+ def world_of(o):
+  me=o.data;k=len(me.vertices);co=np.empty(k*3,np.float32);me.vertices.foreach_get('co',co);M=np.array(o.matrix_world);return co.reshape(-1,3).astype(np.float64)@M[:3,:3].T+M[:3,3]
+ # ---- The walk's figures under the wrenches: four corners to a size, on the board, under the longest wrench.
+ found=[]
+ for o in b.data.objects:
+  if o.type!='MESH' or not o.data.materials or not o.data.materials[0] or not o.data.materials[0].name.startswith('Sign'):continue
+  w=world_of(o);a=(w-FACE)@r;e=-((w-FACE)@n);h=w[:,2];ok=(np.abs(a)<size[0]/2)&(e>-.004)&(e<.02)&(h>C[2]-size[1]/2)&(h<HB-.12)
+  if ok.any():found.append((o,ok,h[ok]))
+ count=sum(int(f[1].sum()) for f in found)
+ if count!=4*len(sizes):print('TOOL LABELS not made: %d corners of lettering lie on the board under the wrenches where %d sizes need %d, so the sizes stay as the walk letters them'%(count,len(sizes),4*len(sizes)),flush=True);return
+ hs=np.concatenate([f[2] for f in found]);ROW=float((hs.max()+hs.min())/2);gone=0
+ for o,ok,_ in found:
+  out=[p.index for p in o.data.polygons if all(ok[v] for v in p.vertices)]
+  bm=bmesh.new();bm.from_mesh(o.data);bm.faces.ensure_lookup_table();bmesh.ops.delete(bm,geom=[bm.faces[i] for i in out],context='FACES');bm.to_mesh(o.data);bm.free();gone+=len(out)
+ # ---- The print: one sheet for all the labels, 20 dots to a millimetre, each label as long as its figures and two margins.
+ MM=.001;TAPE=24*MM;TT=env('LABEL_THICK',.16)*MM;PX=20;FIG=env('LABEL_FIGURE',17.);MARGIN=5.;COLS=4;HEAVY=int(round(env('LABEL_HEAVY',.25)*PX))   # the printer's bold: a quarter millimetre more on every side of a stroke
+ probe=ImageFont.truetype(font,1000);x0,y0,x1,y1=probe.getbbox('0');face=ImageFont.truetype(font,int(round(1000*FIG*PX/(y1-y0))))
+ words=[str(int(row[0])) for row in sizes];boxes=[face.getbbox(t,stroke_width=HEAVY) for t in words];LEN=[max(TAPE/MM,math.ceil((x1-x0)/PX+2*MARGIN)) for x0,y0,x1,y1 in boxes]
+ CW,CH=int(max(LEN)*PX),int(TAPE/MM*PX);ROWS=-(-len(words)//COLS);AW,AH=COLS*CW,ROWS*CH;sheet=Image.new('RGB',(AW,AH),(238,238,233));pen=ImageDraw.Draw(sheet)
+ for i,(t,(x0,y0,x1,y1)) in enumerate(zip(words,boxes)):
+  cx=(i%COLS)*CW+LEN[i]*PX/2;cy=(i//COLS)*CH+CH/2;pen.text((cx-(x0+x1)/2,cy-(y0+y1)/2),t,font=face,fill=(24,24,26),stroke_width=HEAVY,stroke_fill=(24,24,26))
+ im=b.data.images.new('Tool wall size labels',AW,AH);px=np.ones((AH,AW,4),np.float32);px[...,:3]=np.asarray(sheet,np.float32)[::-1]/255.;im.pixels.foreach_set(px.ravel());im.update()
+ # ---- The labels: a top and four cut edges each, stuck on the face of the board by hand.
+ at=lambda p:(lambda p:FACE+p[:,0:1]*r-p[:,1:2]*n+(p[:,2:3]-C[2])*Z)(np.asarray(p,float).reshape(-1,3))
+ rnd=np.random.default_rng(31);V=[];UV=[];off=[]
+ for i in range(len(words)):
+  L=LEN[i]*MM;a0=FIRST+i*PITCH+rnd.uniform(-.002,.002);h0=ROW+rnd.uniform(-.0015,.0015);q=rnd.uniform(-.021,.021);c_,s_=math.cos(q),math.sin(q);off.append(math.degrees(q))
+  cor=[(a0+x*c_-y*s_,h0+x*s_+y*c_) for x,y in ((-L/2,-TAPE/2),(L/2,-TAPE/2),(L/2,TAPE/2),(-L/2,TAPE/2))]
+  u0=(i%COLS)*CW/AW;u1=u0+LEN[i]*PX/AW;v1=1-(i//COLS)*CH/AH;v0=v1-CH/AH
+  V.append(at([(a,TT,h) for a,h in cor]));UV.append([(u0,v0),(u1,v0),(u1,v1),(u0,v1)])
+  for k in range(4):
+   p,p2=cor[k],cor[(k+1)%4];V.append(at([(p[0],0.,p[1]),(p2[0],0.,p2[1]),(p2[0],TT,p2[1]),(p[0],TT,p[1])]));UV.append([(u0+2/AW,v0+2/AH)]*4)
+ m=b.data.materials.new('Tool wall size label');g=Nodes(m);uv=g.node('UVMap');t=g.node('TexImage');t.image=im;t.extension='EXTEND';g.L.new(uv.outputs[0],t.inputs[0])
+ times=lambda p,q:g.math('MULTIPLY',p,q);plus=lambda p,q:g.math('ADD',p,q)
+ cloud=g.noise(13.,3.,.6,(4,2,7));smear=g.span(g.noise(60.,3.,.6,(1,8,3)),.46,.72,0.,1.,True);fine=g.noise(420.,2.,.5,(6,6,1))
+ col=g.vec('SCALE',t.outputs['Color'],scale=g.span(cloud,.3,.7,.92,1.));col=g.mix(times(smear,.16),col,(.30,.28,.24,1))
+ g.set(Base_Color=col,Metallic=0.,Roughness=plus(g.span(cloud,.3,.7,.14,.24),times(smear,.22)),Normal=g.bump(fine,.10,.0002))
+ Vs=np.concatenate(V);me=mesh_of('Tool wall size labels',Vs,np.arange(len(Vs)).reshape(-1,4),np.concatenate(UV));stand(me,m,None,'Tool wall size labels')
+ print('TOOL LABELS under the wrenches: %d labels of %.0f mm tape %.2f mm thick, %.0f to %.0f mm long, figures %.0f mm high (%s to %s), their middle %.3f m up and %.0f mm under the middle of the wrenches, up to %.1f degrees out of level; a sheet of %d x %d dots; %d faces for %d taken out'%(len(words),TAPE/MM,TT/MM,min(LEN),max(LEN),FIG,words[0],words[-1],ROW,(HB-ROW)*1000,max(abs(v) for v in off),AW,AH,len(Vs)//4,gone),flush=True)
 
 PLANTER_RIM=None   # where the stone of the lounge's bed stands at a height, metres from the tree: real_planter sets it and real_bench reads it
 def real_planter():
@@ -4978,7 +5037,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_stools,real_footrail,real_billiards,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_pool,real_lakes,real_windows,real_block,real_finish):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
