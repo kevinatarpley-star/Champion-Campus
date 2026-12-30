@@ -5851,6 +5851,131 @@ def real_rug():
   col=g.mix(times(walked,env('RUG_WALKED',.26)),col,(.060,.028,.0275,1.));col=g.mix(times(dirt,env('RUG_SOIL',.42)),col,(.034,.0200,.0175,1.));g.set(Base_Color=col)
  old.hide_render=True   # hidden, not removed: real_materials still holds the pieces of the halls
  print('RUG %.2f x %.2f m, cut round the platform: %s; %d rows %.2f mm apart, a loop every %.2f mm, %.1f million loops in %d pieces of %d kinds and %d cut to the ring; edge %.1f m of wrapped yarn; %d legs and table feet pressed in; the nearest %.2f m from the eye'%(x1-x0,y1-y0,bite,nx*rows,gx*1000,gy*1000,nx*rows*ny*st/1e6,int((last>=0).sum()),len(kinds),cuts,whole,len(legs),math.sqrt(max(x0-eye.x,eye.x-x1,0.)**2+max(y0-eye.y,eye.y-y1,0.)**2+(eye.z-z0)**2)),flush=True)
+def real_concrete():
+ # The polished concrete under the halls: the shop, the lobby, the classroom, the corridor and the parts office. The model
+ # lays one picture of 6 m over all of it (render/interiors, `floor`): a cloud of blotches without sand or stone in it, so
+ # from standing height the floor of the shop was brown suede, and its joints were black strips 8 mm wide that stood .8 mm
+ # proud of it, 6.0 x 5.0 m apart. Here the slab is made the way such a floor is:
+ #   cut      ground until the sand shows, what the trade calls salt and pepper (ASCC, Concrete Polishing Council, Aggregate
+ #            Exposure Chart of 6 February 2024, Class B, "Fine Aggregate (Salt and Pepper)": "85 - 95 % Fine Aggregate, 5 - 15 %
+ #            Blend of Cement Fines and Coarse Aggregate"). Sand of 2 and 4 mm, grain by grain; crushed stone of 6 to 20 mm shows
+ #            here and there, more of it where the grinder went deeper: in soft patches and where two of its passes lap
+ #   shine    polished, not a mirror (Appearance Chart, Level 3, "Polished": "Images of objects being reflected do not have a sharp
+ #            and crisp appearance but can be identified."); the slab is never quite flat, so a lamp in it wavers
+ #   joints   sawn, 4 mm wide, and filled flush (Euclid Chemical, Joints Done Right, 12 August 2026: "semi-rigid joint fillers
+ #            are typically shaved flush with the slab surface"), their edges chipped a little by wheels. In the shop they run
+ #            off the corners of the lifts and halve what is left, so no slab is over 3.36 x 3.18 m (NRMCA, CIP 6: "a
+ #            maximum of 15 feet", "All panels should be square or nearly so. The length should not exceed 1.5 times the width.")
+ #   edges    a hand's width along the walls and round the steel of the lifts that the big machine cannot reach: ground by
+ #            hand, so less stone and less shine; a bead of sealant between the slab and the steel
+ #   use      rubber from the tires between the door and the lift, streaky, one car beside the other; a few old drips of oil;
+ #            duller where people walk; dirt along the joints; a hairline crack here and there
+ # Not from a document: the colours, how much stone, the 4 mm, the hand's width, where it is worn, stained and cracked.
+ # A place is read from the piece's own picture coordinates, which are metres in the hall (kit.py), so the pattern lies the
+ # same way in all four halls. Only what the eye sees straight on, or through glass, carries the detail: light that bounces
+ # off the floor meets its plain colour. WITHOUT=concrete leaves the model's.
+ if 'concrete' in os.getenv('WITHOUT','').split(','):return
+ floors=[m for m in b.data.materials if re.fullmatch(r'floor(\.\d+)?',m.name) and m.use_nodes and m.users]
+ if not floors:return
+ gone=0
+ for o in b.data.objects:
+  if not o.get('hall') or o.type!='MESH' or len(o.data.vertices)!=8 or not o.data.materials[0].name.startswith('black'):continue
+  p=np.array([v.co for v in o.data.vertices]);d=np.sort(np.ptp(p,axis=0))
+  if d[0]<.0009 and d[1]<.0081 and d[2]>15.:o.hide_render=True;gone+=1   # hidden, not removed: real_materials still holds the pieces of the halls
+ for m in floors:
+  g=Nodes(m);uv=g.node('UVMap');uv.uv_map='UV';P=uv.outputs[0]
+  def cells(scale,feature,at=None):
+   n=g.node('TexVoronoi',feature=feature,voronoi_dimensions='2D');g.put(n,'Scale',scale);g.L.new(at if at is not None else P,n.inputs['Vector']);return n
+  def fog(scale,detail=2.,rough=.5,shift=(0,0,0),at=None):
+   n=g.node('TexNoise',noise_dimensions='2D');g.put(n,'Scale',scale);g.put(n,'Detail',detail);g.put(n,'Roughness',rough);g.L.new(g.vec('ADD',at if at is not None else P,shift),n.inputs['Vector']);return n.outputs[0]
+  def xy(a,c):n=g.node('CombineXYZ');g.put(n,0,a);g.put(n,1,c);return n.outputs[0]
+  def three(socket):n=g.node('SeparateColor');g.L.new(socket,n.inputs[0]);return n.outputs[0],n.outputs[1],n.outputs[2]
+  def times(*v):
+   out=v[0]
+   for q in v[1:]:out=g.math('MULTIPLY',out,q)
+   return out
+  def plus(*v):
+   out=v[0]
+   for q in v[1:]:out=g.math('ADD',out,q)
+   return out
+  def least(*v):
+   out=v[0]
+   for q in v[1:]:out=g.math('MINIMUM',out,q)
+   return out
+  less=lambda mark,share:g.math('SUBTRACT',1.,g.math('MULTIPLY',mark,share))
+  sway=lambda value,by:g.math('MULTIPLY',g.math('SUBTRACT',value,.5),by)
+  off=lambda value,at:g.math('ABSOLUTE',g.math('SUBTRACT',value,at))
+  top=lambda p,q:g.math('MAXIMUM',p,q)
+  sp=g.node('SeparateXYZ');g.L.new(P,sp.inputs[0]);x,y=sp.outputs[0],sp.outputs[1]
+  shop=g.math('LESS_THAN',x,0.);rooms=g.math('SUBTRACT',1.,shop)
+  # ---- Where things stand, in metres: the middle of the nearest bay, the steel of its lift, the walls of the shop.
+  bay=g.math('MULTIPLY',g.math('SUBTRACT',g.math('FRACT',g.math('DIVIDE',g.math('ADD',x,24.),6.)),.5),6.);aside=g.math('ABSOLUTE',bay)
+  ax,ay=g.math('SUBTRACT',aside,1.32),g.math('SUBTRACT',off(y,40.5),2.75);ox,oy=top(ax,0.),top(ay,0.)
+  steel=plus(g.math('SQRT',plus(times(ox,ox),times(oy,oy))),times(rooms,9.))
+  wall=plus(least(g.math('ADD',x,23.72),g.math('SUBTRACT',-.10,x),g.math('SUBTRACT',52.8,y)),times(rooms,9.))
+  # ---- Saw cuts. A blade follows a chalk line to a few millimetres.
+  bend=sway(fog(.8,1.,.5,(3,1,0)),.006);rows=None
+  for at in (35.475,37.75,40.5,43.25,46.43,49.6):q=off(y,at);rows=q if rows is None else g.math('MINIMUM',rows,q)
+  cell=lambda v,first,wide:g.math('MULTIPLY',off(g.math('FRACT',g.math('ADD',g.math('DIVIDE',g.math('SUBTRACT',v,first),wide),.5)),.5),wide)
+  near=plus(times(shop,g.math('MINIMUM',g.math('ABSOLUTE',ax),rows)),times(rooms,g.math('MINIMUM',cell(x,0.,3.),cell(y,33.2,2.925))));near=g.math('ABSOLUTE',g.math('ADD',near,bend))
+  chips=plus(times(g.span(fog(70.,2.,.7,(2,8,0)),.45,.75,0.,1.),.0016),times(g.span(fog(21.,2.,.65,(9,4,0)),.60,.72,0.,1.,True),.0042))
+  half=g.math('ADD',env('CUT',.0021),chips);joint=g.span(near,half,g.math('ADD',half,.0008),1.,0.,True)
+  bead=times(g.span(steel,.007,.0085,1.,0.,True),shop)
+  dirt=times(g.span(least(near,steel),.002,.045,1.,0.,True),g.span(fog(1.6,3.,.6,(2,9,4)),.32,.66,.15,1.,True))
+  # ---- The band the big grinder leaves, and how deep it went elsewhere.
+  hand=g.span(plus(least(wall,steel),sway(fog(4.,3.,.65,(6,6,1)),.11)),.050,.105,1.,0.,True)
+  lap=g.span(g.math('ABSOLUTE',sway(g.math('FRACT',plus(g.math('DIVIDE',x,.71),sway(fog(.5,1.,.5,(8,2,0)),.25))),2.)),.80,.97,0.,1.,True)
+  deep=g.math('MULTIPLY',g.span(plus(fog(.62,3.,.62,(1,5,0)),times(lap,.045)),.40,.70,0.,1.,True),less(hand,.70))
+  # ---- Clouds in the paste, at three sizes, and the darker streaks the hardener leaves.
+  tone=times(g.span(fog(.42,3.,.55),.3,.7,.84,1.15),g.span(fog(2.1,3.,.6,(5,1,0)),.3,.7,.88,1.11),g.span(fog(12.,3.,.65,(1,6,3)),.3,.7,.93,1.07),less(g.span(fog(1.05,4.,.66,(4,4,6)),.54,.70,0.,1.,True),.15))
+  # ---- Sand: every grain of 2 mm a tone apart, one in eight dark, one in nine pale, and grains of 4 mm among them.
+  r1,r2,_=three(cells(480.,'F1').outputs['Color']);fine=times(g.span(r1,0.,1.,.84,1.16),less(g.math('LESS_THAN',r2,.11),.46),g.math('ADD',1.,times(g.math('GREATER_THAN',r2,.90),.42)))
+  big=cells(215.,'F1');s1,s2,s3=three(big.outputs['Color']);size=g.span(s3,0.,1.,.26,.50)
+  sand=times(g.span(big.outputs['Distance'],size,g.math('ADD',size,.10),1.,0.,True),g.math('LESS_THAN',s1,g.span(deep,0.,1.,.20,.48)))
+  grit=g.node('ValToRGB');g.L.new(s2,grit.inputs[0]);e=grit.color_ramp;e.interpolation='CONSTANT'
+  sands=((0.,(.040,.040,.043)),(.24,(.100,.098,.096)),(.42,(.215,.190,.160)),(.60,(.330,.322,.305)),(.78,(.150,.125,.102)),(.88,(.480,.470,.445)))
+  while len(e.elements)<len(sands):e.elements.new(.5)
+  for q,(at,c_) in zip(e.elements,sands):q.position=at;q.color=(*c_,1.)
+  # ---- Crushed stone, two sizes, cut flat: each keeps clear of the next by a rim of paste.
+  warp=g.vec('ADD',P,g.vec('SCALE',xy(sway(fog(95.,1.,.5,(3,7,0)),1.),sway(fog(95.,1.,.5,(7,3,0)),1.)),scale=.0055))
+  def stones(scale,seed,few,many):
+   at=g.vec('ADD',warp,(seed*3.17,seed*1.31,0));one=cells(scale,'F1',at);t1,t2,t3=three(one.outputs['Color']);rim=cells(scale,'DISTANCE_TO_EDGE',at).outputs['Distance'];gap=g.span(t3,0.,1.,.07,.24)
+   show=times(g.math('LESS_THAN',t1,g.span(deep,0.,1.,few,many)),g.span(rim,gap,g.math('ADD',gap,.03),0.,1.,True));ramp=g.node('ValToRGB');g.L.new(t2,ramp.inputs[0]);e=ramp.color_ramp;e.interpolation='CONSTANT'
+   kinds=((0.,(.225,.228,.232)),(.26,(.125,.130,.137)),(.44,(.330,.318,.295)),(.62,(.265,.228,.190)),(.76,(.070,.072,.076)),(.86,(.440,.432,.410)))
+   while len(e.elements)<len(kinds):e.elements.new(.5)
+   for q,(at_,c_) in zip(e.elements,kinds):q.position=at_;q.color=(*c_,1.)
+   return show,g.vec('SCALE',ramp.outputs[0],scale=g.span(fog(330.,2.,.6,(seed,2,0)),.3,.7,.80,1.20))
+  small,smallc=stones(82.,1.,env('STONE_FEW',.018),env('STONE_MANY',.36));large,largec=stones(45.,2.,env('STONE_FEW',.018)*.4,env('STONE_MANY',.36)*.42)
+  stone=g.math('MULTIPLY',top(small,large),less(hand,.55))
+  pits=times(g.span(cells(120.,'F1',g.vec('ADD',P,(1.7,.4,0))).outputs['Distance'],.05,.11,1.,0.,True),g.span(fog(2.6,2.,.6,(5,8,0)),.46,.62,0.,1.,True))
+  # ---- Rubber between the door and the lift: each car a little to one side of the last, with its own width and its own tires.
+  rnd=random.Random(77);comb=g.span(fog(1.,2.,.6,at=xy(times(x,64.),times(y,1.1))),.30,.70,0.,1.,True);laid=None
+  for i in range(6):
+   by,gauge,tire,much,far=rnd.uniform(-.16,.16),rnd.uniform(.76,.84),rnd.uniform(.085,.125),rnd.uniform(.35,1.),rnd.uniform(34.2,36.6)
+   drift=plus(by,sway(fog(1.,1.,.5,at=xy(times(y,.45),3.7*i)),.22),times(g.math('SUBTRACT',37.75,y),rnd.uniform(-.05,.05)));w=off(g.math('ABSOLUTE',g.math('SUBTRACT',bay,drift)),gauge)
+   q=times(g.span(w,tire-.03,tire+.015,1.,0.,True),g.span(y,far-1.,far+1.3,.25,1.,True),much);laid=q if laid is None else g.math('ADD',laid,q)
+  rubber=times(g.math('MINIMUM',laid,1.),g.span(comb,0.,1.,.25,1.),g.span(fog(3.4,3.,.65,(7,7,2)),.30,.62,.25,1.,True),g.math('LESS_THAN',y,37.75),shop,env('RUBBER',1.25))
+  # ---- Old drips, near the lifts and along the way to the benches: a spot a finger wide with a ragged rim.
+  wet=g.vec('ADD',P,g.vec('SCALE',xy(sway(fog(38.,2.,.6,(1,4,0)),1.),sway(fog(38.,2.,.6,(4,1,0)),1.)),scale=.022))
+  drop=cells(3.4,'F1',wet);d1,d2,_=three(drop.outputs['Color']);dr=g.span(times(d2,d2),0.,1.,.018,.075)
+  oil=times(g.span(drop.outputs['Distance'],dr,g.math('ADD',dr,.030),1.,0.,True),g.math('LESS_THAN',d1,.16),g.span(steel,.05,2.2,1.,.0),shop)
+  # ---- A hairline crack that shows in stretches, and the ways people walk.
+  crackle=g.vec('ADD',P,g.vec('SCALE',xy(plus(sway(fog(.7,2.,.5,(3,3,1)),1.),sway(fog(6.,2.,.6,(6,2,8)),.12)),plus(sway(fog(.7,2.,.5,(8,1,1)),1.),sway(fog(6.,2.,.6,(2,6,8)),.12))),scale=.9))
+  crack=times(g.span(cells(.30,'DISTANCE_TO_EDGE',crackle).outputs['Distance'],.00014,.00036,1.,0.,True),g.span(fog(.24,1.,.5,(4,9,6)),.50,.60,0.,1.,True))
+  aisle=top(g.span(off(y,46.6),.7,1.9,1.,0.,True),g.span(g.math('SUBTRACT',3.,aside),.35,1.1,1.,0.,True))
+  worn=times(g.math('ADD',times(shop,aisle),times(rooms,.6)),g.span(fog(.55,3.,.6,(9,9,1)),.30,.66,.25,1.,True))
+  # ---- Colour, from the paste up.
+  paste=tuple(float(v) for v in os.getenv('PASTE','.238,.231,.218').split(','))
+  col=g.vec('SCALE',(*paste,),scale=fine);col=g.mix(times(sand,.86),col,grit.outputs[0]);col=g.mix(stone,col,g.mix(large,smallc,largec));col=g.mix(times(hand,.32),col,(.226,.219,.206,1.))
+  col=g.vec('SCALE',col,scale=times(tone,less(pits,.55),less(dirt,.22),less(oil,.52),less(worn,.05),less(crack,.55)))
+  col=g.mix(rubber,col,(.030,.030,.032,1.));fill=g.vec('SCALE',(.064,.063,.062),scale=g.span(fog(30.,2.,.6,(3,3,3)),.3,.7,.7,1.4));col=g.mix(joint,col,fill);col=g.mix(bead,col,(.022,.022,.024,1.))
+  # ---- Shine: stone takes a better polish than paste; hand work, wear, rubber and dirt take it away.
+  rough=plus(g.span(fog(1.3,3.,.6,(6,3,0)),.3,.7,env('SHINE',.135)-.025,env('SHINE',.135)+.04),times(hand,.07),times(worn,.055),times(rubber,.20),times(dirt,.10),times(joint,.22),times(bead,.3));rough=g.math('SUBTRACT',rough,plus(times(stone,.035),times(oil,.03)))
+  flat=plus(times(fog(1.5,1.,.4,(2,2,7)),env('WAVE',.0011)),times(fog(5.5,1.,.4,(7,1,7)),.00010));height=g.math('SUBTRACT',flat,plus(times(joint,.0007),times(pits,.0002),times(crack,.0002)))
+  g.set(Base_Color=col,Roughness=g.math('MAXIMUM',rough,.08),Normal=g.bump(height,1.,1.))
+  plain=g.node('BsdfPrincipled');g.put(plain,'Base Color',(paste[0]*.97,paste[1]*.97,paste[2]*.97,1.));g.put(plain,'Roughness',.24);both=g.node('MixShader');g.put(both,0,g.node('LightPath').outputs['Is Camera Ray']);g.L.new(plain.outputs[0],both.inputs[1]);g.L.new(g.bs.outputs[0],both.inputs[2]);g.L.new(both.outputs[0],g.end.inputs['Surface'])
+ print('CONCRETE',len(floors),'floors polished, salt and pepper; saw cuts 4 mm wide, slabs of 2.64 and 3.36 by 2.28 to 3.20 m in the shop;',gone,'painted strips out',flush=True)
+
 def real_blossom():
  # The blossom of a cherry tree a visitor stands under. At `gallery` the crown begins two metres from the eye and fills
  # the upper half of the first look. The walk and every other picture make a crown from 3,840 flat cards, up to half
@@ -5989,7 +6114,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_trunk,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom,real_mulch,real_rug):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_trunk,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom,real_mulch,real_rug,real_concrete):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
