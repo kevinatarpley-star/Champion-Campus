@@ -5722,6 +5722,135 @@ def real_tablelegs():
   me,boards=timber(runs);me.materials.append(wood);stand(me,None,post,'Billiards leg %d timber'%k);made+=len(me.polygons)
  print('TABLE LEGS: 4 where the walk has them, %.0f mm from the floor (%.0f mm up) to the body; leveller %.1f mm across and %.1f mm high with a %.1f mm stud, screwed out %.1f mm; brass cup %.0f mm high and %.0f mm across at its foot; walnut %.0f to %.0f mm across from %d boards of %.1f mm; band %.0f mm and capital %.0f mm across; %d faces for %d taken out (%s)'%(H*1000,FLOOR*1000,2*RBASE*1000,ZHEX*1000,2*STUD*1000,OUT*1000,(ZF-ZL)*1000,2*Rf(ZL)*1000,2*R(ZF)*1000,2*R(ZC0)*1000,boards,BOARD*1000,2*(RSEAT+RBAND)*1000,2*RCAP*1000,made,gone,', '.join('%s %d'%kv for kv in count.items())),flush=True)
 
+def real_rug():
+ # The red rug under the seats in the lobby of a hall, 3.40 x 8.10 m in halls A and C; its edge runs .8 m from the visitor
+ # at `waiting` and it fills the lower half of the first look there. The model draws it as a box 12 mm high with a
+ # picture of noise on it (render/interiors/hall.py): a red smear without a thread in it, cut off at the concrete in a
+ # ruler line, that ran on under the ring of light round the platform. Here it is a wool loop-pile carpet, loop by loop:
+ #   pile     3/8 gauge, so a row every 9.5 mm; pile 9.5 mm high, 12.5 mm with its backing (GH Commercial, Salisbury:
+ #            "Textured Loop Pile", "10.5/10cm (3/8th Gauge)", "9.5 (+/- 1)mm", total "12.5 (+/- 1)mm", "Yarn: Wool"; its
+ #            roll is 3.66 m wide, so 3.40 m is cut from one width and has no seam); a loop every 5.86 mm along the row
+ #            (Unique Carpets, Troy II, a "large-scale Berber-loop": 26 stitches in 6 in). Three loops in ten are 2.6 mm lower,
+ #            in runs of a few stitches, which is what makes a loop pile textured. The rows run the length of the rug
+ #   yarn     heathered: each loop is somewhere between near-black and rose, most of them the walk's deep red, each row
+ #            a shade apart, and the pile lies over in soft patches
+ #   edge     serged: yarn wrapped round it in a roll 1/2 in wide (Stark, Fabrication, gives machine serging
+ #            3/8 to 1/2 in: "a tightly-wrapped thread around the edges"), lower than the pile, that wanders by some
+ #            2 mm as a cut edge does. Round the platform the rug is cut to the ring, 13 mm clear of its light
+ #   wear     greyer where people walk from the door to the seats and where their feet rest before the sofas, soiled
+ #            along the edge they step onto, and a dark ring where a leg or the foot of a table presses the pile down
+ #            (Carpet and Rug Institute, technical bulletin of 27 July 2017: "Crushing is the restorable or
+ #            non-restorable loss of pile thickness due to foot traffic.", "The weight of heavy pieces of furniture can
+ #            put indentations in carpet."; CleanLink, Overcoming Shading: "Traffic Lanes Gray")
+ # Not from a document: the shape of a loop, how many lie low and how low, every colour, the wander of the edge, the
+ # 13 mm, where people walk and how much it shows. The loops stand in square pieces of some 42 cm, seven kinds in no
+ # order, each piece with its own dyes; the few that the ring cuts are made one by one. Only a rug within 12 m of the
+ # eye gets it (halls B and D have one of 3.10 x 7.20 m, 1 m behind the visitor at `reception`; `lobby` sees this one from 8.4 m). It comes after real_mulch, so no
+ # ray that measures the ground is tried against the loops. WITHOUT=rug leaves the model's box.
+ if 'rug' in os.getenv('WITHOUT','').split(',') or stop.get('hall') not in (0,1,2,3):return
+ TAU=2*math.pi;turn=place_of(stop['hall']);back=turn.inverted();eye=back@pos(*stop['eye']);rnd=np.random.default_rng(61)
+ made_of=lambda o:o.data.materials[0].name.split('.')[0] if o.type=='MESH' and len(o.data.materials) and o.data.materials[0] else ''
+ def spread(o):
+  p=np.array([back@(o.matrix_basis@Vector(c_)) for c_ in o.bound_box]);return p.min(0),p.max(0)
+ inside_=[(o,)+spread(o) for o in b.data.objects if o.get('hall') and o.type=='MESH']
+ olds=[(o,lo,hi) for o,lo,hi in inside_ if made_of(o)=='rug' and math.hypot(max(lo[0]-eye.x,eye.x-hi[0],0.),max(lo[1]-eye.y,eye.y-hi[1],0.))<12.]
+ if not olds:print('RUG none within 12 m of the eye',flush=True);return
+ old,lo,hi=olds[0];x0,y0,z0=lo;x1,y1,_=hi
+ INCH=.0254;THICK,PILE,GAUGE,STITCH,SERGE,GAP=.0125,.0095,.375*INCH,6*INCH/26,.5*INCH,.013
+ # ---- The outline, a point every 3 mm: a rectangle, cut round the lit platform where the walk runs it under the ring.
+ ring=next(((lo_+hi_)/2 for o,lo_,hi_ in inside_ if made_of(o)=='warm' and abs(hi_[0]-lo_[0]-3.6)<.06 and abs(hi_[1]-lo_[1]-3.6)<.06),None);RC=1.80+GAP
+ def run(p,q):n=max(2,int(math.dist(p,q)/.003));return [(p[0]+(q[0]-p[0])*i/n,p[1]+(q[1]-p[1])*i/n) for i in range(n)]
+ path=run((x0,y0),(x1,y0))+run((x1,y0),(x1,y1))+run((x1,y1),(x0,y1));bite=ring is not None and ring[0]<x0<ring[0]+RC-.002 and y0<ring[1]<y1
+ if bite:
+  a=math.acos((x0-ring[0])/RC);h=RC*math.sin(a);n=int(2*a*RC/.003);path+=run((x0,y1),(x0,ring[1]+h))+[(ring[0]+RC*math.cos(a-2*a*i/n),ring[1]+RC*math.sin(a-2*a*i/n)) for i in range(n)]+run((x0,ring[1]-h),(x0,y0))
+ else:path+=run((x0,y1),(x0,y0))
+ P=np.array(path);N=len(P);soft=lambda A,k:sum(np.roll(A,i,0) for i in range(-k,k+1))/(2*k+1)
+ P=soft(soft(P,3),3);step=np.linalg.norm(np.roll(P,-1,0)-P,axis=1);along=np.concatenate([[0.],np.cumsum(step)]);whole=along[-1];s_=along[:-1]
+ T=soft(np.roll(P,-1,0)-np.roll(P,1,0),2);T/=np.linalg.norm(T,axis=1)[:,None];IN=np.stack([-T[:,1],T[:,0]],1)
+ wave=sum(rnd.uniform(.5,1.)*np.sin(TAU*k*s_/whole+rnd.uniform(0,TAU)) for k in rnd.integers(int(whole/2.4),int(whole/.45),12))*.00062;P=P+IN*wave[:,None]
+ # ---- The edge: yarn wrapped round it, a half-round roll half an inch wide that stands on the floor.
+ K=10;a=np.linspace(0.,math.pi,K);d=np.concatenate([[.0010],SERGE/2*(1-np.cos(a))]);z=np.concatenate([[.0003],.0016+.0088*np.sin(a)**.8]);z[-1]=.0030;K+=1
+ V=np.concatenate([P[:,None]+IN[:,None]*d[None,:,None],np.broadcast_to((z0+z)[None,:,None],(N,K,1))],2).reshape(-1,3);ix=np.arange(N*K).reshape(N,K);nx_=np.roll(ix,-1,0)
+ F=np.stack([ix[:,:-1],nx_[:,:-1],nx_[:,1:],ix[:,1:]],-1).reshape(-1,4)
+ yarn=b.data.materials.new('Rug edge yarn');me=mesh_of('Rug edge',V,F);me.polygons.foreach_set('use_smooth',np.ones(len(F),bool));me.attributes.new('Along','FLOAT','POINT').data.foreach_set('value',np.repeat(s_,K).astype(np.float32));me.attributes.new('Across','FLOAT','POINT').data.foreach_set('value',np.tile(np.arange(K)/(K-1.),N).astype(np.float32))
+ stand(me,yarn,turn,'Rug edge')
+ # ---- The backing under the loops.
+ back_=b.data.materials.new('Rug backing');bm=bmesh.new();Q=(P+IN*.006)[::6];bm.faces.new([bm.verts.new((x,y,z0+THICK-PILE)) for x,y in Q]);bmesh.ops.triangulate(bm,faces=bm.faces[:]);me=b.data.meshes.new('Rug backing');bm.to_mesh(me);bm.free();stand(me,back_,turn,'Rug backing')
+ # ---- The loops, in rows that run the length of the rug, in square pieces that repeat in no order.
+ X0,X1,Y0,Y1=x0+SERGE-.0022,x1-SERGE+.0022,y0+SERGE-.0022,y1-SERGE+.0022;side_=env('RUG_PIECE',.42)
+ nx=max(1,round((X1-X0)/side_));ny=max(1,round((Y1-Y0)/side_));wx,wy=(X1-X0)/nx,(Y1-Y0)/ny;rows,st=round(wx/GAUGE),round(wy/STITCH);gx,gy=wx/rows,wy/st
+ seg=8;phi=np.radians((30.,61.,96.));th=np.arange(seg)/seg*TAU
+ dome=np.concatenate([[(0.,0.,1.)]]+[np.stack([math.sin(p)*np.cos(th),math.sin(p)*np.sin(th),np.full(seg,math.copysign(abs(math.cos(p))**.85,math.cos(p)))],1) for p in phi]);tri=[(0,1+i,1+(i+1)%seg) for i in range(seg)]
+ for k in range(2):tri+=[t_ for i in range(seg) for t_ in ((1+k*seg+i,1+(k+1)*seg+i,1+(k+1)*seg+(i+1)%seg),(1+k*seg+i,1+(k+1)*seg+(i+1)%seg,1+k*seg+(i+1)%seg))]
+ tri=np.array(tri);phase=rnd.random(rows)*gy
+ def drift(r,shape,k):
+  # Runs along a row: noise that holds for some k stitches, even from 0 to 1.
+  q=r.normal(size=shape);q=sum(np.roll(q,i,1) for i in range(k));o_=np.argsort(np.argsort(q.ravel()));return (o_/(o_.size-1.)).reshape(shape)
+ def loops(seed,keep=None,at=(0.,0.)):
+  r=np.random.default_rng(seed);R_,S_=np.meshgrid(np.arange(rows),np.arange(st),indexing='ij');n=rows*st
+  cx=((R_+.5)*gx+r.normal(0,.00042,R_.shape)).ravel();cy=((S_*gy+phase[:,None])%wy+r.normal(0,.00040,R_.shape)).ravel()
+  low=(drift(r,R_.shape,4)<env('RUG_LOW',.30)).ravel();tone=(.40*r.random(R_.shape)+.60*drift(r,R_.shape,4)).ravel();tone=np.argsort(np.argsort(tone))/(n-1.)
+  ax_=.00445*(1+r.normal(0,.07,n));ay_=.0039*(1+r.normal(0,.08,n));top=THICK-low*.0026+np.clip(r.normal(0,.00042,n),-.001,.001);az_=np.full(n,.0062);tw=r.normal(0,.22,n);lx,ly=r.normal(0,.00055,n),-.0011+r.normal(0,.0006,n)
+  if keep is not None:
+   m=keep(cx+at[0],cy+at[1])
+   if not m.any():return None
+   cx,cy,low,tone,ax_,ay_,top,az_,tw,lx,ly=[v[m] for v in (cx,cy,low,tone,ax_,ay_,top,az_,tw,lx,ly)];n=len(cx)
+  D=dome[None];c_,q_=np.cos(tw)[:,None],np.sin(tw)[:,None];u,v=D[...,0]*ax_[:,None],D[...,1]*ay_[:,None];w=D[...,2]
+  V=np.stack([cx[:,None]+c_*u-q_*v+lx[:,None]*w,cy[:,None]+q_*u+c_*v+ly[:,None]*w,z0+(top-az_)[:,None]+az_[:,None]*w],-1);m_=len(dome)
+  me=mesh_of('Rug loops',V.reshape(-1,3),(tri[None]+np.arange(n)[:,None,None]*m_).reshape(-1,3));me.polygons.foreach_set('use_smooth',np.ones(n*len(tri),bool));me.attributes.new('Tone','FLOAT','POINT').data.foreach_set('value',np.repeat(tone,m_).astype(np.float32));me.materials.append(wool);return me
+ wool=b.data.materials.new('Rug wool loops');kinds=[loops(700+k) for k in range(int(env('RUG_KINDS',7)))];last=np.full((nx,ny),-1);cuts=0
+ for i in range(nx):
+  for j in range(ny):
+   ox,oy=X0+i*wx,Y0+j*wy
+   if bite:
+    near=math.hypot(max(ox-ring[0],0.,ring[0]-ox-wx),max(oy-ring[1],0.,ring[1]-oy-wy));far=max(math.hypot(px-ring[0],py-ring[1]) for px in (ox,ox+wx) for py in (oy,oy+wy))
+    if far<RC+SERGE:continue
+    if near<RC+SERGE+.006:
+     me=loops(9000+i*97+j,lambda x,y:np.hypot(x-ring[0],y-ring[1])>RC+SERGE-.0022,(ox,oy));cuts+=1
+     if me:stand(me,None,turn@Matrix.Translation((ox,oy,0)),'Rug loops cut')
+     continue
+   k=int(rnd.choice([q for q in range(len(kinds)) if q not in (last[i-1,j] if i else -1,last[i,j-1] if j else -1)]));last[i,j]=k;stand(kinds[k],None,turn@Matrix.Translation((ox,oy,0)),'Rug loops')
+ # ---- Where it is walked on, soiled and pressed down: a map of the whole rug, a dot every 5 mm.
+ w_,h_=int((x1-x0)/.005),int((y1-y0)/.005);X,Y=np.meshgrid(x0+(np.arange(w_)+.5)*(x1-x0)/w_,y0+(np.arange(h_)+.5)*(y1-y0)/h_)
+ def cloud(size,seed):
+  q=np.random.default_rng(seed).normal(size=(h_,w_));fy,fx=np.fft.fftfreq(h_,.005)[:,None],np.fft.rfftfreq(w_,.005)[None];q=np.fft.irfft2(np.fft.rfft2(q)*np.exp(-(fx*fx+fy*fy)*(size*1.6)**2),(h_,w_));return (q-q.mean())/q.std()
+ def way(points):
+  D=np.full(X.shape,9.)
+  for (ax,ay),(bx_,by_) in zip(points,points[1:]):
+   vx,vy=bx_-ax,by_-ay;t_=np.clip(((X-ax)*vx+(Y-ay)*vy)/(vx*vx+vy*vy),0.,1.);D=np.minimum(D,np.hypot(X-ax-t_*vx,Y-ay-t_*vy))
+  return D
+ A=stop['hall'] in (0,2);ways=[[(20.0,42.35),(20.8,41.75),(22.2,41.35)],[(20.25,43.0),(20.7,41.7),(20.75,40.5),(21.55,39.4),(22.15,37.9),(22.2,36.6)],[(20.0,36.9),(20.55,36.4),(20.75,35.6),(21.2,35.2)]] if A else [[(11.4,42.0),(12.0,42.1),(13.3,42.1)],[(11.9,37.0),(12.1,38.6),(12.2,39.4),(13.2,40.0),(13.4,41.2)],[(11.4,38.6),(12.4,38.4),(13.3,38.2)]]
+ worn=np.zeros_like(X)
+ for w__ in ways:worn=np.maximum(worn,np.exp(-(way(w__)/(.33+.05*cloud(.5,5)))**2))
+ for cx,cy in ([(22.28,41.4),(22.28,36.4)] if A else [(13.4,42.1),(13.4,38.2)]):worn=np.maximum(worn,.9*np.exp(-((X-cx)/.20)**2-((Y-cy)/.72)**4))
+ worn=np.clip(worn*(.86+.16*cloud(.16,6)),0.,1.);edge=np.minimum(np.minimum(X-x0,x1-X),np.minimum(Y-y0,y1-Y));soil=np.clip(np.exp(-edge/.09)*(.35+.65*worn)*(1+.4*cloud(.12,7))+.30*worn+.10*np.clip(cloud(.22,8)-1.1,0.,1.),0.,1.)
+ legs=[(l_,h__) for o,l_,h__ in inside_ if l_[2]<z0+.02 and h__[2]<z0+.9 and max(h__[0]-l_[0],h__[1]-l_[1])<.62 and x0<l_[0] and h__[0]<x1 and y0<l_[1] and h__[1]<y1 and o is not old]
+ for l_,h__ in legs:
+  r_=(h__[0]-l_[0])/2;D=np.hypot(X-(l_[0]+h__[0])/2,Y-(l_[1]+h__[1])/2)-r_;soil=np.maximum(soil,.8*np.exp(-(np.maximum(D,0.)/.012)**2))
+ lay_=np.clip(.5+.5*np.tanh(1.3*(.75*cloud(.42,9)+.45*cloud(.15,10))),0.,1.)
+ px=np.ones((h_,w_,4),np.float32);px[...,0],px[...,1],px[...,2]=worn,soil,lay_;wear=b.data.images.new('Rug wear',w_,h_,alpha=False,float_buffer=False);wear.colorspace_settings.name='Non-Color';wear.pixels.foreach_set(px.ravel());wear.update()
+ # ---- Wool. Each loop has its own dye, each row is a shade apart, and the pile lies over in soft patches.
+ X_AX,Y_AX,ORG=[tuple(v) for v in (turn.to_3x3()@Vector((1,0,0)),turn.to_3x3()@Vector((0,1,0)),turn.translation)]
+ tone_=lambda k,d:tuple(float(v) for v in os.getenv(k,d).split(','))
+ for m in (wool,yarn,back_):
+  g=Nodes(m);times=lambda p,q:g.math('MULTIPLY',p,q);off=g.vec('SUBTRACT',g.spot,ORG)
+  def axis(v):n=g.node('VectorMath',operation='DOT_PRODUCT');g.put(n,0,off);g.put(n,1,v);return n.outputs['Value']
+  u,v=axis(X_AX),axis(Y_AX);at=g.node('CombineXYZ');g.put(at,0,g.span(u,x0,x1,0.,1.));g.put(at,1,g.span(v,y0,y1,0.,1.));t=g.node('TexImage',extension='EXTEND');t.image=wear;g.L.new(at.outputs[0],t.inputs[0]);rgb=g.node('SeparateColor');g.L.new(t.outputs[0],rgb.inputs[0]);walked,dirt,lie=rgb.outputs
+  g.bs.inputs['Specular IOR Level'].default_value=.18;g.set(Roughness=.92,Sheen_Weight=env('RUG_SHEEN',.24),Sheen_Roughness=.5,Sheen_Tint=(1.,.78,.77,1.))
+  if m==back_:g.set(Base_Color=(.011,.0030,.0040,1.));continue
+  if m==wool:
+   who=g.math('FRACT',g.math('ADD',g.node('Attribute',attribute_name='Tone').outputs['Fac'],g.node('ObjectInfo').outputs['Random']));ramp=g.node('ValToRGB');g.L.new(who,ramp.inputs[0]);e=ramp.color_ramp;e.interpolation='LINEAR'
+   stops=((0.,tone_('RUG_DARK','.017,.0042,.0062')),(.16,tone_('RUG_DEEP','.062,.0068,.0100')),(.50,tone_('RUG_RED','.112,.0100,.0145')),(.84,tone_('RUG_PALE','.170,.0210,.0265')),(1.,tone_('RUG_FLECK','.275,.0800,.0790')))
+   while len(e.elements)<len(stops):e.elements.new(.5)
+   for q,(at_,c_) in zip(e.elements,stops):q.position=at_;q.color=(*c_,1.)
+   row=g.math('FLOOR',g.math('DIVIDE',g.math('SUBTRACT',u,X0),gx));dye=g.node('TexWhiteNoise',noise_dimensions='1D');g.L.new(row,dye.inputs['W']);strand=g.node('CombineXYZ');g.put(strand,0,times(row,.73));g.put(strand,1,times(v,7.));run_=g.noise(1.,2.,.5,at=strand.outputs[0])
+   col=g.vec('SCALE',ramp.outputs[0],scale=times(times(g.span(dye.outputs['Value'],0.,1.,.90,1.09),g.span(run_,.3,.7,.88,1.12)),g.span(lie,0.,1.,1.-env('RUG_LIE',.13),1.+env('RUG_LIE',.13))))
+   g.set(Normal=g.bump(g.noise(620.,2.,.6),.5,.0007))
+  else:
+   s1,c1=g.node('Attribute',attribute_name='Along').outputs['Fac'],g.node('Attribute',attribute_name='Across').outputs['Fac'];turns=g.math('SINE',times(g.math('ADD',s1,times(c1,.0011)),TAU/.0031));col=g.vec('SCALE',tone_('RUG_EDGE','.118,.0130,.0180'),scale=times(g.span(turns,-1.,1.,.74,1.12),g.span(g.noise(6.,3.,.6),.3,.7,.84,1.14)));g.set(Normal=g.bump(turns,.7,.0005))
+  col=g.mix(times(walked,env('RUG_WALKED',.26)),col,(.060,.028,.0275,1.));col=g.mix(times(dirt,env('RUG_SOIL',.42)),col,(.034,.0200,.0175,1.));g.set(Base_Color=col)
+ old.hide_render=True   # hidden, not removed: real_materials still holds the pieces of the halls
+ print('RUG %.2f x %.2f m, cut round the platform: %s; %d rows %.2f mm apart, a loop every %.2f mm, %.1f million loops in %d pieces of %d kinds and %d cut to the ring; edge %.1f m of wrapped yarn; %d legs and table feet pressed in; the nearest %.2f m from the eye'%(x1-x0,y1-y0,bite,nx*rows,gx*1000,gy*1000,nx*rows*ny*st/1e6,int((last>=0).sum()),len(kinds),cuts,whole,len(legs),math.sqrt(max(x0-eye.x,eye.x-x1,0.)**2+max(y0-eye.y,eye.y-y1,0.)**2+(eye.z-z0)**2)),flush=True)
 def real_blossom():
  # The blossom of a cherry tree a visitor stands under. At `gallery` the crown begins two metres from the eye and fills
  # the upper half of the first look. The walk and every other picture make a crown from 3,840 flat cards, up to half
@@ -5860,7 +5989,7 @@ def real_materials():
  halls_=[o for o in b.data.objects if o.get('hall')]
  for o in halls_:o.hide_viewport=True
  b.context.view_layer.update()
- for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_trunk,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom,real_mulch):f();lap_(f.__name__)
+ for f in (real_stone,real_railing,real_lamps,real_kerb,real_wood,real_planter,real_bench,real_islands,real_beds,real_trunk,real_stools,real_footrail,real_billiards,real_tablelegs,real_paving,real_border,real_surround,real_steps,real_foot,real_strips,real_toolboard,real_toollamp,real_toolbench,real_toollabels,real_toolletters,real_walks,real_roadside,real_rim,real_ground,real_circuit,real_strip,real_wall,real_deck,real_meet,real_ring,real_trail,real_shoulder,real_trackside,real_barrier,real_grass,real_fringe,real_cut,real_coping,real_pool,real_lakes,real_windows,real_block,real_finish,real_blossom,real_mulch,real_rug):f();lap_(f.__name__)
  for o in halls_:o.hide_viewport=False
  b.context.view_layer.update()
 
