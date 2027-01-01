@@ -8,9 +8,10 @@ import {installLight,loadBounce,loadMirrors,brightness,litSpace} from './light.j
 import {finisher,keepColours,realLamps,realGlass,asLight} from './light-finish.js?v=26a3de82';
 import {environment} from './atmosphere.js?v=734ce63e';
 import {createCarFactory,carDetail} from './cars.js?v=483ba1de';
-import {buildTrack} from './track.js?v=7f1dcb81';
+import {buildTrack} from './track.js?v=20270101';
 import {buildLandscape} from './landscape.js?v=4ad0819f';
-import {buildApproach} from './approach.js?v=4a04d741';
+import {buildApproach} from './approach.js?v=20270101';
+import {buildReferenceWorkshop} from './approach-workshop.js?v=20270101';
 import {buildTrail} from './landscape-trail.js?v=6d654077';
 import {buildStrip} from './track-strip.js?v=814fc796';
 import {buildCommons} from './commons.js?v=7b5ed83c';
@@ -87,6 +88,8 @@ const mapsReady=Promise.all([typeof createImageBitmap==='function'&&typeof fetch
 lightWater(terrace,poolTime,api.sun);
 // The road in, the bridge over the circuit and the grounds beyond it.
 const approach=buildApproach(api,plant);
+// A full-size shop visitors can reach from the service road and explore on foot.
+const referenceWorkshop=buildReferenceWorkshop(api);
 // The drag strip lies west of the circuit, reached from the boulevard and the west parking field.
 const strip=buildStrip(api,plant);
 // The 4x4 ground lies south-east, past the east parking field.
@@ -302,6 +305,9 @@ function toFinish(){go(...strip.finish)}
 function toTrail(){go(...trail.view)}
 function toRocks(){go(...trail.rocks)}
 function entrance(){const [x,z,a,t]=approach.entrance;go(x,z,camera.aspect<1?-.36:a,t)}
+function toReferenceWorkshop(){go(...referenceWorkshop.view)}
+function toParking(){go(144,295,-Math.PI/2,.06)}
+function toCircuitGate(){go(118,-42,-Math.PI/2,.06)}
 function commons(){go(0,9.68,0,.074)}
 function sky(){enter('aerial');orbit=.5;elevation=.74;zoom=1.8}
 function drive(){enter('lap');lap=.965;remaining=1;lapPaused=false;rideView='driver'}
@@ -348,10 +354,17 @@ function location(){
    target=parked=null;$('walk').hidden=true;place('Champion University','Lecture hall');
    setAction(inside?'Back to the Commons':'Go inside',inside?commons:()=>toLecture());return
  }
+ if(referenceWorkshop.inside(x,z)){
+   target=parked=null;$('walk').hidden=true;place('Champion University','Automotive Training Workshop');
+   setAction('Parking',toParking);return
+ }
  const road=approach.name(x,z);
  if(road){
    target=parked=null;$('walk').hidden=true;place('Champion University',road);
-   if(z>150)setAction('Bridge over the race track',bridge);else setAction('Main entrance',entrance);
+   if(road==='Circuit service road')setAction('Circuit entry',toCircuitGate);
+   else if(road==='Workshop driveway')setAction('Training workshop',toReferenceWorkshop);
+   else if(road==='Parking access')setAction('Training workshop',toReferenceWorkshop);
+   else if(z>150)setAction('Bridge over the race track',bridge);else setAction('Main entrance',entrance);
    return
  }
  const run=strip.name(x,z);
@@ -493,7 +506,7 @@ function directory(){clearInputs();hideHint();drawMap();dir.showModal()}
 $('map').onclick=directory;
 for(const [code,title,fn] of [['C',subjects[2],()=>toClass(2)],['B',subjects[1],()=>toClass(1)],
  ['A',subjects[0],()=>toFloor(1)],['D',subjects[3],()=>toClass(3)],
- ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Bridge over the race track',bridgeView],['','Drag strip',toStrip],['','4x4 area',toTrail],['','Ride a lap',drive],
+ ['','The Commons',commons],...plaza.spots.map(s=>['',s.title,()=>go(...s.view)]),['','Stairs and elevator',stairsView],['','Main entrance',entrance],['','Parking',toParking],['','Automotive Training Workshop',toReferenceWorkshop],['','Circuit entry gate',toCircuitGate],['','Bridge over the race track',bridgeView],['','Drag strip',toStrip],['','4x4 area',toTrail],['','Ride a lap',drive],
  ['','Pool terrace',pool],['','Stage',stage],['','Lecture hall',()=>toLecture()],['','Bay doors',()=>go(-21,-31.23,0,.148)],['','Reception',()=>toRoom('reception')],['','Waiting room',()=>toRoom('waiting')],['','Hanging engine',()=>toRoom('lobby')],['','Ground floor classroom',()=>toRoom('lesson')],['','Service office',()=>toRoom('office2')],['','Restrooms',()=>toRoom('restroom')],
  ['01','Headquarters',front],
  ['03','Executive offices',()=>toFloor(2)],['R','Helipad',()=>toFloor(3)],
@@ -692,6 +705,9 @@ export function openStop(key){
    case 'roof':toFloor(3);break;
    case 'campus':sky();break;
    case 'entrance':entrance();break;
+   case 'workshop':toReferenceWorkshop();break;
+   case 'parking':toParking();break;
+   case 'gate':toCircuitGate();break;
    case 'foodtruck':go(...plaza.spots[0].view);break;
    case 'electronics':go(...plaza.spots[1].view);break;
    case 'toolwall':go(...plaza.spots[2].view);break;
