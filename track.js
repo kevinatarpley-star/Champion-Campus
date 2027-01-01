@@ -83,7 +83,7 @@ export function buildTrack({T, scene, box, cyl, mat, label, block, plate, tarmac
     c.fillStyle='#bd202d';c.fillRect(0,26,w,5);
   });
   // A continuous sweep along the same centerline as the touring camera.
-  function strip(edgeA,edgeB,material,repeats=1,vertical=false) {
+  function strip(edgeA,edgeB,material,repeats=1,vertical=false,opening=false) {
     const pts=[], uv=[], idx=[];
     frames.forEach(({p,dx,dz,w,u},i)=>{
       for(const [j,edge] of [edgeA,edgeB].entries()){
@@ -93,7 +93,11 @@ export function buildTrack({T, scene, box, cyl, mat, label, block, plate, tarmac
       }
       if(i>0) {
         const k=2*i-2;
-        idx.push(k,k+1,k+2,k+2,k+1,k+3);
+        // Keep a 14 metre opening in the outside barrier at the southeast service entrance.
+        // The asphalt and start/finish geometry remain continuous.
+        const p0=frames[i-1].p,p1=frames[i].p;
+        const gap=opening&&p0.x>92&&p1.x>92&&((p0.z+p1.z)/2)<-34&&((p0.z+p1.z)/2)>-51;
+        if(!gap)idx.push(k,k+1,k+2,k+2,k+1,k+3);
       }
     });
     const g=new T.BufferGeometry();
@@ -112,9 +116,24 @@ export function buildTrack({T, scene, box, cyl, mat, label, block, plate, tarmac
     face([.75,.103],[.89,.043],kerb,Math.round(length/3.1));
     face([.89,.043],[1.65,-.055],graphite);
   }
-  strip(w=>[w+2.65,-.06],w=>[w+2.76,1.04],panels,Math.round(length/4),true);
-  strip(w=>[w+2.76,1.04],w=>[w+3.07,1.04],metal);
-  strip(w=>[w+3.07,1.04],w=>[w+3.07,-.06],panels,Math.round(length/4),true);
+  strip(w=>[w+2.65,-.06],w=>[w+2.76,1.04],panels,Math.round(length/4),true,true);
+  strip(w=>[w+2.76,1.04],w=>[w+3.07,1.04],metal,1,false,true);
+  strip(w=>[w+3.07,1.04],w=>[w+3.07,-.06],panels,Math.round(length/4),true,true);
+
+  // The circuit access has a real breach in the outside safety barrier rather
+  // than a disconnected road painted across a solid wall. Driver entry requires
+  // controlled sessions; this is an architectural simulation, not a certified track.
+  const access=new T.Group();access.name='Circuit controlled entry';circuit.add(access);
+  const amber=mat(0xdbaa30,.52,.08);
+  for(const z of [-53,-32]){
+    box(access,111.2,1.55,z,.3,3.1,.32,graphite);
+    box(access,111.2,3.1,z,.4,.16,.5,amber);
+    block(access,111.2,z,.5,.5);
+  }
+  box(access,111.2,3.2,-42.5,.24,.22,21.2,blue);
+  label(access,'AUTHORIZED TRACK ACCESS',111.42,2.7,-42.5,12,.72,Math.PI/2);
+  // White hold bar before entering an active lane.
+  box(access,118,.062,-42,0.23,.013,6.7,white);
 
   // Finish stripe, grid brackets and staggered starting boxes.
   const check=surface(128,128,(c,w,h)=>{
