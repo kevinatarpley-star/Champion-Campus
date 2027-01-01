@@ -453,6 +453,45 @@ float strip(float d,float w,float px){return clamp((w-d)/px+.5,0.,1.);}
    for(const half of [-1,1])for(let m=1;m<n;m+=2)pole(lots,cx+half*20.1,z0+m*deep,10,[[0,-1],[0,1]]);
    for(let k=0;k<10;k++)tree(AX+s*55,0,250+k*13,1.05+.3*rnd(),k%3===1?'white':undefined);
  }
+ // The visitor drives off the boulevard into an actual car park, then takes a
+ // separate signed service road to the training workshop and circuit. These are
+ // connected surfaces, not independent strips that stop at a grass verge.
+ const eastAccess=[[144,.071,266],[178,.071,266],[182,.071,262],[182,.071,156]];
+ const westAccess=[[-52,.071,266],[-98,.071,266],[-100,.071,263]];
+ const workshopDrive=[[182,.072,156],[195,.072,156],[207,.072,156]];
+ const circuitRoad=[[182,.073,156],[184,.073,113],[164,.073,75],[143,.073,39],[126,.073,0],[112,.073,-37],[104,.073,-42],[96,.073,-42]];
+ const stripRoad=[[-100,.064,263],[-103.5,.064,263]];
+ const trailRoad=[[180,.064,305],[211,.064,305]];
+ for(const [pts,width,material] of [
+   [eastAccess,7,road.two],[westAccess,7,road.two],
+   [workshopDrive,8.3,road.plain],[circuitRoad,7.2,road.edge],
+   [stripRoad,7.2,road.edge],[trailRoad,6.2,road.edge]
+ ])ribbon(lots,pts,width,material,11);
+ // Short designated parking connectors and pedestrian access beside the shops.
+ for(const [start,end] of [
+   [[178,.083,266],[178,.083,299]],
+   [[144,.083,305],[184,.083,305]],
+   [[-52,.083,305],[-95,.083,305]]
+ ])ribbon(lots,[start,end],5.4,road.plain,12);
+ ribbon(lots,[[188,.092,181],[188,.092,226],[175,.092,252]],2.4,paving,2.4);
+ ribbon(lots,[[-95,.092,255],[-95,.092,300]],2.4,paving,2.4);
+ // Signs describe actual destinations and keep public parking separate from the circuit.
+ const marker=(x,z,word,width=8,angle=0)=>{
+   for(const dx of [-width*.48,width*.48])box(lots,x+dx,1.6,z,.14,3.2,.14,steel);
+   box(lots,x,2.76,z,width,.7,.18,band);
+   label(lots,word,x,2.76,z+.11,width-.4,.42,angle);
+ };
+ marker(181,243,'PARKING / WORKSHOP',11);
+ marker(179,181,'WORKSHOP',7.4,-pi/2);
+ marker(165,57,'TRACK ACCESS',8.2,-pi/2);
+ marker(-99,256,'DRAG STRIP ACCESS',11);
+ marker(196,305,'4x4 ACCESS',8);
+ // The loading lane has no unexplained dead end: it terminates inside the
+ // workshop, while a bypass continues toward a controlled circuit access.
+ box(lots,110,1.45,-42,.26,2.9,.32,steel);
+ box(lots,110,3.06,-42,.24,.28,10,band);
+ label(lots,'CIRCUIT ENTRY',110.16,3.1,-42,7.8,.58,pi/2);
+
  // Lawn trees soften the ramps.
  for(const [x,z,f] of [[30.4,112,'white'],[61.6,112,'white'],[30.4,163,'pink'],[61.6,163,'pink'],[-30,60.5,'pink'],[-10,61,'white'],[12,60.5,'pink'],[30,61,'white']])tree(x,0,z,1+.3*rnd(),f);
  // Mown lawns in front of the buildings and beside the ramp.
@@ -506,6 +545,25 @@ float strip(float d,float w,float px){return clamp((w-d)/px+.5,0.,1.);}
  }
 
  // ---------- Where a visitor can walk ----------
+ const serviceRoutes=[
+   {pts:eastAccess,width:7,name:'Parking access'},
+   {pts:westAccess,width:7,name:'Parking access'},
+   {pts:workshopDrive,width:8.3,name:'Workshop driveway'},
+   {pts:circuitRoad,width:7.2,name:'Circuit service road'},
+   {pts:stripRoad,width:7.2,name:'Drag strip access'},
+   {pts:trailRoad,width:6.2,name:'4x4 access'}
+ ];
+ const roadNear=(x,z)=>{
+   for(const route of serviceRoutes){
+     const pts=route.pts;
+     for(let i=1;i<pts.length;i++){
+       const a=pts[i-1],b=pts[i],dx=b[0]-a[0],dz=b[2]-a[2],len=dx*dx+dz*dz;
+       const t=Math.max(0,Math.min(1,((x-a[0])*dx+(z-a[2])*dz)/(len||1)));
+       if(Math.hypot(x-a[0]-dx*t,z-a[2]-dz*t)<=route.width/2)return route.name;
+     }
+   }
+   return null
+ };
  const zones=[
    [-42,66.45,38,75.55,(x)=>DECK*(x+42)/RUN,'Bridge ramp'],
    [38,65.95,51.05,79.6,()=>DECK,'Bridge over the race track'],
@@ -514,7 +572,7 @@ float strip(float d,float w,float px){return clamp((w-d)/px+.5,0.,1.);}
    [22,193.5,70,END,()=>0,'Road to the outside world']
  ];
  function zone(x,z){for(const s of zones)if(x>=s[0]&&x<=s[2]&&z>=s[1]&&z<=s[3])return s;return null}
- function surface(x,z){const s=zone(x,z);return s?s[4](x,z):null}
- function name(x,z){const s=zone(x,z);return !s?null:(s[4](x,z)===0&&z>386?'Main entrance':s[5])}
+ function surface(x,z){const s=zone(x,z);return s?s[4](x,z):roadNear(x,z)?0:null}
+ function name(x,z){const s=zone(x,z);return s?(s[4](x,z)===0&&z>386?'Main entrance':s[5]):roadNear(x,z)}
  return {surface,name,softShadows,bridgeView:[24,81.5,2.2,.13],bridge:[44.1,96.6,-.74,.02],entrance:[AX,447,0,.06],roots:[span,outer,lots,horizon]}
 }
